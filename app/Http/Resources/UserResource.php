@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class UserResource extends JsonResource
+{
+
+    /* Sans Resource, 
+    Laravel renverrait la ligne de la base telle quelle 
+    (is_active, created_at...). Ton frontend attend isActive, 
+    createdAt. La Resource décide exactement ce qui sort, avec 
+    les bons noms, et empêche de divulguer un champ par accident.
+    */
+    
+    public function toArray(Request $request): array
+    {
+        return [
+            'id'        => $this->id,
+            'name'      => $this->name,
+            'email'     => $this->email,
+            'phone'     => $this->phone,
+            'role'      => $this->role->value,
+            'avatar'    => $this->avatar,
+            'isActive'  => $this->is_active,
+            'createdAt' => $this->created_at?->toIso8601String(),
+        ];
+    }
+}

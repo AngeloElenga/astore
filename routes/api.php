@@ -1,0 +1,66 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\ProductController;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Vendor\ProductController as VendorProductController;
+use App\Http\Controllers\Api\Vendor\ProductImageController;
+use App\Http\Controllers\Api\AddressController;
+use App\Http\Controllers\Api\Admin\SettingsController;
+use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\Vendor\OrderController as VendorOrderController;
+use App\Http\Controllers\Api\Vendor\ProfileController;
+
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+
+Route::get('/categories', [CategoryController::class, 'index']);
+Route::get('/categories/{category}', [CategoryController::class, 'show']);
+Route::get('/products', [ProductController::class, 'index']);
+Route::get('/products/{product}', [ProductController::class, 'show']);
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::middleware(['auth:sanctum', 'role:vendeur'])
+        ->prefix('vendor')
+        ->scopeBindings()
+        ->group(function () {
+        // Pour les produits
+        Route::get('/products', [VendorProductController::class, 'index']);
+        Route::post('/products', [VendorProductController::class, 'store']);
+        Route::get('/products/{product}', [VendorProductController::class, 'show']);
+        Route::put('/products/{product}', [VendorProductController::class, 'update']);
+        Route::delete('/products/{product}', [VendorProductController::class, 'destroy']);
+        Route::get('/orders', [VendorProductController::class, 'index']);
+        Route::post('/products/{product}/images', [ProductImageController::class, 'store']);
+        Route::delete('/products/{product}/images/{image}', [ProductImageController::class, 'destroy']);
+        // Pour les commandes
+        Route::get('/orders/{order}', [VendorOrderController::class, 'show']);
+        Route::post('/orders/{order}/accept', [VendorOrderController::class, 'accept']);
+        Route::post('/orders/{order}/prepare', [VendorOrderController::class, 'prepare']);
+        Route::post('/orders/{order}/ready', [VendorOrderController::class, 'ready']);
+        Route::post('/orders/{order}/cancel', [VendorOrderController::class, 'cancel']);
+
+        Route::get('/profile', [ProfileController::class, 'show']);
+        Route::put('/profile', [ProfileController::class, 'update']);
+
+    });
+    
+    Route::middleware('role:client')->group(function () {
+        Route::apiResource('addresses', AddressController::class);
+
+        Route::get('/orders', [OrderController::class, 'index']);
+        Route::post('/orders', [OrderController::class, 'store']);
+        Route::get('/orders/{order}', [OrderController::class, 'show']);
+        Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
+    });
+
+    // Nouveau groupe admin :
+    Route::middleware('role:admin')->prefix('admin')->group(function () {
+        Route::get('/settings', [SettingsController::class, 'show']);
+        Route::put('/settings', [SettingsController::class, 'update']);
+    });
+});
