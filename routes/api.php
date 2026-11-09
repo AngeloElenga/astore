@@ -13,6 +13,9 @@ use App\Http\Controllers\Api\Vendor\OrderController as VendorOrderController;
 use App\Http\Controllers\Api\Vendor\ProfileController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\Driver\ProfileController as DriverProfileController;
+use App\Http\Controllers\Api\Driver\AvailabilityController;
+use App\Http\Controllers\Api\Driver\DeliveryController as DriverDeliveryController;
+use App\Http\Controllers\Api\Driver\OrderController as DriverOrderController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -69,9 +72,28 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/users/{user}', [AdminUserController::class, 'show']);
         Route::patch('/users/{user}', [AdminUserController::class, 'update']);
     });
-    //Livreur
+
+    
     Route::middleware('role:livreur')->prefix('driver')->group(function () {
-        Route::get('/profile', [DriverProfileController::class, 'show']);
-        Route::put('/profile', [DriverProfileController::class, 'update']);
+    Route::get('/profile', [DriverProfileController::class, 'show']);
+    Route::put('/profile', [DriverProfileController::class, 'update']);
+
+    // Tout ce qui suit exige un livreur VALIDÉ par l'admin
+    Route::middleware('validated')->group(function () {
+        Route::patch('/availability', [AvailabilityController::class, 'update']);
+        Route::post('/location', [AvailabilityController::class, 'updateLocation'])
+            ->middleware('throttle:30,1');
+
+        Route::get('/orders/available', [DriverOrderController::class, 'available']);
+        Route::post('/orders/{order}/claim', [DriverOrderController::class, 'claim']);
+
+        Route::get('/deliveries', [DriverDeliveryController::class, 'index']);
+        Route::get('/deliveries/{delivery}', [DriverDeliveryController::class, 'show']);
+        Route::post('/deliveries/{delivery}/pickup', [DriverDeliveryController::class, 'pickup']);
+        Route::post('/deliveries/{delivery}/arrived', [DriverDeliveryController::class, 'arrived']);
+        Route::post('/deliveries/{delivery}/confirm', [DriverDeliveryController::class, 'confirm'])
+            ->middleware('throttle:6,1');
+        Route::post('/deliveries/{delivery}/release', [DriverDeliveryController::class, 'release']);
+        });
     });
 });

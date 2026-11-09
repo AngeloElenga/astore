@@ -80,4 +80,9 @@ class User extends Authenticatable
     {
         return $this->hasOne(DriverProfile::class);
     }
+
+    public function driverDeliveries(): HasMany
+    {
+        return $this->hasMany(Delivery::class, 'driver_id');
+    }
 }

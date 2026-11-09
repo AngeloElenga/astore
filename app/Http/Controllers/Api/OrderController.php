@@ -45,7 +45,9 @@ class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        return new OrderResource($order->load(['items', 'vendor:id,name', 'driver:id,name,phone', 'statusHistory']));
+        return new OrderResource($order->load([
+            'items', 'vendor:id,name', 'driver:id,name,phone', 'statusHistory', 'delivery.driver.driverProfile',
+        ]));
     }
 
     public function cancel(CancelOrderRequest $request, Order $order, OrderWorkflow $workflow)

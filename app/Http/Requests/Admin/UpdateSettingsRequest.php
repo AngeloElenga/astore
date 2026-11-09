@@ -22,6 +22,7 @@ class UpdateSettingsRequest extends FormRequest
             'delivery.per_km_fee.CDF'     => ['sometimes', 'numeric', 'min:0'],
             'delivery.road_factor'        => ['sometimes', 'numeric', 'min:1', 'max:3'],
             'delivery.max_distance_km'    => ['sometimes', 'numeric', 'min:1', 'max:200'],
+            'delivery.driver_radius_km' => ['sometimes', 'numeric', 'min:1', 'max:100'],
         ];
     }
 }

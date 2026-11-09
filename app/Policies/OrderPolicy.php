@@ -59,4 +59,25 @@ class OrderPolicy
     {
         return $user->hasRole(UserRole::Client) && (int) $order->client_id === (int) $user->id;
     }
+
+    /** Accepter une commande disponible : tout livreur (la validation est vérifiée par le middleware). */
+    public function claim(User $user, Order $order): bool
+    {
+        return $user->hasRole(UserRole::Livreur);
+    }
+
+    public function startDelivery(User $user, Order $order): bool
+    {
+        return $this->isDriverOf($user, $order) && $order->status === OrderStatus::Prete;
+    }
+
+    public function completeDelivery(User $user, Order $order): bool
+    {
+        return $this->isDriverOf($user, $order) && $order->status === OrderStatus::EnLivraison;
+    }
+
+    private function isDriverOf(User $user, Order $order): bool
+    {
+        return $user->hasRole(UserRole::Livreur) && (int) $order->driver_id === (int) $user->id;
+    }
 }

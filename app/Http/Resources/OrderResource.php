@@ -60,6 +60,37 @@ class OrderResource extends JsonResource
             'createdAt'    => $this->created_at?->toIso8601String(),
             'updatedAt'    => $this->updated_at?->toIso8601String(),
             'estimatedDelivery' => $this->estimated_delivery_at?->toIso8601String(),
-        ];
-    }
+
+            // Le code de confirmation n'est visible QUE par le client de la commande
+            'deliveryCode' => $this->when(
+                $request->user() && (int) $request->user()->id === (int) $this->client_id,
+                $this->delivery_code
+            ),
+
+            // Distance livreur → boutique (renseignée seulement dans la liste « disponibles »)
+            'pickupDistanceKm' => $this->when(
+                $this->resource->getAttribute('pickup_distance_km') !== null,
+                fn () => $this->resource->getAttribute('pickup_distance_km')
+            ),
+
+            // Où le livreur doit récupérer la commande
+            'pickup' => $this->whenLoaded('vendor', fn () => $this->vendor->relationLoaded('vendorProfile')
+                && $this->vendor->vendorProfile
+                    ? [
+                        'businessName' => $this->vendor->vendorProfile->business_name,
+                        'street'       => $this->vendor->vendorProfile->street,
+                        'district'     => $this->vendor->vendorProfile->district,
+                        'city'         => $this->vendor->vendorProfile->city,
+                        'location'     => [
+                            'latitude'  => $this->pickup_latitude,
+                            'longitude' => $this->pickup_longitude,
+                        ],
+                    ]
+                    : null),
+
+            'delivery' => $this->whenLoaded('delivery', fn () => $this->delivery
+                ? new DeliveryResource($this->delivery)
+                : null),
+                    ];
+                }
 }

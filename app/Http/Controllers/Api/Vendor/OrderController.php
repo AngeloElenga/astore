@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
-    private const RELATIONS = ['items', 'client:id,name,phone', 'statusHistory'];
+    private const RELATIONS = ['items', 'client:id,name,phone', 'statusHistory', 'delivery.driver.driverProfile'];
 
     public function index(Request $request)
     {

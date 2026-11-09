@@ -1,0 +1,173 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\DeliveryStatus;
+use App\Enums\OrderStatus;
+use App\Models\Delivery;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+class DeliveryService
+{
+    private const MAX_ACTIVE_DELIVERIES = 3;
+    private const AVERAGE_SPEED_KMH = 20;
+
+    public function __construct(
+        private OrderWorkflow $workflow,
+        private PlatformSettings $settings,
+        private DistanceCalculator $distance,
+    ) {}
+
+    /** Commandes prêtes, sans livreur, dans le rayon du livreur (les plus proches d'abord). */
+    public function availableOrders(User $driver): Collection
+    {
+        $profile = $driver->driverProfile;
+
+        abort_if(
+            $profile->current_latitude === null || $profile->current_longitude === null,
+            409,
+            'Activez votre position (passez en mode disponible) pour voir les commandes proches.'
+        );
+
+        $delivery = $this->settings->all()['delivery'];
+
+        return Order::query()
+            ->where('status', OrderStatus::Prete->value)
+            ->whereNull('driver_id')
+            ->whereNotNull('pickup_latitude')
+            ->with(['items', 'vendor.vendorProfile'])
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->each(fn (Order $order) => $order->setAttribute('pickup_distance_km', round(
+                $this->distance->km(
+                    $profile->current_latitude, $profile->current_longitude,
+                    $order->pickup_latitude, $order->pickup_longitude
+                ) * $delivery['road_factor'],
+                2
+            )))
+            ->filter(fn (Order $order) => $order->pickup_distance_km <= $delivery['driver_radius_km'])
+            ->sortBy('pickup_distance_km')
+            ->values();
+    }
+
+    /** Le livreur accepte une commande. */
+    public function claim(User $driver, Order $order): Delivery
+    {
+        return DB::transaction(function () use ($driver, $order) {
+            // Verrou : un seul livreur peut gagner la course
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            Gate::forUser($driver)->authorize('claim', $order);
+
+            abort_unless(
+                $driver->driverProfile->is_available,
+                409,
+                'Passez en mode disponible pour accepter une commande.'
+            );
+
+            if ($order->status !== OrderStatus::Prete || $order->driver_id !== null) {
+                abort(409, "Cette commande n'est plus disponible.");
+            }
+
+            $active = Delivery::where('driver_id', $driver->id)->active()->count();
+
+            abort_if(
+                $active >= self::MAX_ACTIVE_DELIVERIES,
+                409,
+                'Vous avez déjà ' . self::MAX_ACTIVE_DELIVERIES . ' livraisons en cours.'
+            );
+
+            $order->update(['driver_id' => $driver->id]);
+
+            return Delivery::create([
+                'order_id'    => $order->id,
+                'driver_id'   => $driver->id,
+                'status'      => DeliveryStatus::Acceptee,
+                'accepted_at' => now(),
+            ]);
+        });
+    }
+
+    /** Le livreur a récupéré le colis chez le vendeur. */
+    public function pickup(User $driver, Delivery $delivery): Delivery
+    {
+        return DB::transaction(function () use ($driver, $delivery) {
+            $delivery = $this->lockDelivery($delivery, [DeliveryStatus::Acceptee]);
+
+            $order = $this->workflow->transition(
+                $delivery->order, OrderStatus::EnLivraison, $driver, 'startDelivery'
+            );
+
+            // Heure d'arrivée estimée : distance boutique → client / vitesse moyenne
+            $minutes = (int) ceil(((float) $order->distance_km) / self::AVERAGE_SPEED_KMH * 60);
+            $order->update(['estimated_delivery_at' => now()->addMinutes($minutes)]);
+
+            $delivery->update(['status' => DeliveryStatus::EnCours, 'started_at' => now()]);
+
+            return $delivery;
+        });
+    }
+
+    /** Le livreur est arrivé chez le client. */
+    public function arrived(Delivery $delivery): Delivery
+    {
+        return DB::transaction(function () use ($delivery) {
+            $delivery = $this->lockDelivery($delivery, [DeliveryStatus::EnCours]);
+
+            $delivery->update(['status' => DeliveryStatus::Arrivee, 'arrived_at' => now()]);
+
+            return $delivery;
+        });
+    }
+
+    /** Le livreur confirme la remise, avec le code donné par le client. */
+    public function confirm(User $driver, Delivery $delivery, string $code): Delivery
+    {
+        return DB::transaction(function () use ($driver, $delivery, $code) {
+            $delivery = $this->lockDelivery($delivery, [DeliveryStatus::EnCours, DeliveryStatus::Arrivee]);
+            $order = $delivery->order;
+
+            if (! hash_equals((string) $order->delivery_code, $code)) {
+                throw ValidationException::withMessages([
+                    'code' => ['Code de livraison incorrect.'],
+                ]);
+            }
+
+            $this->workflow->transition($order, OrderStatus::Livree, $driver, 'completeDelivery');
+
+            $delivery->update(['status' => DeliveryStatus::Confirmee, 'completed_at' => now()]);
+
+            return $delivery;
+        });
+    }
+
+    /** Le livreur se désiste avant d'avoir récupéré le colis : la commande retourne dans la liste. */
+    public function release(Delivery $delivery): void
+    {
+        DB::transaction(function () use ($delivery) {
+            $delivery = $this->lockDelivery($delivery, [DeliveryStatus::Acceptee]);
+
+            Order::whereKey($delivery->order_id)->update(['driver_id' => null]);
+
+            $delivery->delete();
+        });
+    }
+
+    /** Verrouille la livraison et vérifie qu'elle est bien dans un des statuts attendus. */
+    private function lockDelivery(Delivery $delivery, array $expected): Delivery
+    {
+        $locked = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+
+        if (! in_array($locked->status, $expected, true)) {
+            abort(409, "Action impossible : la livraison est « {$locked->status->value} ».");
+        }
+
+        return $locked;
+    }
+}

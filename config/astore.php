@@ -16,5 +16,8 @@ return [
 
         // Au-delà, la livraison est refusée
         'max_distance_km' => 50,
+
+        // Rayon autour du livreur dans lequel il voit les commandes disponibles
+        'driver_radius_km' => 10,
     ],
 ];

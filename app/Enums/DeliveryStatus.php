@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Enums;
+
+enum DeliveryStatus: string
+{
+    case Assignee  = 'assignee';   // réservé : affectation manuelle par l'admin (plus tard)
+    case Acceptee  = 'acceptee';
+    case EnCours   = 'en_cours';
+    case Arrivee   = 'arrivee';
+    case Confirmee = 'confirmee';
+
+    /** Statuts d'une livraison encore en cours. */
+    public static function active(): array
+    {
+        return [self::Acceptee, self::EnCours, self::Arrivee];
+    }
+}

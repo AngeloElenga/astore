@@ -159,6 +159,7 @@ class CheckoutService
             'pickup_latitude'      => $profile->latitude,
             'pickup_longitude'     => $profile->longitude,
             'notes'                => $notes,
+            'delivery_code' => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),
         ]);
 
         $order->statusHistory()->create([
