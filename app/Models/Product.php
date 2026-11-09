@@ -47,4 +47,12 @@ class Product extends Model
     {
         return $query->where('is_active', true);
     }
+
+    public function scopePurchasable(Builder $query): Builder
+    {
+        return $query->where('is_active', true)
+            ->whereHas('vendor', fn ($v) => $v
+                ->where('is_active', true)
+                ->whereHas('vendorProfile', fn ($p) => $p->where('is_validated', true)));
+    }
 }

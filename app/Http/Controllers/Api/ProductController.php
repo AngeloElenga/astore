@@ -12,7 +12,7 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         $products = Product::query()
-            ->active()
+            ->purchasable()
             ->with(['category', 'vendor:id,name', 'images'])
             ->when($request->query('category'), fn ($q, $id) => $q->where('category_id', $id))
             ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', "%{$s}%"))
@@ -25,7 +25,7 @@ class ProductController extends Controller
 
     public function show(Product $product)
     {
-        abort_unless($product->is_active, 404);
+        abort_unless(Product::purchasable()->whereKey($product->id)->exists(), 404);
 
         $product->load(['category', 'vendor:id,name', 'images']);
 

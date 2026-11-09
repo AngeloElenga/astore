@@ -40,8 +40,7 @@ class CheckoutService
             $quantities = collect($items)->pluck('quantity', 'product_id');
 
             $products = Product::query()
-                ->active()
-                ->whereHas('vendor', fn ($q) => $q->where('is_active', true))
+                ->purchasable()
                 ->with('vendor.vendorProfile')
                 ->whereIn('id', $quantities->keys()->all())
                 ->lockForUpdate()

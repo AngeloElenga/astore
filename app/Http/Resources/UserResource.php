@@ -26,6 +26,10 @@ class UserResource extends JsonResource
             'avatar'    => $this->avatar,
             'isActive'  => $this->is_active,
             'createdAt' => $this->created_at?->toIso8601String(),
+            'vendorProfile' => $this->whenLoaded('vendorProfile', fn () => $this->vendorProfile
+                ? new VendorProfileResource($this->vendorProfile) : null),
+            'driverProfile' => $this->whenLoaded('driverProfile', fn () => $this->driverProfile
+                ? new DriverProfileResource($this->driverProfile) : null),
         ];
     }
 }

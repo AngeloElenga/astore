@@ -11,6 +11,8 @@ use App\Http\Controllers\Api\Admin\SettingsController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\Vendor\OrderController as VendorOrderController;
 use App\Http\Controllers\Api\Vendor\ProfileController;
+use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Api\Driver\ProfileController as DriverProfileController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -62,5 +64,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:admin')->prefix('admin')->group(function () {
         Route::get('/settings', [SettingsController::class, 'show']);
         Route::put('/settings', [SettingsController::class, 'update']);
+
+        Route::get('/users', [AdminUserController::class, 'index']);
+        Route::get('/users/{user}', [AdminUserController::class, 'show']);
+        Route::patch('/users/{user}', [AdminUserController::class, 'update']);
+    });
+    //Livreur
+    Route::middleware('role:livreur')->prefix('driver')->group(function () {
+        Route::get('/profile', [DriverProfileController::class, 'show']);
+        Route::put('/profile', [DriverProfileController::class, 'update']);
     });
 });

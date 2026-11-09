@@ -24,7 +24,7 @@ class DemoProductSeeder extends Seeder
             'is_active' => true,
         ])->save();
 
-        $vendor->vendorProfile()->updateOrCreate([], [
+        $profile = $vendor->vendorProfile()->updateOrCreate([], [
             'business_name' => 'Boutique Démo',
             'street'        => 'Avenue de la Justice 10',
             'district'      => 'Gombe',
@@ -32,6 +32,9 @@ class DemoProductSeeder extends Seeder
             'latitude'      => -4.3217,
             'longitude'     => 15.3069,
         ]);
+
+        // is_validated n'est pas remplissable en masse : on le force (seeder uniquement)
+        $profile->forceFill(['is_validated' => true])->save();
 
         $items = [
             ['Alimentation', 'Sac de riz 25 kg', 35,    Currency::Usd, 40],

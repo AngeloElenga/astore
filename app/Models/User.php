@@ -75,4 +75,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Order::class, 'vendor_id');
     }
+
+    public function driverProfile(): HasOne
+    {
+        return $this->hasOne(DriverProfile::class);
+    }
 }

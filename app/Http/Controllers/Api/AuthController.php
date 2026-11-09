@@ -45,14 +45,14 @@ class AuthController extends Controller
         }
 
         return response()->json([
-            'user'  => new UserResource($user),
+            'user'  => new UserResource($user->load(['vendorProfile', 'driverProfile'])),
             'token' => $user->createToken('auth_token')->plainTextToken,
         ]);
     }
 
     public function me(Request $request): UserResource
     {
-        return new UserResource($request->user());
+        return new UserResource($request->user()->load(['vendorProfile', 'driverProfile']));
     }
 
     public function logout(Request $request): JsonResponse
