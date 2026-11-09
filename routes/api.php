@@ -16,6 +16,8 @@ use App\Http\Controllers\Api\Driver\ProfileController as DriverProfileController
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController as DriverDeliveryController;
 use App\Http\Controllers\Api\Driver\OrderController as DriverOrderController;
+use App\Http\Controllers\Api\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Api\StatsController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -52,6 +54,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::put('/profile', [ProfileController::class, 'update']);
 
+        Route::get('/stats', [StatsController::class, 'vendor']);
+
     });
     
     Route::middleware('role:client')->group(function () {
@@ -71,12 +75,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/users', [AdminUserController::class, 'index']);
         Route::get('/users/{user}', [AdminUserController::class, 'show']);
         Route::patch('/users/{user}', [AdminUserController::class, 'update']);
+        Route::get('/stats', [StatsController::class, 'admin']);
+        Route::get('/orders', [AdminOrderController::class, 'index']);
+        Route::get('/orders/{order}', [AdminOrderController::class, 'show']);
+        Route::post('/orders/{order}/cancel', [AdminOrderController::class, 'cancel']);
+        Route::post('/orders/{order}/unassign-driver', [AdminOrderController::class, 'unassignDriver']);
     });
 
     
     Route::middleware('role:livreur')->prefix('driver')->group(function () {
     Route::get('/profile', [DriverProfileController::class, 'show']);
     Route::put('/profile', [DriverProfileController::class, 'update']);
+
+    Route::get('/stats', [StatsController::class, 'driver']);
 
     // Tout ce qui suit exige un livreur VALIDÉ par l'admin
     Route::middleware('validated')->group(function () {

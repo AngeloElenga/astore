@@ -19,8 +19,8 @@ enum OrderStatus: string
             self::EnAttente     => [self::Acceptee, self::Annulee],
             self::Acceptee      => [self::EnPreparation, self::Annulee],
             self::EnPreparation => [self::Prete, self::Annulee],
-            self::Prete         => [self::EnLivraison],
-            self::EnLivraison   => [self::Livree],
+            self::Prete         => [self::EnLivraison, self::Annulee],      
+            self::EnLivraison   => [self::Livree, self::Annulee],
             self::Livree, self::Annulee => [],
         };
     }
@@ -28,5 +28,11 @@ enum OrderStatus: string
     public function canTransitionTo(self $to): bool
     {
         return in_array($to, $this->allowedTransitions(), true);
+    }
+
+    /** Statuts « en cours de traitement ». */
+    public static function inProgress(): array
+    {
+        return [self::Acceptee, self::EnPreparation, self::Prete, self::EnLivraison];
     }
 }

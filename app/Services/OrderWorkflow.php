@@ -8,7 +8,7 @@ use App\Models\Product;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-
+use App\Enums\DeliveryStatus;
 class OrderWorkflow
 {
     /**
@@ -34,6 +34,8 @@ class OrderWorkflow
                 abort(409, "Impossible de passer la commande de « {$order->status->value} » à « {$to->value} ».");
             }
 
+            $from = $order->status;
+            
             $order->update(['status' => $to]);
 
             $order->statusHistory()->create([
@@ -43,7 +45,13 @@ class OrderWorkflow
             ]);
 
             if ($to === OrderStatus::Annulee) {
-                $this->restock($order);
+                // Le colis est déjà parti avec le livreur : pas de remise en stock automatique
+                if ($from !== OrderStatus::EnLivraison) {
+                    $this->restock($order);
+                }
+
+                // Ferme la livraison en cours : le livreur redevient libre
+                $order->delivery()->active()->update(['status' => DeliveryStatus::Annulee->value]);
             }
 
             return $order;

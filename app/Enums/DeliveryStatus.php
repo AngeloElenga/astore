@@ -9,6 +9,7 @@ enum DeliveryStatus: string
     case EnCours   = 'en_cours';
     case Arrivee   = 'arrivee';
     case Confirmee = 'confirmee';
+    case Annulee   = 'annulee';   // commande annulée pendant la livraison
 
     /** Statuts d'une livraison encore en cours. */
     public static function active(): array

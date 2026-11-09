@@ -35,6 +35,10 @@ class OrderPolicy
 
     public function cancel(User $user, Order $order): bool
     {
+        if ($user->isAdmin()) {
+            return ! in_array($order->status, [OrderStatus::Livree, OrderStatus::Annulee], true);
+        }
+        
         if ($this->isClientOf($user, $order)) {
             return $order->status === OrderStatus::EnAttente;
         }
@@ -79,5 +83,15 @@ class OrderPolicy
     private function isDriverOf(User $user, Order $order): bool
     {
         return $user->hasRole(UserRole::Livreur) && (int) $order->driver_id === (int) $user->id;
+    }
+
+    public function viewAny(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function unassignDriver(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
     }
 }
