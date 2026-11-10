@@ -4,10 +4,12 @@ namespace App\Models;
 
 use App\Enums\Currency;
 use App\Enums\OrderStatus;
+use App\Enums\OrderPaymentStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Builder;
 
 class Order extends Model
 {
@@ -32,9 +34,35 @@ class Order extends Model
             'distance_km'      => 'float',
             'pickup_latitude'  => 'float',
             'pickup_longitude' => 'float',
+            'payment_status'    => OrderPaymentStatus::class,
+            'payment_currency'  => Currency::class,
+            'fx_rate'           => 'decimal:4',
+            'charge_amount'     => 'decimal:2',
+            'commission_amount' => 'decimal:2',
         ];
     }
 
+    public function checkout(): BelongsTo
+    {
+        return $this->belongsTo(Checkout::class, 'checkout_id');
+    }
+
+    /** Le vendeur peut-il traiter cette commande ? (payée, ou à payer en espèces) */
+    public function canBeFulfilled(): bool
+    {
+        return in_array($this->payment_status, [OrderPaymentStatus::Paid, OrderPaymentStatus::CashDue], true);
+    }
+
+    /** Commandes visibles du vendeur et dans les statistiques : tout sauf « non payée ». */
+    public function scopeSettled(Builder $query): Builder
+    {
+        return $query->whereIn('payment_status', [
+            OrderPaymentStatus::Paid->value,
+            OrderPaymentStatus::CashDue->value,
+            OrderPaymentStatus::Refunded->value,
+        ]);
+    }
+    
     public function client(): BelongsTo
     {
         return $this->belongsTo(User::class, 'client_id');

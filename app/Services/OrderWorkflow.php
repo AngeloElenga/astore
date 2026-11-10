@@ -19,38 +19,37 @@ class OrderWorkflow
     public function transition(
         Order $order,
         OrderStatus $to,
-        User $actor,
-        string $ability,
+        ?User $actor,
+        ?string $ability = null,
         ?string $note = null
-    ): Order {
+        ): Order {
         return DB::transaction(function () use ($order, $to, $actor, $ability, $note) {
-            // On verrouille puis on RELIT la commande : le statut est celui d'maintenant
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            // La Policy est vérifiée sur cet état à jour (évite les actions simultanées)
-            Gate::forUser($actor)->authorize($ability, $order);
+            // Sans acteur (action du système), pas de Policy
+            if ($actor !== null && $ability !== null) {
+                Gate::forUser($actor)->authorize($ability, $order);
+            }
 
             if (! $order->status->canTransitionTo($to)) {
                 abort(409, "Impossible de passer la commande de « {$order->status->value} » à « {$to->value} ».");
             }
 
             $from = $order->status;
-            
+
             $order->update(['status' => $to]);
 
             $order->statusHistory()->create([
                 'status'  => $to,
-                'user_id' => $actor->id,
+                'user_id' => $actor?->id,
                 'note'    => $note,
             ]);
 
             if ($to === OrderStatus::Annulee) {
-                // Le colis est déjà parti avec le livreur : pas de remise en stock automatique
                 if ($from !== OrderStatus::EnLivraison) {
                     $this->restock($order);
                 }
 
-                // Ferme la livraison en cours : le livreur redevient libre
                 $order->delivery()->active()->update(['status' => DeliveryStatus::Annulee->value]);
             }
 

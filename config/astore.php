@@ -1,23 +1,32 @@
 <?php
 
 return [
-    // Frais de service de la plateforme, en % du sous-total de chaque commande
-    'service_fee_percent' => 5,
+    'fees' => [
+        'client_percent' => 2,                                  // par panier
+        'client_minimum' => ['USD' => 0.30, 'CDF' => 800],      // minimum par panier
+        'vendor_percent' => 5,                                  // commission sur le sous-total
+    ],
+
+    'fx' => [
+        'margin_percent' => 0,    // marge facultative sur les conversions, payée par le client
+        'max_age_hours'  => 36,   // au-delà, le taux est jugé périmé et les paiements croisés sont refusés
+    ],
+
+    'payment' => [
+        'pending_minutes' => 15,  // délai pour payer avant annulation
+    ],
+
+    'cash' => [
+        'enabled'              => true,
+        'max_per_order'        => ['USD' => 50, 'CDF' => 120000],
+        'min_completed_orders' => 0,   // commandes déjà reçues avant d'avoir droit au cash
+    ],
 
     'delivery' => [
-        // Frais de base (prise en charge)
-        'base_fee' => ['USD' => 2, 'CDF' => 5000],
-
-        // Prix par kilomètre
-        'per_km_fee' => ['USD' => 0.1291, 'CDF' => 300],
-
-        // Passe de la distance à vol d'oiseau à une distance routière estimée
-        'road_factor' => 1.3,
-
-        // Au-delà, la livraison est refusée
-        'max_distance_km' => 50,
-
-        // Rayon autour du livreur dans lequel il voit les commandes disponibles
+        'base_fee'         => ['USD' => 1, 'CDF' => 2250],
+        'per_km_fee'       => ['USD' => 0.5, 'CDF' => 1000],
+        'road_factor'      => 1.3,
+        'max_distance_km'  => 30,
         'driver_radius_km' => 10,
     ],
 ];

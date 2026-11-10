@@ -91,6 +91,21 @@ class OrderResource extends JsonResource
             'delivery' => $this->whenLoaded('delivery', fn () => $this->delivery
                 ? new DeliveryResource($this->delivery)
                 : null),
-                    ];
-                }
+
+            'paymentStatus'   => $this->payment_status->value,
+            'paymentCurrency' => $this->payment_currency?->value,
+            'chargeAmount'    => $this->charge_amount !== null ? (float) $this->charge_amount : null,
+
+            // Visibles seulement par le vendeur de la commande et l'admin
+            'commissionAmount' => $this->when($this->seenByStaff($request), (float) $this->commission_amount),
+            'vendorNet'        => $this->when($this->seenByStaff($request), (float) $this->subtotal - (float) $this->commission_amount),
+        ];
+    }
+
+    private function seenByStaff(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $user && ($user->isAdmin() || (int) $user->id === (int) $this->vendor_id);
+    }
 }

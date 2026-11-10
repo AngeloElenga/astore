@@ -2,9 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\CheckoutStatus;
 use App\Enums\Currency;
+use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
+use App\Enums\PaymentMethod;
 use App\Models\Address;
+use App\Models\Checkout;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -18,25 +22,31 @@ class CheckoutService
     public function __construct(
         private PlatformSettings $settings,
         private DistanceCalculator $distance,
+        private ExchangeRateService $fx,
     ) {}
 
     /**
-     * Transforme un panier en commandes (une par vendeur + devise).
+     * Valide un panier : crée le panier à payer et ses commandes (non payées), réserve le stock.
      *
-     * @param  array<int, array{product_id:int, quantity:int}>  $items
-     * @return Collection<int, Order>
+     * @param array<int, array{product_id:int, quantity:int}> $items
      */
-    public function place(User $client, Address $address, array $items, ?string $notes = null): Collection
-    {
+    public function place(
+        User $client,
+        Address $address,
+        array $items,
+        PaymentMethod $method,
+        Currency $payIn,
+        ?string $notes = null
+    ): Checkout {
         if ($address->latitude === null || $address->longitude === null) {
             throw ValidationException::withMessages([
-                'address_id' => ['Cette adresse n\'a pas de position GPS. Placez-la sur la carte pour calculer la livraison.'],
+                'address_id' => ["Cette adresse n'a pas de position GPS. Placez-la sur la carte pour calculer la livraison."],
             ]);
         }
 
         $settings = $this->settings->all();
 
-        return DB::transaction(function () use ($client, $address, $items, $notes, $settings) {
+        return DB::transaction(function () use ($client, $address, $items, $method, $payIn, $notes, $settings) {
             $quantities = collect($items)->pluck('quantity', 'product_id');
 
             $products = Product::query()
@@ -49,18 +59,229 @@ class CheckoutService
 
             $this->assertAvailable($quantities, $products);
 
-            // [vendor_id => distance routière estimée en km]
             $distances = $this->distancesByVendor($products, $address, $settings['delivery']);
 
-            $checkoutId = (string) Str::uuid();
-
-            return $products
+            // Un brouillon par vendeur + devise, avec les montants dans la devise des produits
+            $drafts = $products
                 ->groupBy(fn (Product $p) => $p->vendor_id . '|' . $p->currency->value)
-                ->map(fn (Collection $group) => $this->createOrder(
-                    $client, $address, $group, $quantities, $distances, $settings, $checkoutId, $notes
-                ))
+                ->map(fn (Collection $group) => $this->draft($group, $quantities, $distances, $settings))
                 ->values();
+
+            // Le taux n'est nécessaire que si une commande n'est pas dans la devise de paiement
+            $needsRate = $drafts->contains(fn (array $d) => $d['currency'] !== $payIn);
+            $rate      = $needsRate ? $this->fx->usable($settings['fx']) : null;
+            $rateValue = $rate ? (float) $rate->rate : 0.0;
+            $margin    = $needsRate ? (float) $settings['fx']['margin_percent'] : 0.0;
+
+            // Montants à payer, dans la devise de paiement
+            $drafts = $drafts->map(function (array $d) use ($payIn, $rateValue, $margin) {
+                $d['subP'] = $this->toPayCurrency($d['subtotal'], $d['currency'], $payIn, $rateValue, $margin);
+                $d['delP'] = $this->toPayCurrency($d['delivery'], $d['currency'], $payIn, $rateValue, $margin);
+
+                return $d;
+            });
+
+            // Frais de service du client : UNE fois par panier, répartis entre les commandes
+            $basketSubtotal = (int) $drafts->sum('subP');
+            $basketDelivery = (int) $drafts->sum('delP');
+            $clientFee      = $this->clientFee($basketSubtotal, $payIn, $settings['fees']);
+            $shares         = $this->allocate($clientFee, $drafts->pluck('subP')->all(), $payIn);
+
+            $drafts = $drafts->map(function (array $d, int $i) use ($shares) {
+                $d['feeP']    = $shares[$i];
+                $d['chargeP'] = $d['subP'] + $d['delP'] + $d['feeP'];
+
+                return $d;
+            });
+
+            $this->assertCashAllowed($client, $method, $payIn, $drafts, $settings['cash']);
+
+            $isCash = $method === PaymentMethod::Cash;
+
+            $checkout = Checkout::create([
+                'client_id'         => $client->id,
+                'payment_method'    => $method,
+                'payment_currency'  => $payIn,
+                'exchange_rate'     => $rate?->rate,
+                'fx_margin_percent' => $margin,
+                'subtotal'          => $this->money($basketSubtotal),
+                'delivery_fee'      => $this->money($basketDelivery),
+                'client_fee'        => $this->money($clientFee),
+                'total'             => $this->money($basketSubtotal + $basketDelivery + $clientFee),
+                'status'            => $isCash ? CheckoutStatus::CashDue : CheckoutStatus::PendingPayment,
+                'expires_at'        => $isCash ? null : now()->addMinutes((int) $settings['payment']['pending_minutes']),
+            ]);
+
+            foreach ($drafts as $d) {
+                $this->createOrder($checkout, $client, $address, $d, $quantities, $payIn, $needsRate ? $rateValue : null, $isCash, $notes);
+            }
+
+            return $checkout->load(['orders.items', 'orders.vendor:id,name', 'payments']);
         });
+    }
+
+    private function draft(Collection $group, Collection $quantities, array $distances, array $settings): array
+    {
+        $first    = $group->first();
+        $currency = $first->currency;
+
+        $subtotal   = (int) $group->sum(fn (Product $p) => $this->cents($p->price) * $quantities[$p->id]);
+        $delivery   = $this->deliveryFeeCents($currency, $distances[$first->vendor_id], $settings['delivery']);
+        $commission = (int) round($subtotal * $settings['fees']['vendor_percent'] / 100);
+
+        return [
+            'group'      => $group,
+            'vendorId'   => $first->vendor_id,
+            'currency'   => $currency,
+            'km'         => $distances[$first->vendor_id],
+            'subtotal'   => $subtotal,
+            'delivery'   => $delivery,
+            'commission' => $commission,
+        ];
+    }
+
+    private function createOrder(
+        Checkout $checkout,
+        User $client,
+        Address $address,
+        array $d,
+        Collection $quantities,
+        Currency $payIn,
+        ?float $rate,
+        bool $isCash,
+        ?string $notes
+    ): Order {
+        $crossCurrency = $d['currency'] !== $payIn;
+
+        // Part des frais client, ramenée dans la devise de la commande (à titre indicatif)
+        $feeQ = $this->fx->roundFor(
+            $this->fx->convertCents($d['feeP'], $payIn, $d['currency'], $rate ?? 0.0),
+            $d['currency']
+        );
+
+        $profile = $d['group']->first()->vendor->vendorProfile;
+
+        $order = Order::create([
+            'order_number'         => $this->generateOrderNumber(),
+            'checkout_id'          => $checkout->id,
+            'client_id'            => $client->id,
+            'vendor_id'            => $d['vendorId'],
+            'status'               => OrderStatus::EnAttente,
+            'payment_status'       => $isCash ? OrderPaymentStatus::CashDue : OrderPaymentStatus::Unpaid,
+            'currency'             => $d['currency'],
+            'payment_currency'     => $payIn,
+            'fx_rate'              => $crossCurrency ? $rate : null,
+            'subtotal'             => $this->money($d['subtotal']),
+            'delivery_fee'         => $this->money($d['delivery']),
+            'service_fee'          => $this->money($feeQ),
+            'commission_amount'    => $this->money($d['commission']),
+            'total'                => $this->money($d['subtotal'] + $d['delivery'] + $feeQ),
+            'charge_amount'        => $this->money($d['chargeP']),
+            'delivery_street'      => $address->street,
+            'delivery_district'    => $address->district,
+            'delivery_city'        => $address->city,
+            'delivery_postal_code' => $address->postal_code,
+            'delivery_country'     => $address->country,
+            'delivery_latitude'    => $address->latitude,
+            'delivery_longitude'   => $address->longitude,
+            'distance_km'          => $d['km'],
+            'pickup_latitude'      => $profile->latitude,
+            'pickup_longitude'     => $profile->longitude,
+            'notes'                => $notes,
+            'delivery_code'        => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),
+        ]);
+
+        $order->statusHistory()->create([
+            'status'  => OrderStatus::EnAttente,
+            'user_id' => $client->id,
+        ]);
+
+        foreach ($d['group'] as $product) {
+            $quantity = $quantities[$product->id];
+
+            $order->items()->create([
+                'product_id'   => $product->id,
+                'product_name' => $product->name,
+                'unit_price'   => $product->price,
+                'quantity'     => $quantity,
+                'total'        => $this->money($this->cents($product->price) * $quantity),
+            ]);
+
+            // Réservation : le stock est retiré tout de suite, et remis si le paiement n'aboutit pas
+            $product->decrement('stock', $quantity);
+        }
+
+        return $order;
+    }
+
+    private function toPayCurrency(int $cents, Currency $from, Currency $to, float $rate, float $margin): int
+    {
+        return $this->fx->roundFor($this->fx->convertCents($cents, $from, $to, $rate, $margin), $to);
+    }
+
+    /** Frais client : pourcentage du panier, avec un minimum, arrondi à l'unité de la devise. */
+    private function clientFee(int $basketSubtotal, Currency $payIn, array $fees): int
+    {
+        $byPercent = (int) round($basketSubtotal * $fees['client_percent'] / 100);
+        $minimum   = $this->cents($fees['client_minimum'][$payIn->value]);
+
+        return $this->fx->roundFor(max($byPercent, $minimum), $payIn);
+    }
+
+    /** Répartit un montant proportionnellement aux poids, sans perdre un centime. */
+    private function allocate(int $total, array $weights, Currency $currency): array
+    {
+        $step  = $this->fx->step($currency);
+        $units = intdiv($total, $step);
+        $sum   = array_sum($weights);
+
+        $shares = $sum > 0
+            ? array_map(fn ($w) => intdiv($units * $w, $sum), $weights)
+            : array_fill(0, count($weights), 0);
+
+        $left = $units - array_sum($shares);
+
+        // Le reste va aux commandes les plus lourdes
+        arsort($weights);
+        foreach (array_keys($weights) as $i) {
+            if ($left <= 0) {
+                break;
+            }
+            $shares[$i]++;
+            $left--;
+        }
+
+        return array_map(fn ($u) => $u * $step, $shares);
+    }
+
+    private function assertCashAllowed(
+        User $client,
+        PaymentMethod $method,
+        Currency $payIn,
+        Collection $drafts,
+        array $cash
+    ): void {
+        if ($method !== PaymentMethod::Cash) {
+            return;
+        }
+
+        $max   = (float) $cash['max_per_order'][$payIn->value];
+        $error = null;
+
+        if (! $cash['enabled']) {
+            $error = "Le paiement en espèces n'est pas disponible.";
+        } elseif ($drafts->contains(fn (array $d) => $d['currency'] !== $payIn)) {
+            $error = "Le paiement en espèces n'est possible que pour un panier dans une seule devise : choisissez la devise des produits.";
+        } elseif (Order::where('client_id', $client->id)->where('status', OrderStatus::Livree->value)->count()
+                  < (int) $cash['min_completed_orders']) {
+            $error = 'Le paiement en espèces est réservé aux clients ayant déjà reçu une commande.';
+        } elseif ($drafts->contains(fn (array $d) => $d['chargeP'] > $this->cents($max))) {
+            $error = "Le paiement en espèces est limité à {$max} {$payIn->value} par commande.";
+        }
+
+        if ($error) {
+            throw ValidationException::withMessages(['payment_method' => [$error]]);
+        }
     }
 
     private function assertAvailable(Collection $quantities, Collection $products): void
@@ -82,10 +303,9 @@ class CheckoutService
         }
     }
 
-    /** Calcule la distance boutique → adresse pour chaque vendeur concerné. */
     private function distancesByVendor(Collection $products, Address $address, array $delivery): array
     {
-        $errors = [];
+        $errors    = [];
         $distances = [];
 
         foreach ($products->pluck('vendor')->unique('id') as $vendor) {
@@ -117,74 +337,6 @@ class CheckoutService
         return $distances;
     }
 
-    private function createOrder(
-        User $client,
-        Address $address,
-        Collection $group,
-        Collection $quantities,
-        array $distances,
-        array $settings,
-        string $checkoutId,
-        ?string $notes
-    ): Order {
-        $first    = $group->first();
-        $currency = $first->currency;
-        $km       = $distances[$first->vendor_id];
-        $profile  = $first->vendor->vendorProfile;
-
-        // Tous les calculs se font en centimes (entiers) pour éviter les erreurs d'arrondi
-        $subtotal = $group->sum(fn (Product $p) => $this->cents($p->price) * $quantities[$p->id]);
-        $delivery = $this->deliveryFeeCents($currency, $km, $settings['delivery']);
-        $service  = (int) round($subtotal * $settings['service_fee_percent'] / 100);
-
-        $order = Order::create([
-            'order_number'         => $this->generateOrderNumber(),
-            'checkout_id'          => $checkoutId,
-            'client_id'            => $client->id,
-            'vendor_id'            => $first->vendor_id,
-            'status'               => OrderStatus::EnAttente,
-            'currency'             => $currency,
-            'subtotal'             => $this->money($subtotal),
-            'delivery_fee'         => $this->money($delivery),
-            'service_fee'          => $this->money($service),
-            'total'                => $this->money($subtotal + $delivery + $service),
-            'delivery_street'      => $address->street,
-            'delivery_district'    => $address->district,
-            'delivery_city'        => $address->city,
-            'delivery_postal_code' => $address->postal_code,
-            'delivery_country'     => $address->country,
-            'delivery_latitude'    => $address->latitude,
-            'delivery_longitude'   => $address->longitude,
-            'distance_km'          => $km,
-            'pickup_latitude'      => $profile->latitude,
-            'pickup_longitude'     => $profile->longitude,
-            'notes'                => $notes,
-            'delivery_code' => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),
-        ]);
-
-        $order->statusHistory()->create([
-            'status'  => OrderStatus::EnAttente,
-            'user_id' => $client->id,
-        ]);
-
-        foreach ($group as $product) {
-            $quantity = $quantities[$product->id];
-
-            $order->items()->create([
-                'product_id'   => $product->id,
-                'product_name' => $product->name,
-                'unit_price'   => $product->price,
-                'quantity'     => $quantity,
-                'total'        => $this->money($this->cents($product->price) * $quantity),
-            ]);
-
-            $product->decrement('stock', $quantity);
-        }
-
-        return $order->load(['items', 'vendor:id,name']);
-    }
-
-    /** Frais de livraison = base + (prix au km × distance), dans la devise de la commande. */
     private function deliveryFeeCents(Currency $currency, float $km, array $delivery): int
     {
         $fee = $delivery['base_fee'][$currency->value]
@@ -192,7 +344,6 @@ class CheckoutService
 
         $cents = $this->cents($fee);
 
-        // Le franc congolais n'a pas de centimes utiles : arrondi à 100 FC
         return $currency === Currency::Cdf
             ? (int) (round($cents / 10000) * 10000)
             : $cents;

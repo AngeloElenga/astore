@@ -2,7 +2,20 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Schedule::command('payments:expire')->everyMinute()->withoutOverlapping();
+
+
+/* 
+php artisan schedule:run
+*/
+
+/* 
+(Pendant tes tests, laisse tourner php artisan schedule:work 
+dans un terminal, ou lance php artisan payments:expire à la main.)
+*/

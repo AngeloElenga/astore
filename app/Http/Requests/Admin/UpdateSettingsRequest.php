@@ -14,15 +14,21 @@ class UpdateSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'service_fee_percent'         => ['sometimes', 'numeric', 'min:0', 'max:50'],
-            'delivery'                    => ['sometimes', 'array'],
-            'delivery.base_fee.USD'       => ['sometimes', 'numeric', 'min:0'],
-            'delivery.base_fee.CDF'       => ['sometimes', 'numeric', 'min:0'],
-            'delivery.per_km_fee.USD'     => ['sometimes', 'numeric', 'min:0'],
-            'delivery.per_km_fee.CDF'     => ['sometimes', 'numeric', 'min:0'],
-            'delivery.road_factor'        => ['sometimes', 'numeric', 'min:1', 'max:3'],
-            'delivery.max_distance_km'    => ['sometimes', 'numeric', 'min:1', 'max:200'],
-            'delivery.driver_radius_km' => ['sometimes', 'numeric', 'min:1', 'max:100'],
+            'fees'                      => ['sometimes', 'array'],
+            'fees.client_percent'       => ['sometimes', 'numeric', 'min:0', 'max:20'],
+            'fees.client_minimum.USD'   => ['sometimes', 'numeric', 'min:0'],
+            'fees.client_minimum.CDF'   => ['sometimes', 'numeric', 'min:0'],
+            'fees.vendor_percent'       => ['sometimes', 'numeric', 'min:0', 'max:50'],
+            'fx'                        => ['sometimes', 'array'],
+            'fx.margin_percent'         => ['sometimes', 'numeric', 'min:0', 'max:10'],
+            'fx.max_age_hours'          => ['sometimes', 'integer', 'min:1', 'max:168'],
+            'payment'                   => ['sometimes', 'array'],
+            'payment.pending_minutes'   => ['sometimes', 'integer', 'min:5', 'max:60'],
+            'cash'                      => ['sometimes', 'array'],
+            'cash.enabled'              => ['sometimes', 'boolean'],
+            'cash.max_per_order.USD'    => ['sometimes', 'numeric', 'min:0'],
+            'cash.max_per_order.CDF'    => ['sometimes', 'numeric', 'min:0'],
+            'cash.min_completed_orders' => ['sometimes', 'integer', 'min:0', 'max:100'],
         ];
     }
 }

@@ -18,6 +18,11 @@ use App\Http\Controllers\Api\Driver\DeliveryController as DriverDeliveryControll
 use App\Http\Controllers\Api\Driver\OrderController as DriverOrderController;
 use App\Http\Controllers\Api\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Api\StatsController;
+use App\Http\Controllers\Api\Admin\ExchangeRateController as AdminExchangeRateController;
+use App\Http\Controllers\Api\CheckoutController;
+use App\Http\Controllers\Api\Dev\PaymentSimulatorController;
+use App\Http\Controllers\Api\ExchangeRateController;
+use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -26,6 +31,15 @@ Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/categories/{category}', [CategoryController::class, 'show']);
 Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{product}', [ProductController::class, 'show']);
+
+// Publiques (hors groupe auth)
+Route::get('/exchange-rate', [ExchangeRateController::class, 'current']);
+Route::post('/webhooks/payments', [PaymentWebhookController::class, 'handle'])->middleware('throttle:120,1');
+
+// Simulateur : n'existe qu'en local
+if (app()->environment('local', 'testing')) {
+    Route::post('/dev/payments/{payment}/simulate', [PaymentSimulatorController::class, 'simulate']);
+}
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
@@ -58,11 +72,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
     });
     
+    // Client
     Route::middleware('role:client')->group(function () {
         Route::apiResource('addresses', AddressController::class);
 
         Route::get('/orders', [OrderController::class, 'index']);
-        Route::post('/orders', [OrderController::class, 'store']);
+        Route::post('/checkouts', [CheckoutController::class, 'store']);
+        Route::get('/checkouts/{checkout}', [CheckoutController::class, 'show']);
+        Route::post('/checkouts/{checkout}/payments', [CheckoutController::class, 'pay']);
         Route::get('/orders/{order}', [OrderController::class, 'show']);
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
     });
@@ -80,6 +97,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/orders/{order}', [AdminOrderController::class, 'show']);
         Route::post('/orders/{order}/cancel', [AdminOrderController::class, 'cancel']);
         Route::post('/orders/{order}/unassign-driver', [AdminOrderController::class, 'unassignDriver']);
+        Route::get('/exchange-rates', [AdminExchangeRateController::class, 'index']);
+        Route::post('/exchange-rates', [AdminExchangeRateController::class, 'store']);
     });
 
     

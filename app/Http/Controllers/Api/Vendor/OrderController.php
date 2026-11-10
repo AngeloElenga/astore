@@ -16,7 +16,7 @@ class OrderController extends Controller
 
     public function index(Request $request)
     {
-        $orders = $request->user()->vendorOrders()
+        $orders = $request->user()->vendorOrders()->settled()
             ->with(['items', 'client:id,name,phone'])
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->latest()

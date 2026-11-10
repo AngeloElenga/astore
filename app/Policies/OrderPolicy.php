@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Enums\UserRole;
 use App\Models\Order;
@@ -10,17 +11,22 @@ use App\Models\User;
 class OrderPolicy
 {
     /** Voir une commande : le client, le vendeur, le livreur affecté, ou l'admin. */
+    // Remplace view()
     public function view(User $user, Order $order): bool
     {
-        return $user->isAdmin()
-            || (int) $order->client_id === (int) $user->id
-            || (int) $order->vendor_id === (int) $user->id
-            || (int) $order->driver_id === (int) $user->id;
+        if ($user->isAdmin() || (int) $order->client_id === (int) $user->id) {
+            return true;
+        }
+
+        // Vendeur et livreur ne voient une commande qu'une fois le paiement réglé
+        return $order->payment_status !== OrderPaymentStatus::Unpaid
+            && ((int) $order->vendor_id === (int) $user->id || (int) $order->driver_id === (int) $user->id);
     }
 
+    // Remplace accept()
     public function accept(User $user, Order $order): bool
     {
-        return $this->isVendorOf($user, $order);
+        return $this->isVendorOf($user, $order) && $order->canBeFulfilled();
     }
 
     public function prepare(User $user, Order $order): bool
@@ -40,7 +46,9 @@ class OrderPolicy
         }
         
         if ($this->isClientOf($user, $order)) {
-            return $order->status === OrderStatus::EnAttente;
+            // Tant que le paiement est en cours, le client attend son résultat (ou l'expiration)
+            return $order->status === OrderStatus::EnAttente
+                && $order->payment_status !== OrderPaymentStatus::Unpaid;
         }
 
         if ($this->isVendorOf($user, $order)) {

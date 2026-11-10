@@ -23,7 +23,8 @@ class StatsService
 
     public function admin(?CarbonInterface $from, ?CarbonInterface $to): array
     {
-        $all    = fn () => Order::query();
+        // Utilisation du filtre ->settled() pour l'admin
+        $all    = fn () => Order::query()->settled();
         $orders = fn () => $this->scoped($all(), $from, $to);
 
         $usersByRole = User::query()->toBase()
@@ -43,14 +44,15 @@ class StatsService
             'orders'           => $this->orderCounts($orders(), $all()),
             'activeDeliveries' => Delivery::active()->count(),
             'availableDrivers' => DriverProfile::where('is_validated', true)->where('is_available', true)->count(),
-            'revenue'          => $this->revenue($orders()),
+            'revenue'          => $this->revenue($orders()), // Utilise la liste par défaut (admin)
             'daily'            => $this->daily(),
         ];
     }
 
     public function vendor(User $vendor, ?CarbonInterface $from, ?CarbonInterface $to): array
     {
-        $all    = fn () => Order::query()->where('vendor_id', $vendor->id);
+        // Utilisation du filtre ->settled() pour le vendeur
+        $all    = fn () => Order::query()->where('vendor_id', $vendor->id)->settled();
         $orders = fn () => $this->scoped($all(), $from, $to);
 
         $products = Product::query()->where('vendor_id', $vendor->id)->toBase()
@@ -64,7 +66,8 @@ class StatsService
         return [
             'period'      => $this->period($from, $to),
             'orders'      => $this->orderCounts($orders(), $all()),
-            'revenue'     => $this->revenue($orders(), ['orders', 'sales']),
+            // Liste des clés spécifiques demandées pour le vendeur
+            'revenue'     => $this->revenue($orders(), ['orders', 'sales', 'commissions', 'net']),
             'products'    => [
                 'total'      => (int) ($products->total ?? 0),
                 'active'     => (int) ($products->active ?? 0),
@@ -90,8 +93,7 @@ class StatsService
                 ->count(),
             'completed'           => $delivered()->count(),
             'deliveredDistanceKm' => round((float) $delivered()->sum('distance_km'), 1),
-            // Frais de livraison des commandes livrées (la règle de paiement du livreur viendra avec le paiement)
-            'revenue' => $this->revenue($orders(), ['orders', 'deliveryFees']),
+            'revenue'             => $this->revenue($orders(), ['orders', 'deliveryFees']),
         ];
     }
 
@@ -107,7 +109,6 @@ class StatsService
         return ['from' => $from?->toDateString(), 'to' => $to?->toDateString()];
     }
 
-    /** $periodQuery : commandes de la période. $allQuery : toutes les commandes (pour « aujourd'hui »). */
     private function orderCounts(Builder $periodQuery, Builder $allQuery): array
     {
         $byStatus = $periodQuery->toBase()
@@ -130,14 +131,17 @@ class StatsService
         ];
     }
 
-    /** Revenus des commandes LIVRÉES, séparés par devise (jamais additionnés). */
-    private function revenue(Builder $orders, array $keys = ['orders', 'sales', 'serviceFees', 'deliveryFees', 'total']): array
+    /**
+     * Revenus des commandes LIVRÉES, séparés par devise (jamais additionnés).
+     * La liste par défaut (admin) inclut désormais 'commissions'.
+     */
+    private function revenue(Builder $orders, array $keys = ['orders', 'sales', 'commissions', 'serviceFees', 'deliveryFees', 'total']): array
     {
         $rows = $orders->toBase()
             ->where('status', OrderStatus::Livree->value)
             ->selectRaw(
                 'currency, COUNT(*) as orders, SUM(subtotal) as sales, SUM(service_fee) as service_fees, '
-                . 'SUM(delivery_fee) as delivery_fees, SUM(total) as total'
+                . 'SUM(delivery_fee) as delivery_fees, SUM(total) as total, SUM(commission_amount) as commissions'
             )
             ->groupBy('currency')
             ->get()
@@ -146,9 +150,14 @@ class StatsService
         return collect(Currency::cases())->mapWithKeys(function (Currency $currency) use ($rows, $keys) {
             $row = $rows->get($currency->value);
 
+            $sales       = (float) ($row->sales ?? 0);
+            $commissions = (float) ($row->commissions ?? 0);
+
             return [$currency->value => Arr::only([
                 'orders'       => (int) ($row->orders ?? 0),
-                'sales'        => (float) ($row->sales ?? 0),
+                'sales'        => $sales,
+                'commissions'  => $commissions,
+                'net'          => (float) ($sales - $commissions), // Calcul net vendeur
                 'serviceFees'  => (float) ($row->service_fees ?? 0),
                 'deliveryFees' => (float) ($row->delivery_fees ?? 0),
                 'total'        => (float) ($row->total ?? 0),
@@ -156,7 +165,6 @@ class StatsService
         })->all();
     }
 
-    /** Nombre de commandes créées par jour, sur les 14 derniers jours. */
     private function daily(int $days = 14): array
     {
         $start = today()->subDays($days - 1);
@@ -183,21 +191,11 @@ class StatsService
             ->where('orders.status', OrderStatus::Livree->value)
             ->when($from, fn ($q) => $q->where('orders.created_at', '>=', $from))
             ->when($to, fn ($q) => $q->where('orders.created_at', '<=', $to))
-            ->selectRaw(
-                'order_items.product_id, MAX(order_items.product_name) as name, orders.currency, '
-                . 'SUM(order_items.quantity) as quantity, SUM(order_items.total) as revenue'
-            )
+            ->selectRaw('order_items.product_id, MAX(order_items.product_name) as name, orders.currency, SUM(order_items.quantity) as total_sold')
             ->groupBy('order_items.product_id', 'orders.currency')
-            ->orderByDesc('quantity')
+            ->orderByDesc('total_sold')
             ->limit(5)
             ->get()
-            ->map(fn ($row) => [
-                'productId' => (int) $row->product_id,
-                'name'      => $row->name,
-                'currency'  => $row->currency,
-                'quantity'  => (int) $row->quantity,
-                'revenue'   => (float) $row->revenue,
-            ])
             ->all();
     }
 }
