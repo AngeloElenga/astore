@@ -2,9 +2,9 @@
 
 return [
     'fees' => [
-        'client_percent' => 2,                                  // par panier
-        'client_minimum' => ['USD' => 0.30, 'CDF' => 800],      // minimum par panier
-        'vendor_percent' => 5,                                  // commission sur le sous-total
+        'client_percent' => 0.5,                                // par panier
+        'client_minimum' => ['USD' => 0.2, 'CDF' => 500],       // minimum par panier
+        'vendor_percent' => 1,                                  // commission sur le sous-total
     ],
 
     'fx' => [

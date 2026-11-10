@@ -4,6 +4,7 @@ namespace App\Payments;
 
 use App\Models\Payment;
 use Illuminate\Support\Str;
+use App\Payments\PaymentGateway;
 
 /** Passerelle de test : aucun argent réel, aucun appel externe. */
 class FakeGateway implements PaymentGateway
