@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Driver;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Driver\ConfirmDeliveryRequest;
+use App\Http\Requests\Driver\PickupRequest;
 use App\Http\Resources\DeliveryResource;
 use App\Models\Delivery;
 use App\Services\DeliveryService;
@@ -36,11 +37,13 @@ class DeliveryController extends Controller
         return new DeliveryResource($delivery->load(self::RELATIONS));
     }
 
-    public function pickup(Request $request, Delivery $delivery, DeliveryService $service)
+    public function pickup(PickupRequest $request, Delivery $delivery, DeliveryService $service)
     {
         $this->authorize('update', $delivery);
 
-        return new DeliveryResource($service->pickup($request->user(), $delivery)->load(self::RELATIONS));
+        $delivery = $service->pickup($request->user(), $delivery, $request->validated('code'));
+
+        return new DeliveryResource($delivery->load(self::RELATIONS));
     }
 
     public function arrived(Delivery $delivery, DeliveryService $service)

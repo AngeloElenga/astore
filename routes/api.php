@@ -25,9 +25,13 @@ use App\Http\Controllers\Api\ExchangeRateController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\Admin\FinanceController;
 use App\Http\Controllers\Api\WalletController;
+use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
+use App\Http\Controllers\Api\SocialAuthController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/auth/social', [SocialAuthController::class, 'login'])->middleware('throttle:10,1');
 
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/categories/{category}', [CategoryController::class, 'show']);
@@ -38,6 +42,9 @@ Route::get('/products/{product}', [ProductController::class, 'show']);
 Route::get('/exchange-rate', [ExchangeRateController::class, 'current']);
 Route::post('/webhooks/payments', [PaymentWebhookController::class, 'handle'])->middleware('throttle:120,1');
 
+Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);
+Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle'])->middleware('throttle:120,1');
+
 // Simulateur : n'existe qu'en local
 if (app()->environment('local', 'testing')) {
     Route::post('/dev/payments/{payment}/simulate', [PaymentSimulatorController::class, 'simulate']);
@@ -46,6 +53,13 @@ if (app()->environment('local', 'testing')) {
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/me/social', [SocialAuthController::class, 'link'])->middleware('throttle:10,1');
+
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
+    Route::patch('/me/notifications', [NotificationController::class, 'settings']);
 
     Route::middleware(['auth:sanctum', 'role:vendeur'])
         ->prefix('vendor')
@@ -115,31 +129,35 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/payments/review', [FinanceController::class, 'paymentsToReview']);
         Route::post('/payments/{payment}/refund', [FinanceController::class, 'refundPayment']);
         Route::post('/drivers/{user}/cash-remittances', [FinanceController::class, 'remitCash']);
+
+        Route::post('/drivers/{user}/deposit', [FinanceController::class, 'receiveDeposit']);
+        Route::post('/drivers/{user}/deposit/deduct', [FinanceController::class, 'deductDeposit']);
+        Route::post('/drivers/{user}/deposit/return', [FinanceController::class, 'returnDeposit']);
     });
 
     
     Route::middleware('role:livreur')->prefix('driver')->group(function () {
-    Route::get('/profile', [DriverProfileController::class, 'show']);
-    Route::put('/profile', [DriverProfileController::class, 'update']);
+        Route::get('/profile', [DriverProfileController::class, 'show']);
+        Route::put('/profile', [DriverProfileController::class, 'update']);
 
-    Route::get('/stats', [StatsController::class, 'driver']);
+        Route::get('/stats', [StatsController::class, 'driver']);
 
-    // Tout ce qui suit exige un livreur VALIDÉ par l'admin
-    Route::middleware('validated')->group(function () {
-        Route::patch('/availability', [AvailabilityController::class, 'update']);
-        Route::post('/location', [AvailabilityController::class, 'updateLocation'])
-            ->middleware('throttle:30,1');
+        // Tout ce qui suit exige un livreur VALIDÉ par l'admin
+        Route::middleware('validated')->group(function () {
+            Route::patch('/availability', [AvailabilityController::class, 'update']);
+            Route::post('/location', [AvailabilityController::class, 'updateLocation'])
+                ->middleware('throttle:30,1');
 
-        Route::get('/orders/available', [DriverOrderController::class, 'available']);
-        Route::post('/orders/{order}/claim', [DriverOrderController::class, 'claim']);
+            Route::get('/orders/available', [DriverOrderController::class, 'available']);
+            Route::post('/orders/{order}/claim', [DriverOrderController::class, 'claim']);
 
-        Route::get('/deliveries', [DriverDeliveryController::class, 'index']);
-        Route::get('/deliveries/{delivery}', [DriverDeliveryController::class, 'show']);
-        Route::post('/deliveries/{delivery}/pickup', [DriverDeliveryController::class, 'pickup']);
-        Route::post('/deliveries/{delivery}/arrived', [DriverDeliveryController::class, 'arrived']);
-        Route::post('/deliveries/{delivery}/confirm', [DriverDeliveryController::class, 'confirm'])
-            ->middleware('throttle:6,1');
-        Route::post('/deliveries/{delivery}/release', [DriverDeliveryController::class, 'release']);
+            Route::get('/deliveries', [DriverDeliveryController::class, 'index']);
+            Route::get('/deliveries/{delivery}', [DriverDeliveryController::class, 'show']);
+            Route::post('/deliveries/{delivery}/pickup', [DriverDeliveryController::class, 'pickup'])->middleware('throttle:6,1');
+            Route::post('/deliveries/{delivery}/arrived', [DriverDeliveryController::class, 'arrived']);
+            Route::post('/deliveries/{delivery}/confirm', [DriverDeliveryController::class, 'confirm'])
+                ->middleware('throttle:6,1');
+            Route::post('/deliveries/{delivery}/release', [DriverDeliveryController::class, 'release']);
         });
 
         // Groupe livreur validé (les mêmes trois lignes) :

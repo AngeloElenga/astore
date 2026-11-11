@@ -11,6 +11,7 @@ use App\Enums\UserRole;
 use App\Models\Payout;
 use App\Models\User;
 use App\Payments\PaymentGateway;
+use App\Services\Notifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,6 +21,7 @@ class PayoutService
         private PaymentGateway $gateway,
         private LedgerService $ledger,
         private PlatformSettings $settings,
+        private Notifier $notifier,
     ) {}
 
     /** Un vendeur ou un livreur demande à retirer de l'argent vers son mobile money. */
@@ -130,6 +132,7 @@ class PayoutService
                     'completed_at'       => now(),
                 ]);
 
+                $this->notifier->payoutFinished($payout->refresh());
                 return;
             }
 
@@ -148,12 +151,13 @@ class PayoutService
             // Un retrait échoué retourne dans le portefeuille ; un remboursement reste dû (l'admin le relance)
             if ($payout->type !== PayoutType::Refund) {
                 $account = $payout->type === PayoutType::Vendor ? LedgerAccount::Vendor : LedgerAccount::Driver;
-
+                
                 $this->ledger->add(
                     $account, $payout->user_id, $payout->currency,
                     (int) round(((float) $payout->amount) * 100), 'payout_reversal', null, $payout->id
                 );
             }
+            $this->notifier->payoutFinished($payout->refresh());
         });
     }
 }

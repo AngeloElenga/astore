@@ -67,6 +67,8 @@ class OrderResource extends JsonResource
                 $this->delivery_code
             ),
 
+            'pickupCode' => $this->when($this->seenByStaff($request), $this->pickup_code),
+
             // Distance livreur → boutique (renseignée seulement dans la liste « disponibles »)
             'pickupDistanceKm' => $this->when(
                 $this->resource->getAttribute('pickup_distance_km') !== null,

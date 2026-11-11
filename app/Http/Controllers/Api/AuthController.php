@@ -22,6 +22,7 @@ class AuthController extends Controller
         // Le rôle et l'état sont fixés ICI, jamais pris tels quels dans la requête
         $user->role = $request->enum('role', UserRole::class) ?? UserRole::Client;
         $user->is_active = true;
+        $user->whatsapp_opt_in_at = $request->boolean('accept_whatsapp') ? now() : null;
         $user->save();
 
         return response()->json([

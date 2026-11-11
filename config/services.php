@@ -35,4 +35,7 @@ return [
         ],
     ],
 
+    'google' => ['client_ids' => env('GOOGLE_CLIENT_IDS')],
+    'apple'  => ['client_ids' => env('APPLE_CLIENT_IDS')],
+
 ];

@@ -20,17 +20,22 @@ use App\Services\RefundService;
 use App\Services\SettlementService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Services\DepositService;
+use App\Services\PlatformSettings;
 
 class FinanceController extends Controller
 {
-    public function summary(LedgerService $ledger)
+        public function summary(LedgerService $ledger, PlatformSettings $settings)
     {
+        $config = $settings->all();
+
         $currencies = collect(Currency::cases())->mapWithKeys(fn (Currency $c) => [$c->value => [
-            'escrowHeld'      => $ledger->total(LedgerAccount::Escrow, $c) / 100,      // argent des clients en attente de livraison
-            'platformRevenue' => $ledger->total(LedgerAccount::Platform, $c) / 100,    // ce que gagne la plateforme
-            'owedToVendors'   => $ledger->total(LedgerAccount::Vendor, $c) / 100,
-            'owedToDrivers'   => $ledger->total(LedgerAccount::Driver, $c) / 100,
-            'driverCashOwed'  => $ledger->total(LedgerAccount::DriverCash, $c) / 100,
+            'escrowHeld'      => $ledger->total(LedgerAccount::Escrow, $c) / 100,        // Argent des clients en attente de livraison
+            'platformRevenue' => $ledger->total(LedgerAccount::Platform, $c) / 100,      // Ce que gagne la plateforme
+            'owedToVendors'   => $ledger->total(LedgerAccount::Vendor, $c) / 100,        // Dû aux vendeurs
+            'owedToDrivers'   => $ledger->total(LedgerAccount::Driver, $c) / 100,        // Dû aux livreurs
+            'driverCashOwed'  => $ledger->total(LedgerAccount::DriverCash, $c) / 100,    // Cash total détenu par les livreurs
+            'driverDeposits'  => $ledger->total(LedgerAccount::DriverDeposit, $c) / 100, // Cautions bloquées
         ]]);
 
         $owing = LedgerEntry::query()->toBase()
@@ -38,23 +43,44 @@ class FinanceController extends Controller
             ->selectRaw('user_id, currency, SUM(amount) as owed')
             ->groupBy('user_id', 'currency')
             ->havingRaw('SUM(amount) > 0')
+            ->orderByDesc('owed') // Affiche en premier ceux qui doivent le plus gros montant
             ->get();
 
-        $names = User::whereIn('id', $owing->pluck('user_id'))->pluck('name', 'id');
+        // On récupère aussi le numéro de téléphone pour pouvoir appeler le livreur rapidement
+        $drivers = User::whereIn('id', $owing->pluck('user_id'))
+            ->get(['id', 'name', 'phone'])
+            ->keyBy('id');
+
+        $maxHoldingConfig = $config['cash']['driver_max_holding'] ?? ['USD' => 50, 'CDF' => 120000];
+        $warnPercent      = $config['cash']['warn_at_percentage'] ?? 80;
 
         return response()->json([
             'currencies'       => $currencies,
-            'driversOwingCash' => $owing->map(fn ($r) => [
-                'driverId' => (int) $r->user_id,
-                'name'     => $names[$r->user_id] ?? null,
-                'currency' => $r->currency,
-                'owed'     => (float) $r->owed,
-            ])->values(),
+            'driversOwingCash' => $owing->map(function ($r) use ($drivers, $maxHoldingConfig, $warnPercent) {
+                $owedAmount = round(((float) $r->owed) / 100, 2); // Correction : conversion centimes -> montant réel
+                $limit      = (float) ($maxHoldingConfig[$r->currency] ?? 0);
+                $ratio      = $limit > 0 ? round(($owedAmount / $limit) * 100) : 0;
+
+                return [
+                    'driverId'    => (int) $r->user_id,
+                    'name'        => $drivers[$r->user_id]?->name,
+                    'phone'       => $drivers[$r->user_id]?->phone,
+                    'currency'    => $r->currency,
+                    'owed'        => $owedAmount,
+                    'limit'       => $limit,
+                    'percentUsed' => $ratio,
+                    'isWarning'   => $ratio >= $warnPercent && $ratio < 100, // Ex: orange entre 80% et 99%
+                    'isBlocked'   => $ratio >= 100,                          // Ex: rouge à 100% ou plus
+                ];
+            })->values(),
             'payoutsByStatus'  => Payout::query()->toBase()
-                ->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status'),
+                ->selectRaw('status, COUNT(*) as n')
+                ->groupBy('status')
+                ->pluck('n', 'status'),
             'paymentsToReview' => Payment::where('status', PaymentStatus::Review->value)->count(),
         ]);
     }
+
 
     public function payouts(Request $request)
     {
@@ -121,5 +147,35 @@ class FinanceController extends Controller
         );
 
         return response()->json(['cashOwed' => $owed / 100]);
+    }
+
+    public function receiveDeposit(Request $request, User $user, DepositService $deposits)
+    {
+        return $this->depositAction($request, $user, fn ($c, $cents, $note) => $deposits->receive($user, $c, $cents, $note));
+    }
+
+    public function deductDeposit(Request $request, User $user, DepositService $deposits)
+    {
+        return $this->depositAction($request, $user, fn ($c, $cents, $note) => $deposits->deduct($user, $c, $cents, $note));
+    }
+
+    public function returnDeposit(Request $request, User $user, DepositService $deposits)
+    {
+        return $this->depositAction($request, $user, fn ($c, $cents, $note) => $deposits->giveBack($user, $c, $cents, $note));
+    }
+
+    private function depositAction(Request $request, User $user, \Closure $action)
+    {
+        abort_unless($user->role === UserRole::Livreur, 422, "Ce compte n'est pas un livreur.");
+
+        $data = $request->validate([
+            'currency' => ['required', Rule::enum(Currency::class)],
+            'amount'   => ['required', 'numeric', 'min:0.01'],
+            'note'     => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $balance = $action(Currency::from($data['currency']), (int) round(((float) $data['amount']) * 100), $data['note'] ?? null);
+
+        return response()->json(['deposit' => $balance / 100]);
     }
 }

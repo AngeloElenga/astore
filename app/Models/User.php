@@ -38,6 +38,7 @@ class User extends Authenticatable
             'password'          => 'hashed',
             'role'              => UserRole::class,
             'is_active'         => 'boolean',
+            'whatsapp_opt_in_at' => 'datetime',
         ];
     }
 

@@ -13,6 +13,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Payments\PaymentGateway;
 use Illuminate\Support\Facades\DB;
+use App\Services\Notifier;
 
 class PaymentService
 {
@@ -20,6 +21,7 @@ class PaymentService
         private PaymentGateway $gateway,
         private OrderWorkflow $workflow,
         private LedgerService $ledger,
+        private Notifier $notifier
     ) {}
 
     /** Démarre (ou relance) un paiement mobile money pour un panier. */
@@ -92,6 +94,8 @@ class PaymentService
                         'failure_reason'   => 'late_success',
                         'provider_payload' => $payload,
                     ]);
+
+                    $this->notifier->paymentToReview($payment); // 
                 }
 
                 return $payment; // doublon : rien à faire
@@ -104,6 +108,8 @@ class PaymentService
                     'completed_at'     => now(),
                     'provider_payload' => $payload,
                 ]);
+
+                $this->notifier->paymentToReview($payment); // B
 
                 return $payment;
             }
@@ -130,6 +136,18 @@ class PaymentService
             ]);
 
             $checkout->update(['status' => CheckoutStatus::Paid, 'paid_at' => now()]);
+
+            foreach (Order::with('vendor')->where('checkout_id', $checkout->id)->get() as $order) {
+                $this->notifier->newOrder($order);
+            }
+
+            $this->notifier->notify(
+                $checkout->client,
+                'payment.confirmed',
+                'Paiement confirmé',
+                'Votre paiement a bien été reçu : le vendeur prépare votre commande.',
+                ['checkoutId' => $checkout->id]
+            );
 
             foreach (Order::where('checkout_id', $checkout->id)->get() as $order) {
                 // L'argent du client est bloqué (séquestre) en attendant la livraison

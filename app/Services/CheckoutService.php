@@ -23,6 +23,7 @@ class CheckoutService
         private PlatformSettings $settings,
         private DistanceCalculator $distance,
         private ExchangeRateService $fx,
+        private Notifier $notifier,
     ) {}
 
     /**
@@ -112,8 +113,17 @@ class CheckoutService
                 'expires_at'        => $isCash ? null : now()->addMinutes((int) $settings['payment']['pending_minutes']),
             ]);
 
+            $orders = [];
+
             foreach ($drafts as $d) {
-                $this->createOrder($checkout, $client, $address, $d, $quantities, $payIn, $needsRate ? $rateValue : null, $isCash, $notes);
+                $orders[] = $this->createOrder($checkout, $client, $address, $d, $quantities, $payIn, $needsRate ? $rateValue : null, $isCash, $notes);
+            }
+
+            // Une commande en espèces est tout de suite actionnable : le vendeur est prévenu sans attendre un paiement
+            if ($isCash) {
+                foreach ($orders as $order) {
+                    $this->notifier->newOrder($order->load('vendor'));
+                }
             }
 
             return $checkout->load(['orders.items', 'orders.vendor:id,name', 'payments']);
@@ -189,6 +199,7 @@ class CheckoutService
             'pickup_longitude'     => $profile->longitude,
             'notes'                => $notes,
             'delivery_code'        => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),
+            'pickup_code' => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),
         ]);
 
         $order->statusHistory()->create([
@@ -209,6 +220,10 @@ class CheckoutService
 
             // Réservation : le stock est retiré tout de suite, et remis si le paiement n'aboutit pas
             $product->decrement('stock', $quantity);
+
+            if ($product->stock <= 5) {
+                $this->notifier->lowStock($product);
+            }
         }
 
         return $order;

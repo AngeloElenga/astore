@@ -10,6 +10,7 @@ Artisan::command('inspire', function () {
 
 Schedule::command('payments:expire')->everyMinute()->withoutOverlapping();
 Schedule::command('payouts:process')->everyMinute()->withoutOverlapping();
+Schedule::command('whatsapp:send')->everyMinute()->withoutOverlapping();
 
 
 /* 

@@ -10,4 +10,5 @@ enum LedgerAccount: string
     case Vendor     = 'vendor';       // portefeuille d'un vendeur
     case Driver     = 'driver';       // portefeuille d'un livreur
     case DriverCash = 'driver_cash';  // espèces détenues par un livreur et dues à la plateforme
+    case DriverDeposit = 'driver_deposit';
 }

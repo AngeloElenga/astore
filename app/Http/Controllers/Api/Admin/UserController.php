@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\DepositService;
 use Illuminate\Http\Request;
 
 class UserController extends Controller
@@ -49,6 +50,9 @@ class UserController extends Controller
         $data = $request->validated();
 
         if (array_key_exists('is_validated', $data)) {
+            if ($user->role === UserRole::Livreur && $request->boolean('is_validated')) {
+                app(DepositService::class)->assertReadyForValidation($user);
+            }
             $profile = match ($user->role) {
                 UserRole::Vendeur => $user->vendorProfile,
                 UserRole::Livreur => $user->driverProfile,

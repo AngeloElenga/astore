@@ -19,12 +19,13 @@ return [
     'cash' => [
         'enabled'              => true,
         'max_per_order'        => ['USD' => 50, 'CDF' => 120000],
-        'min_completed_orders' => 0,   // commandes déjà reçues avant d'avoir droit au cash
+        'min_completed_orders' => 1,   // commandes déjà reçues avant d'avoir droit au cash
         'driver_max_holding'   => ['USD' => 50, 'CDF' => 120000], // maximum que le livreur peut détenir en cash
+        'warn_at_percentage'   => 80, // pourcentage à partir duquel on alerte (ex: 80% de la limite)
     ],
 
     'delivery' => [
-        'base_fee'         => ['USD' => 1, 'CDF' => 2250],
+        'base_fee'         => ['USD' => 5, 'CDF' => 12000],
         'per_km_fee'       => ['USD' => 0.5, 'CDF' => 1000],
         'road_factor'      => 1.3,
         'max_distance_km'  => 30,
@@ -33,5 +34,11 @@ return [
 
     'payout' => [
         'minimum' => ['USD' => 5, 'CDF' => 14000],       // retrait minimum
+    ],
+
+    'driver' => [
+        'deposit_min'   => ['USD' => 50, 'CDF' => 140000],    // caution minimum avant validation
+        'trusted_after' => 10,                                // livraisons réussies pour devenir « confirmé »
+        'high_value'    => ['USD' => 100, 'CDF' => 280000],   // commandes réservées aux livreurs confirmés
     ],
 ];

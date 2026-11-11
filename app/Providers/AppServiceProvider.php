@@ -7,6 +7,9 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Http\Resources\Json\JsonResource;
 use App\Payments\PaymentGateway;
 use App\Payments\FakeGateway;
+use App\Whatsapp\WhatsAppGateway;
+use App\Whatsapp\FakeWhatsAppGateway;
+use App\Whatsapp\CloudWhatsAppGateway;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +27,17 @@ class AppServiceProvider extends ServiceProvider
                 'fake'  => new FakeGateway(),
                 default => throw new \RuntimeException("Passerelle de paiement inconnue : {$name}"),
             };
+        });
+
+        $this->app->bind(WhatsAppGateway::class, function () {
+            $driver = config('whatsapp.driver');
+
+            // Sécurité : le mode simulé ne doit jamais tourner en production
+            if ($driver === 'fake' && app()->isProduction()) {
+                throw new \RuntimeException('WhatsApp simulé interdit en production : utilisez « cloud » ou « off ».');
+            }
+
+            return $driver === 'cloud' ? new CloudWhatsAppGateway() : new FakeWhatsAppGateway();
         });
     }
 

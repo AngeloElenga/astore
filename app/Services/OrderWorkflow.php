@@ -9,11 +9,13 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use App\Enums\DeliveryStatus;
+use App\Services\Notifier;
 
 class OrderWorkflow
 {
     public function __construct(
-        private RefundService $refund
+        private RefundService $refund,
+        private Notifier $notifier
     ) {}
 
     /**
@@ -58,6 +60,9 @@ class OrderWorkflow
                 $order->delivery()->active()->update(['status' => DeliveryStatus::Annulee->value]);
                 $this->refund->refundIfPaid($order);
             }
+
+            // TODO: Envoyer une notification au client
+            $this->notifier->orderStatus($order, $to, $actor);
 
             return $order;
         });

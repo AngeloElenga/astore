@@ -16,6 +16,7 @@ class SettlementService
     public function __construct(
         private LedgerService $ledger,
         private ExchangeRateService $fx,
+        private Notifier $notifier,
     ) {}
 
     /** Répartit l'argent d'une commande livrée. Idempotent : sans effet si déjà fait. */
@@ -57,6 +58,7 @@ class SettlementService
                 $this->ledger->add(LedgerAccount::DriverCash, $order->driver_id, $pay, $charge - $driver, 'cash_owed', $order);
                 // Le vendeur n'est disponible qu'une fois l'argent reversé
                 $this->ledger->add(LedgerAccount::Vendor, $order->vendor_id, $pay, $vendor, 'order_sale', $order, available: false);
+                $this->notifier->checkDriverCash($order->driver_id, $pay);
             } else {
                 if ($hasEscrow) {
                     $this->ledger->add(LedgerAccount::Escrow, null, $pay, -$charge, 'order_release', $order);

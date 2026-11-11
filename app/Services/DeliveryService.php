@@ -24,7 +24,8 @@ class DeliveryService
         private PlatformSettings $settings,
         private DistanceCalculator $distance,
         private SettlementService $settlement,
-        private LedgerService $ledger
+        private LedgerService $ledger,
+        private Notifier $notifier
     ) {}
 
     /** Commandes prêtes, sans livreur, dans le rayon du livreur (les plus proches d'abord). */
@@ -39,6 +40,9 @@ class DeliveryService
         );
 
         $delivery = $this->settings->all()['delivery'];
+
+        $driverRules = $this->settings->all()['driver'];
+        $trusted     = $this->isTrusted($driver, $driverRules);
 
         return Order::query()
             ->where('status', OrderStatus::Prete->value)
@@ -57,6 +61,7 @@ class DeliveryService
             )))
             ->filter(fn (Order $order) => $order->pickup_distance_km <= $delivery['driver_radius_km'])
             ->sortBy('pickup_distance_km')
+            ->filter(fn (Order $order) => $trusted || ! $this->isHighValue($order, $driverRules))
             ->values();
     }
 
@@ -99,28 +104,44 @@ class DeliveryService
                 );
             }
 
+            $driverRules = $this->settings->all()['driver'];
+
+            if ($this->isHighValue($order, $driverRules) && ! $this->isTrusted($driver, $driverRules)) {
+                abort(409, 'Cette commande de grande valeur est réservée aux livreurs confirmés.');
+            }
+
             $order->update(['driver_id' => $driver->id]);
 
-            return Delivery::create([
+            $delivery = Delivery::create([
                 'order_id'    => $order->id,
                 'driver_id'   => $driver->id,
                 'status'      => DeliveryStatus::Acceptee,
                 'accepted_at' => now(),
             ]);
+
+            $this->notifier->driverAssigned($order, $driver);
+
+            return $delivery;
         });
     }
 
     /** Le livreur a récupéré le colis chez le vendeur. */
-    public function pickup(User $driver, Delivery $delivery): Delivery
+    public function pickup(User $driver, Delivery $delivery, string $code): Delivery
     {
-        return DB::transaction(function () use ($driver, $delivery) {
+        return DB::transaction(function () use ($driver, $delivery, $code) {
             $delivery = $this->lockDelivery($delivery, [DeliveryStatus::Acceptee]);
 
-            $order = $this->workflow->transition(
-                $delivery->order, OrderStatus::EnLivraison, $driver, 'startDelivery'
-            );
+            // Chaîne de responsabilité : le vendeur ne remet le colis qu'en donnant ce code au livreur
+            if (! hash_equals((string) $delivery->order->pickup_code, $code)) {
+                throw ValidationException::withMessages([
+                    'code' => ['Code de remise incorrect : demandez-le au vendeur.'],
+                ]);
+            }
 
-            // Heure d'arrivée estimée : distance boutique → client / vitesse moyenne
+            $order = $this->workflow->transition($delivery->order, OrderStatus::EnLivraison, $driver, 'startDelivery');
+
+            $this->notifier->driverOnTheWay($order, $driver);
+
             $minutes = (int) ceil(((float) $order->distance_km) / self::AVERAGE_SPEED_KMH * 60);
             $order->update(['estimated_delivery_at' => now()->addMinutes($minutes)]);
 
@@ -137,6 +158,8 @@ class DeliveryService
             $delivery = $this->lockDelivery($delivery, [DeliveryStatus::EnCours]);
 
             $delivery->update(['status' => DeliveryStatus::Arrivee, 'arrived_at' => now()]);
+
+            $this->notifier->driverArrived($delivery->order);
 
             return $delivery;
         });
@@ -186,5 +209,19 @@ class DeliveryService
         }
 
         return $locked;
+    }
+
+    private function isTrusted(User $driver, array $rules): bool
+    {
+        return Delivery::where('driver_id', $driver->id)
+            ->where('status', DeliveryStatus::Confirmee->value)
+            ->count() >= (int) $rules['trusted_after'];
+    }
+
+    private function isHighValue(Order $order, array $rules): bool
+    {
+        $currency = $order->payment_currency ?? $order->currency;
+
+        return (float) ($order->charge_amount ?? $order->total) >= (float) $rules['high_value'][$currency->value];
     }
 }

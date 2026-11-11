@@ -34,6 +34,13 @@ class UpdateSettingsRequest extends FormRequest
             'payout.minimum.CDF'          => ['sometimes', 'numeric', 'min:0'],
             'cash.driver_max_holding.USD' => ['sometimes', 'numeric', 'min:0'],
             'cash.driver_max_holding.CDF' => ['sometimes', 'numeric', 'min:0'],
+            'cash.warn_at_percent'     => ['sometimes', 'numeric', 'min:10', 'max:100'],
+            'driver'                 => ['sometimes', 'array'],
+            'driver.deposit_min.USD' => ['sometimes', 'numeric', 'min:0'],
+            'driver.deposit_min.CDF' => ['sometimes', 'numeric', 'min:0'],
+            'driver.trusted_after'   => ['sometimes', 'integer', 'min:0', 'max:1000'],
+            'driver.high_value.USD'  => ['sometimes', 'numeric', 'min:0'],
+            'driver.high_value.CDF'  => ['sometimes', 'numeric', 'min:0'],
         ];
     }
 }
