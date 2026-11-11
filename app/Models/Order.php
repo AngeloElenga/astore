@@ -39,6 +39,8 @@ class Order extends Model
             'fx_rate'           => 'decimal:4',
             'charge_amount'     => 'decimal:2',
             'commission_amount' => 'decimal:2',
+            'settled_at' => 'datetime',
+            'cash_remitted_at' => 'datetime',
         ];
     }
 

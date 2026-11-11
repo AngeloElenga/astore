@@ -9,6 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('payments:expire')->everyMinute()->withoutOverlapping();
+Schedule::command('payouts:process')->everyMinute()->withoutOverlapping();
 
 
 /* 

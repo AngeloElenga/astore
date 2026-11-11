@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CheckoutStatus;
+use App\Enums\LedgerAccount;
 use App\Enums\MobileOperator;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
@@ -18,6 +19,7 @@ class PaymentService
     public function __construct(
         private PaymentGateway $gateway,
         private OrderWorkflow $workflow,
+        private LedgerService $ledger,
     ) {}
 
     /** Démarre (ou relance) un paiement mobile money pour un panier. */
@@ -128,6 +130,14 @@ class PaymentService
             ]);
 
             $checkout->update(['status' => CheckoutStatus::Paid, 'paid_at' => now()]);
+
+            foreach (Order::where('checkout_id', $checkout->id)->get() as $order) {
+                // L'argent du client est bloqué (séquestre) en attendant la livraison
+                $this->ledger->add(
+                    LedgerAccount::Escrow, null, $order->payment_currency,
+                    $this->cents($order->charge_amount), 'payment_received', $order
+                );
+            }
 
             Order::where('checkout_id', $checkout->id)
                 ->update(['payment_status' => OrderPaymentStatus::Paid->value]);

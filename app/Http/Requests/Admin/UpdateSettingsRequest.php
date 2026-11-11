@@ -29,6 +29,11 @@ class UpdateSettingsRequest extends FormRequest
             'cash.max_per_order.USD'    => ['sometimes', 'numeric', 'min:0'],
             'cash.max_per_order.CDF'    => ['sometimes', 'numeric', 'min:0'],
             'cash.min_completed_orders' => ['sometimes', 'integer', 'min:0', 'max:100'],
+            'payout'                      => ['sometimes', 'array'],
+            'payout.minimum.USD'          => ['sometimes', 'numeric', 'min:0'],
+            'payout.minimum.CDF'          => ['sometimes', 'numeric', 'min:0'],
+            'cash.driver_max_holding.USD' => ['sometimes', 'numeric', 'min:0'],
+            'cash.driver_max_holding.CDF' => ['sometimes', 'numeric', 'min:0'],
         ];
     }
 }

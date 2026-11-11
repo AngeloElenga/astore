@@ -11,6 +11,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use App\Enums\LedgerAccount;
+use App\Enums\OrderPaymentStatus;
 
 class DeliveryService
 {
@@ -21,6 +23,8 @@ class DeliveryService
         private OrderWorkflow $workflow,
         private PlatformSettings $settings,
         private DistanceCalculator $distance,
+        private SettlementService $settlement,
+        private LedgerService $ledger
     ) {}
 
     /** Commandes prêtes, sans livreur, dans le rayon du livreur (les plus proches d'abord). */
@@ -83,6 +87,18 @@ class DeliveryService
                 'Vous avez déjà ' . self::MAX_ACTIVE_DELIVERIES . ' livraisons en cours.'
             );
 
+            if ($order->payment_status === OrderPaymentStatus::CashDue) {
+                $cap      = (int) round(((float) $this->settings->all()['cash']['driver_max_holding'][$order->currency->value]) * 100);
+                $owed     = $this->ledger->balance(LedgerAccount::DriverCash, $driver->id, $order->currency);
+                $incoming = (int) round(((float) $order->charge_amount - (float) $order->delivery_fee) * 100);
+
+                abort_if(
+                    $owed + $incoming > $cap,
+                    409,
+                    "Vous détenez déjà trop d'espèces non reversées. Reversez-les avant d'accepter cette commande."
+                );
+            }
+
             $order->update(['driver_id' => $driver->id]);
 
             return Delivery::create([
@@ -140,6 +156,7 @@ class DeliveryService
             }
 
             $this->workflow->transition($order, OrderStatus::Livree, $driver, 'completeDelivery');
+            $this->settlement->settle($order);   // répartit l'argent entre vendeur, livreur et plateforme
 
             $delivery->update(['status' => DeliveryStatus::Confirmee, 'completed_at' => now()]);
 

@@ -9,8 +9,13 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use App\Enums\DeliveryStatus;
+
 class OrderWorkflow
 {
+    public function __construct(
+        private RefundService $refund
+    ) {}
+
     /**
      * Change le statut d'une commande, de façon sûre.
      *
@@ -51,6 +56,7 @@ class OrderWorkflow
                 }
 
                 $order->delivery()->active()->update(['status' => DeliveryStatus::Annulee->value]);
+                $this->refund->refundIfPaid($order);
             }
 
             return $order;

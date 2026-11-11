@@ -23,6 +23,8 @@ use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\Dev\PaymentSimulatorController;
 use App\Http\Controllers\Api\ExchangeRateController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
+use App\Http\Controllers\Api\Admin\FinanceController;
+use App\Http\Controllers\Api\WalletController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
@@ -70,6 +72,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/stats', [StatsController::class, 'vendor']);
 
+        // Wallet & Payouts dans un sous-groupe ->middleware('validated') :
+        Route::middleware('validated')->group(function () {
+            Route::get('/wallet', [WalletController::class, 'show']);
+            Route::get('/payouts', [WalletController::class, 'payouts']);
+            Route::post('/payouts', [WalletController::class, 'requestPayout']);
+        });
+
     });
     
     // Client
@@ -99,6 +108,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/orders/{order}/unassign-driver', [AdminOrderController::class, 'unassignDriver']);
         Route::get('/exchange-rates', [AdminExchangeRateController::class, 'index']);
         Route::post('/exchange-rates', [AdminExchangeRateController::class, 'store']);
+
+        Route::get('/finance', [FinanceController::class, 'summary']);
+        Route::get('/payouts', [FinanceController::class, 'payouts']);
+        Route::post('/payouts/{payout}/retry', [FinanceController::class, 'retryPayout']);
+        Route::get('/payments/review', [FinanceController::class, 'paymentsToReview']);
+        Route::post('/payments/{payment}/refund', [FinanceController::class, 'refundPayment']);
+        Route::post('/drivers/{user}/cash-remittances', [FinanceController::class, 'remitCash']);
     });
 
     
@@ -125,5 +141,10 @@ Route::middleware('auth:sanctum')->group(function () {
             ->middleware('throttle:6,1');
         Route::post('/deliveries/{delivery}/release', [DriverDeliveryController::class, 'release']);
         });
+
+        // Groupe livreur validé (les mêmes trois lignes) :
+        Route::get('/wallet', [WalletController::class, 'show']);
+        Route::get('/payouts', [WalletController::class, 'payouts']);
+        Route::post('/payouts', [WalletController::class, 'requestPayout'])->middleware('throttle:10,1');
     });
 });

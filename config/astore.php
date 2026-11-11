@@ -20,6 +20,7 @@ return [
         'enabled'              => true,
         'max_per_order'        => ['USD' => 50, 'CDF' => 120000],
         'min_completed_orders' => 0,   // commandes déjà reçues avant d'avoir droit au cash
+        'driver_max_holding'   => ['USD' => 50, 'CDF' => 120000], // maximum que le livreur peut détenir en cash
     ],
 
     'delivery' => [
@@ -28,5 +29,9 @@ return [
         'road_factor'      => 1.3,
         'max_distance_km'  => 30,
         'driver_radius_km' => 10,
+    ],
+
+    'payout' => [
+        'minimum' => ['USD' => 5, 'CDF' => 14000],       // retrait minimum
     ],
 ];

@@ -3,8 +3,10 @@
 namespace App\Payments;
 
 use App\Models\Payment;
+use App\Models\Payout;
 use Illuminate\Support\Str;
 use App\Payments\PaymentGateway;
+
 
 /** Passerelle de test : aucun argent réel, aucun appel externe. */
 class FakeGateway implements PaymentGateway
@@ -22,5 +24,14 @@ class FakeGateway implements PaymentGateway
         }
 
         return ['reference' => 'FAKE-' . strtoupper(Str::random(12)), 'status' => 'pending', 'reason' => null];
+    }
+
+    public function payout(Payout $payout): array
+    {
+        if (str_ends_with($payout->phone, '0000')) {
+            return ['reference' => null, 'status' => 'failed', 'reason' => 'refused_by_operator'];
+        }
+
+        return ['reference' => 'FAKE-PO-' . strtoupper(Str::random(10)), 'status' => 'succeeded', 'reason' => null];
     }
 }
