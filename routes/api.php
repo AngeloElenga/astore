@@ -28,11 +28,15 @@ use App\Http\Controllers\Api\WalletController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
 use App\Http\Controllers\Api\SocialAuthController;
+use App\Http\Controllers\Api\PhoneVerificationController;
 
-Route::post('/register', [AuthController::class, 'register']);
+
+// Routes d'authentification
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
-Route::post('/auth/social', [SocialAuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/auth/social', [SocialAuthController::class, 'login'])->middleware('throttle:5,1');
 
+// Routes publiques des produits et catégories
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/categories/{category}', [CategoryController::class, 'show']);
 Route::get('/products', [ProductController::class, 'index']);
@@ -42,6 +46,7 @@ Route::get('/products/{product}', [ProductController::class, 'show']);
 Route::get('/exchange-rate', [ExchangeRateController::class, 'current']);
 Route::post('/webhooks/payments', [PaymentWebhookController::class, 'handle'])->middleware('throttle:120,1');
 
+// Pour les Webhooks WhatsApp
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);
 Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle'])->middleware('throttle:120,1');
 
@@ -61,6 +66,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
     Route::patch('/me/notifications', [NotificationController::class, 'settings']);
 
+    // Groupe auth:sanctum, sans restriction de rôle :
+    Route::post('/me/phone/verification', [PhoneVerificationController::class, 'send']);
+    Route::post('/me/phone/verify', [PhoneVerificationController::class, 'verify'])->middleware('throttle:10,1');
+    Route::patch('/me/phone', [PhoneVerificationController::class, 'update']);
+
     Route::middleware(['auth:sanctum', 'role:vendeur'])
         ->prefix('vendor')
         ->scopeBindings()
@@ -71,28 +81,27 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/products/{product}', [VendorProductController::class, 'show']);
         Route::put('/products/{product}', [VendorProductController::class, 'update']);
         Route::delete('/products/{product}', [VendorProductController::class, 'destroy']);
-        Route::get('/orders', [VendorProductController::class, 'index']);
         Route::post('/products/{product}/images', [ProductImageController::class, 'store']);
         Route::delete('/products/{product}/images/{image}', [ProductImageController::class, 'destroy']);
         // Pour les commandes
+        Route::get('/orders', [VendorOrderController::class, 'index']);
         Route::get('/orders/{order}', [VendorOrderController::class, 'show']);
         Route::post('/orders/{order}/accept', [VendorOrderController::class, 'accept']);
         Route::post('/orders/{order}/prepare', [VendorOrderController::class, 'prepare']);
         Route::post('/orders/{order}/ready', [VendorOrderController::class, 'ready']);
         Route::post('/orders/{order}/cancel', [VendorOrderController::class, 'cancel']);
-
+        // Profile du vendeur
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::put('/profile', [ProfileController::class, 'update']);
-
+        // Statistiques du vendeur
         Route::get('/stats', [StatsController::class, 'vendor']);
 
         // Wallet & Payouts dans un sous-groupe ->middleware('validated') :
-        Route::middleware('validated')->group(function () {
+        Route::middleware('validated', 'phone')->group(function () {
             Route::get('/wallet', [WalletController::class, 'show']);
             Route::get('/payouts', [WalletController::class, 'payouts']);
             Route::post('/payouts', [WalletController::class, 'requestPayout']);
         });
-
     });
     
     // Client
@@ -100,7 +109,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('addresses', AddressController::class);
 
         Route::get('/orders', [OrderController::class, 'index']);
-        Route::post('/checkouts', [CheckoutController::class, 'store']);
+        Route::post('/checkouts', [CheckoutController::class, 'store'])->middleware('phone');
         Route::get('/checkouts/{checkout}', [CheckoutController::class, 'show']);
         Route::post('/checkouts/{checkout}/payments', [CheckoutController::class, 'pay']);
         Route::get('/orders/{order}', [OrderController::class, 'show']);
@@ -143,7 +152,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/stats', [StatsController::class, 'driver']);
 
         // Tout ce qui suit exige un livreur VALIDÉ par l'admin
-        Route::middleware('validated')->group(function () {
+        Route::middleware('validated', 'phone')->group(function () {
             Route::patch('/availability', [AvailabilityController::class, 'update']);
             Route::post('/location', [AvailabilityController::class, 'updateLocation'])
                 ->middleware('throttle:30,1');

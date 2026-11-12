@@ -8,6 +8,8 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\PhoneVerificationService;
+use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -17,13 +19,23 @@ class AuthController extends Controller
 {
     public function register(RegisterRequest $request): JsonResponse
     {
-        $user = new User($request->safe()->only(['name', 'email', 'phone', 'password']));
+        $user = new User(array_merge(
+            $request->safe()->only(['name', 'email', 'password']),
+            ['phone' => Phone::normalize($request->validated('phone'))]
+        ));
 
         // Le rôle et l'état sont fixés ICI, jamais pris tels quels dans la requête
         $user->role = $request->enum('role', UserRole::class) ?? UserRole::Client;
         $user->is_active = true;
         $user->whatsapp_opt_in_at = $request->boolean('accept_whatsapp') ? now() : null;
         $user->save();
+
+        // Le code part tout de suite ; en cas d'échec, l'utilisateur pourra le redemander
+        try {
+            app(PhoneVerificationService::class)->send($user);
+        } catch (\Throwable $e) {
+            // volontairement ignoré
+        }
 
         return response()->json([
             'user'  => new UserResource($user),

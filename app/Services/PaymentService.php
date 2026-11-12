@@ -109,8 +109,6 @@ class PaymentService
                     'provider_payload' => $payload,
                 ]);
 
-                $this->notifier->paymentToReview($payment); // B
-
                 return $payment;
             }
 
@@ -125,6 +123,8 @@ class PaymentService
                     'completed_at'     => now(),
                     'provider_payload' => $payload,
                 ]);
+
+                $this->notifier->paymentToReview($payment);
 
                 return $payment;
             }

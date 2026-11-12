@@ -9,6 +9,7 @@ use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\DepositService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -50,9 +51,22 @@ class UserController extends Controller
         $data = $request->validated();
 
         if (array_key_exists('is_validated', $data)) {
-            if ($user->role === UserRole::Livreur && $request->boolean('is_validated')) {
-                app(DepositService::class)->assertReadyForValidation($user);
+            if ($request->boolean('is_validated')) {
+                // 1. Vérification spécifique au livreur (caution et dossier KYC)
+                if ($user->role === UserRole::Livreur) {
+                    app(DepositService::class)->assertReadyForValidation($user);
+                }
+
+                // 2. Vérification commune aux vendeurs et livreurs (téléphone vérifié)
+                if (in_array($user->role, [UserRole::Vendeur, UserRole::Livreur], true)
+                    && $user->phone_verified_at === null
+                    && config('whatsapp.driver') !== 'off') {
+                    throw ValidationException::withMessages([
+                        'is_validated' => ["Le numéro de téléphone n'est pas vérifié."],
+                    ]);
+                }
             }
+
             $profile = match ($user->role) {
                 UserRole::Vendeur => $user->vendorProfile,
                 UserRole::Livreur => $user->driverProfile,
@@ -75,4 +89,5 @@ class UserController extends Controller
 
         return new UserResource($user->load(self::RELATIONS));
     }
+
 }

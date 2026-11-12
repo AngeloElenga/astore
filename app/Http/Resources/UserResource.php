@@ -31,6 +31,7 @@ class UserResource extends JsonResource
             'driverProfile' => $this->whenLoaded('driverProfile', fn () => $this->driverProfile
                 ? new DriverProfileResource($this->driverProfile) : null),
             'whatsappOptInAt' => $this->whatsapp_opt_in_at !== null,
+            'phoneVerified' => $this->phone_verified_at !== null,
         ];
     }
 }

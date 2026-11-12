@@ -19,4 +19,15 @@ class FakeWhatsAppGateway implements WhatsAppGateway
 
         return ['id' => 'fake-' . Str::uuid(), 'status' => 'sent', 'error' => null];
     }
+
+    public function sendOtp(string $to, string $template, string $code, string $language = 'fr'): array
+    {
+        if (str_ends_with($to, '0000')) {
+            return ['id' => null, 'status' => 'failed', 'error' => 'not_on_whatsapp'];
+        }
+
+        Log::info('[WhatsApp simulé] code de vérification', compact('to', 'code'));
+
+        return ['id' => 'fake-' . Str::uuid(), 'status' => 'sent', 'error' => null];
+    }
 }

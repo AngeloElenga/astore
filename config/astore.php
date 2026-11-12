@@ -2,9 +2,9 @@
 
 return [
     'fees' => [
-        'client_percent' => 0.5,                                // par panier
-        'client_minimum' => ['USD' => 0.2, 'CDF' => 500],       // minimum par panier
-        'vendor_percent' => 1,                                  // commission sur le sous-total
+        'client_percent' => 2,                                // par panier
+        'client_minimum' => ['USD' => 0.3, 'CDF' => 800],       // minimum par panier
+        'vendor_percent' => 5,                                  // commission sur le sous-total
     ],
 
     'fx' => [
@@ -19,9 +19,9 @@ return [
     'cash' => [
         'enabled'              => true,
         'max_per_order'        => ['USD' => 50, 'CDF' => 120000],
-        'min_completed_orders' => 1,   // commandes déjà reçues avant d'avoir droit au cash
+        'min_completed_orders' => 0,   // commandes déjà reçues avant d'avoir droit au cash
         'driver_max_holding'   => ['USD' => 50, 'CDF' => 120000], // maximum que le livreur peut détenir en cash
-        'warn_at_percentage'   => 80, // pourcentage à partir duquel on alerte (ex: 80% de la limite)
+        'warn_at_percent'   => 80, // pourcentage à partir duquel on alerte (ex: 80% de la limite)
     ],
 
     'delivery' => [

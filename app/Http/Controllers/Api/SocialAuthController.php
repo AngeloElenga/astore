@@ -9,6 +9,8 @@ use App\Http\Resources\UserResource;
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Services\OidcVerifier;
+use App\Services\PhoneVerificationService;
+use Faker\Provider\PhoneNumber;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -76,6 +78,13 @@ class SocialAuthController extends Controller
 
             return $user;
         });
+
+        // Le code part tout de suite ; en cas d'échec, l'utilisateur pourra le redemander
+        try {
+            app(PhoneVerificationService::class)->send($user);
+        } catch (\Throwable $e) {
+            // volontairement ignoré
+        }
 
         return $this->respond($user, 201);
     }

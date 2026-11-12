@@ -12,13 +12,13 @@ class DriverProfile extends Model
     protected $fillable = [
                             'vehicle_type', 
                             'license_plate', 
-                            'id_document_type', 
-                            'id_document_number', 
-                            'id_docoment_photo',
-                            'guarantor_name', 
+                            'id_document_type',
+                            'id_document_number',
+                            'id_document_photo',
+                            'guarantor_name',
                             'guarantor_phone',
+                            'mobile_money_provider',
                             'mobile_money_number',
-                            'mobile_money_provider'
                         ];
 
     protected function casts(): array

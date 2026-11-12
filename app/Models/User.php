@@ -39,6 +39,7 @@ class User extends Authenticatable
             'role'              => UserRole::class,
             'is_active'         => 'boolean',
             'whatsapp_opt_in_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
         ];
     }
 
