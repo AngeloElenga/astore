@@ -17,6 +17,7 @@ class VendorProfile extends Model
         return [
             'latitude'  => 'float',
             'longitude' => 'float',
+            ''
         ];
     }
 
