@@ -41,6 +41,10 @@ class UpdateSettingsRequest extends FormRequest
             'driver.trusted_after'   => ['sometimes', 'integer', 'min:0', 'max:1000'],
             'driver.high_value.USD'  => ['sometimes', 'numeric', 'min:0'],
             'driver.high_value.CDF'  => ['sometimes', 'numeric', 'min:0'],
+            'reviews'                 => ['sometimes', 'array'],
+            'reviews.window_days'     => ['sometimes', 'integer', 'min:1', 'max:60'],
+            'reviews.alert_below'     => ['sometimes', 'numeric', 'min:1', 'max:5'],
+            'reviews.alert_min_count' => ['sometimes', 'integer', 'min:1', 'max:1000'],
         ];
     }
 }

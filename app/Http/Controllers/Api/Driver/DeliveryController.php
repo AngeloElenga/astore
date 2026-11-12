@@ -16,7 +16,7 @@ class DeliveryController extends Controller
         'driver.driverProfile',
         'order.items',
         'order.vendor.vendorProfile',
-        'order.client:id,name,phone',
+        'order.client:id,name,phone,rating_average,rating_count',
     ];
 
     public function index(Request $request)

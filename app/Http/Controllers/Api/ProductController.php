@@ -13,7 +13,7 @@ class ProductController extends Controller
     {
         $products = Product::query()
             ->purchasable()
-            ->with(['category', 'vendor:id,name', 'images'])
+            ->with(['category', 'vendor:id,name,rating_average,rating_count', 'images'])
             ->when($request->query('category'), fn ($q, $id) => $q->where('category_id', $id))
             ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', "%{$s}%"))
             ->when($request->query('currency'), fn ($q, $c) => $q->where('currency', strtoupper($c)))

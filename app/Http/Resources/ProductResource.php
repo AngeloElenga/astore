@@ -27,8 +27,17 @@ class ProductResource extends JsonResource
             'vendor'      => $this->whenLoaded('vendor', fn () => [
                 'id'   => $this->vendor->id,
                 'name' => $this->vendor->name,
+                'rating' => [
+                    'average' => $this->vendor->rating_average !== null ? (float) $this->vendor->rating_average : null,
+                    'count'   => (int) $this->vendor->rating_count,
+                ],
             ]),
             'createdAt'   => $this->created_at?->toIso8601String(),
+
+            'rating' => [
+                'average' => $this->rating_average !== null ? (float) $this->rating_average : null,
+                'count'   => (int) $this->reviews_count,
+            ],
         ];
     }
 }

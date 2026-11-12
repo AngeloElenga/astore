@@ -43,4 +43,10 @@ return [
         'trusted_after' => 10,                                // livraisons réussies pour devenir « confirmé »
         'high_value'    => ['USD' => 100, 'CDF' => 280000],   // commandes réservées aux livreurs confirmés
     ],
+
+    'reviews' => [
+    'window_days'     => 7,     // délai pour noter après la livraison
+    'alert_below'     => 3.5,   // alerte admin sous cette moyenne...
+    'alert_min_count' => 10,    // ... avec au moins ce nombre de notes
+],
 ];

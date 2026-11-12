@@ -12,12 +12,12 @@ use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
-    private const RELATIONS = ['items', 'client:id,name,phone', 'statusHistory', 'delivery.driver.driverProfile'];
+    private const RELATIONS = ['items', 'client:id,name,phone,rating_average,rating_count', 'statusHistory', 'delivery.driver.driverProfile'];
 
     public function index(Request $request)
     {
         $orders = $request->user()->vendorOrders()->settled()
-            ->with(['items', 'client:id,name,phone'])
+            ->with(['items', 'client:id,name,phone,rating_average,rating_count'])
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->latest()
             ->paginate(10);

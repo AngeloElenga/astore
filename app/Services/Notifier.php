@@ -244,4 +244,20 @@ class Notifier
             ? number_format((float) $amount, 0, ',', ' ') . ' FC'
             : number_format((float) $amount, 2, ',', ' ') . ' USD';
     }
+
+    public function ratingReceived(User $user, int $score): void
+    {
+        $this->notify($user, 'rating.received', 'Nouvelle note', "Vous avez reçu une note de {$score}/5.");
+    }
+
+    public function ratingAlert(User $user): void
+    {
+        foreach (User::where('role', UserRole::Admin->value)->where('is_active', true)->get() as $admin) {
+            $this->notify(
+                $admin, 'rating.alert', 'Note basse',
+                "{$user->name} ({$user->role->value}) a une moyenne de {$user->rating_average}/5 sur {$user->rating_count} notes.",
+                ['userId' => $user->id],
+            );
+        }
+    }
 }

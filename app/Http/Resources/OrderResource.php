@@ -46,6 +46,10 @@ class OrderResource extends JsonResource
                 'id'    => $this->client->id,
                 'name'  => $this->client->name,
                 'phone' => $this->client->phone,
+                'rating' => [
+                    'average' => $this->client->rating_average !== null ? (float) $this->vendor->rating_average : null,
+                    'count'   => (int) $this->client->rating_count,
+                ],
             ]),
             'statusHistory' => $this->whenLoaded('statusHistory', fn () => $this->statusHistory
                 ->map(fn ($h) => [
@@ -57,6 +61,10 @@ class OrderResource extends JsonResource
                 'id'    => $this->driver->id,
                 'name'  => $this->driver->name,
                 'phone' => $this->driver->phone,
+                'rating' => [
+                    'average' => $this->driver->rating_average !== null ? (float) $this->vendor->rating_average : null,
+                    'count'   => (int) $this->driver->rating_count,
+                ],
             ] : null),
             'createdAt'    => $this->created_at?->toIso8601String(),
             'updatedAt'    => $this->updated_at?->toIso8601String(),

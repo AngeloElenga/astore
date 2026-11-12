@@ -102,4 +102,11 @@ class OrderPolicy
     {
         return $user->isAdmin();
     }
+
+    /** Noter : une personne de la commande, une fois la commande livrée. */
+    public function rate(User $user, Order $order): bool
+    {
+        return $order->status === OrderStatus::Livree
+            && in_array((int) $user->id, [(int) $order->client_id, (int) $order->vendor_id, (int) $order->driver_id], true);
+    }
 }
