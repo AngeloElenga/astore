@@ -138,7 +138,11 @@ class CheckoutService
         $subtotal   = (int) $group->sum(fn (Product $p) => $this->cents($p->price) * $quantities[$p->id]);
         $delivery   = $this->deliveryFeeCents($currency, $distances[$first->vendor_id], $settings['delivery']);
         $commission = (int) round($subtotal * $settings['fees']['vendor_percent'] / 100);
-
+        $deliveryCommission = $this->fx->roundFor(
+            (int) round($delivery * $settings['fees']['delivery_commision_percent'] / 100),
+            $currency
+        );
+        
         return [
             'group'      => $group,
             'vendorId'   => $first->vendor_id,
@@ -147,6 +151,7 @@ class CheckoutService
             'subtotal'   => $subtotal,
             'delivery'   => $delivery,
             'commission' => $commission,
+            'deliveryCommission' => $deliveryCommission,
         ];
     }
 
@@ -185,6 +190,7 @@ class CheckoutService
             'delivery_fee'         => $this->money($d['delivery']),
             'service_fee'          => $this->money($feeQ),
             'commission_amount'    => $this->money($d['commission']),
+            'delivery_commission_amount' => $this->money($d['deliveryCommission']),
             'total'                => $this->money($d['subtotal'] + $d['delivery'] + $feeQ),
             'charge_amount'        => $this->money($d['chargeP']),
             'delivery_street'      => $address->street,

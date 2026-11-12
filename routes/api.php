@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Vendor\ProductController as VendorProductController;
 use App\Http\Controllers\Api\Vendor\ProductImageController;
 use App\Http\Controllers\Api\AddressController;
+use App\Http\Controllers\Api\Admin\AdjustmentController;
 use App\Http\Controllers\Api\Admin\SettingsController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\Vendor\OrderController as VendorOrderController;
@@ -142,6 +143,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/drivers/{user}/deposit', [FinanceController::class, 'receiveDeposit']);
         Route::post('/drivers/{user}/deposit/deduct', [FinanceController::class, 'deductDeposit']);
         Route::post('/drivers/{user}/deposit/return', [FinanceController::class, 'returnDeposit']);
+
+        Route::get('/adjustments', [AdjustmentController::class, 'index']);
+        Route::post('/adjustments', [AdjustmentController::class, 'wallet']);
+        Route::post('/orders/{order}/refund-after-delivery', [AdjustmentController::class, 'refundDelivered']);
     });
 
     

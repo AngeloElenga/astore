@@ -17,6 +17,7 @@ class SettlementService
         private LedgerService $ledger,
         private ExchangeRateService $fx,
         private Notifier $notifier,
+        private PlatformSettings $settings,
     ) {}
 
     /** Répartit l'argent d'une commande livrée. Idempotent : sans effet si déjà fait. */
@@ -38,37 +39,45 @@ class SettlementService
 
             $charge     = $this->cents($order->charge_amount ?? $order->total);
             $commission = $this->cents($order->commission_amount);
-            $delivery   = $this->cents($order->delivery_fee);
             $convert    = fn (int $cents) => $this->fx->roundFor($this->fx->convertCents($cents, $from, $pay, $rate), $pay);
 
-            // Le vendeur et le livreur reçoivent leur valeur au taux de base ; la plateforme garde le reste exact
-            $vendor   = $convert($this->cents($order->subtotal) - $commission);
-            $driver   = $convert($delivery);
-            $platform = $charge - $vendor - $driver;
+            // Vendeur et livreur reçoivent leur valeur ; la plateforme garde exactement le reste
+            $vendor      = $convert($this->cents($order->subtotal) - $commission);
+            $deliveryPay = $convert($this->cents($order->delivery_fee));
+            $deliveryCut = min($convert($this->cents($order->delivery_commission_amount)), $deliveryPay);
+            $driver      = $deliveryPay - $deliveryCut;
+            $platform    = $charge - $vendor - $driver;   // contient la part sur la livraison
 
-            if ($platform < 0) {
+            if ($platform - $deliveryCut < 0) {
                 throw new \RuntimeException("Répartition incohérente pour la commande {$order->order_number}.");
             }
 
-            $commissionPay = min($convert($commission), $platform);
-            $service       = $platform - $commissionPay;
+            $commissionPay = min($convert($commission), $platform - $deliveryCut);
+            $service       = $platform - $deliveryCut - $commissionPay;
+
+            // L'argent devient retirable après le délai réglé par l'admin
+            $availableAt = now()->addHours((int) $this->settings->all()['payout']['hold_hours']);
 
             if ($isCash) {
-                // Le livreur a encaissé : il garde ses frais de livraison et doit reverser le reste
+                // Le livreur garde sa part nette et reverse le reste (y compris la part de la plateforme sur la livraison)
                 $this->ledger->add(LedgerAccount::DriverCash, $order->driver_id, $pay, $charge - $driver, 'cash_owed', $order);
                 // Le vendeur n'est disponible qu'une fois l'argent reversé
                 $this->ledger->add(LedgerAccount::Vendor, $order->vendor_id, $pay, $vendor, 'order_sale', $order, available: false);
-                $this->notifier->checkDriverCash($order->driver_id, $pay);
             } else {
                 if ($hasEscrow) {
                     $this->ledger->add(LedgerAccount::Escrow, null, $pay, -$charge, 'order_release', $order);
                 }
-                $this->ledger->add(LedgerAccount::Vendor, $order->vendor_id, $pay, $vendor, 'order_sale', $order);
-                $this->ledger->add(LedgerAccount::Driver, $order->driver_id, $pay, $driver, 'order_delivery', $order);
+                $this->ledger->add(LedgerAccount::Vendor, $order->vendor_id, $pay, $vendor, 'order_sale', $order, availableAt: $availableAt);
+                $this->ledger->add(LedgerAccount::Driver, $order->driver_id, $pay, $driver, 'order_delivery', $order, availableAt: $availableAt);
             }
 
             $this->ledger->add(LedgerAccount::Platform, null, $pay, $commissionPay, 'order_commission', $order);
+            $this->ledger->add(LedgerAccount::Platform, null, $pay, $deliveryCut, 'order_delivery_commission', $order);
             $this->ledger->add(LedgerAccount::Platform, null, $pay, $service, 'order_service', $order);
+
+            if ($isCash) {
+                $this->notifier->checkDriverCash($order->driver_id, $pay);
+            }
 
             $order->update(['settled_at' => now(), 'payment_status' => OrderPaymentStatus::Paid]);
         });

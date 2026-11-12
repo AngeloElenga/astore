@@ -17,4 +17,11 @@ abstract class TestCase extends BaseTestCase
 
         return parent::setUpTraits();
     }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['marketplace.payout.hold_hours' => 0]);
+    }
 }

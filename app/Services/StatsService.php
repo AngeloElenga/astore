@@ -93,7 +93,7 @@ class StatsService
                 ->count(),
             'completed'           => $delivered()->count(),
             'deliveredDistanceKm' => round((float) $delivered()->sum('distance_km'), 1),
-            'revenue'             => $this->revenue($orders(), ['orders', 'deliveryFees']),
+            'revenue'             => $this->revenue($orders(), ['orders', 'deliveryFees,', 'driverNet']),
         ];
     }
 
@@ -135,12 +135,12 @@ class StatsService
      * Revenus des commandes LIVRÉES, séparés par devise (jamais additionnés).
      * La liste par défaut (admin) inclut désormais 'commissions'.
      */
-    private function revenue(Builder $orders, array $keys = ['orders', 'sales', 'commissions', 'serviceFees', 'deliveryFees', 'total']): array
+    private function revenue(Builder $orders, array $keys = ['orders', 'sales', 'commissions', 'serviceFees', 'deliveryCommissions', 'deliveryFees', 'total']): array
     {
         $rows = $orders->toBase()
             ->where('status', OrderStatus::Livree->value)
             ->selectRaw(
-                'currency, COUNT(*) as orders, SUM(subtotal) as sales, SUM(service_fee) as service_fees, '
+                'currency, COUNT(*) as orders, SUM(subtotal) as sales, SUM(service_fee) as service_fees, SUM(delivery_commission_amount) as delivery_commissions'
                 . 'SUM(delivery_fee) as delivery_fees, SUM(total) as total, SUM(commission_amount) as commissions'
             )
             ->groupBy('currency')
@@ -161,6 +161,8 @@ class StatsService
                 'serviceFees'  => (float) ($row->service_fees ?? 0),
                 'deliveryFees' => (float) ($row->delivery_fees ?? 0),
                 'total'        => (float) ($row->total ?? 0),
+                'deliveryCommissions' => (float) ($row->delivery_commissions ?? 0),
+                'driverNet'           => (float) (($row->delivery_fees ?? 0) - ($row->delivery_commissions ?? 0)),
             ], $keys)];
         })->all();
     }

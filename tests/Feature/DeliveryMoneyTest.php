@@ -22,6 +22,14 @@ class DeliveryMoneyTest extends TestCase
         return (int) round(((float) $amount) * 100);
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['marketplace.payout.hold_hours' => 0]);
+    }
+
+
     public function test_parcours_complet_avec_repartition_exacte_de_l_argent(): void
     {
         [$order, $vendor] = $this->readyOrder();
@@ -40,9 +48,12 @@ class DeliveryMoneyTest extends TestCase
         $driverCents   = $ledger->balance(LedgerAccount::Driver, $driver->id, Currency::Usd, availableOnly: true);
         $platformCents = $ledger->total(LedgerAccount::Platform, Currency::Usd);
 
-        $this->assertSame(3325, $vendorCents);                                    // 35 USD moins 5 %
-        $this->assertSame($this->cents($order->delivery_fee), $driverCents);      // les frais de livraison
-        $this->assertSame(245, $platformCents);                                   // 1,75 de commission + 0,70 de frais client
+        $this->assertSame(3325, $vendorCents);      // 35 USD moins 5 %
+                                      
+        $cut = $this->cents($order->delivery_commission_amount);
+        $this->assertSame($this->cents($order->delivery_fee) - $cut, $driverCents);   // livraison moins la part de la plateforme
+        $this->assertSame(245 + $cut, $platformCents);   
+                                      // commission + frais client + part sur la livraison                   // 1,75 de commission + 0,70 de frais client
         $this->assertSame($this->cents($order->charge_amount), $vendorCents + $driverCents + $platformCents);
         $this->assertSame(0, $ledger->balance(LedgerAccount::Escrow, null, Currency::Usd));   // le séquestre est vide
     }
@@ -150,7 +161,8 @@ class DeliveryMoneyTest extends TestCase
 
         $order  = $order->fresh();
         $ledger = app(LedgerService::class);
-        $owed   = $this->cents($order->charge_amount) - $this->cents($order->delivery_fee);
+        $owed = $this->cents($order->charge_amount)
+            - ($this->cents($order->delivery_fee) - $this->cents($order->delivery_commission_amount));
 
         $this->assertSame($owed, $ledger->balance(LedgerAccount::DriverCash, $driver->id, Currency::Usd));
         $this->assertSame(0, $ledger->balance(LedgerAccount::Vendor, $vendor->id, Currency::Usd, availableOnly: true));

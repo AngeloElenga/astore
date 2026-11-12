@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use App\Enums\UserRole;
 
 class OrderResource extends JsonResource
 {
@@ -101,6 +102,13 @@ class OrderResource extends JsonResource
             // Visibles seulement par le vendeur de la commande et l'admin
             'commissionAmount' => $this->when($this->seenByStaff($request), (float) $this->commission_amount),
             'vendorNet'        => $this->when($this->seenByStaff($request), (float) $this->subtotal - (float) $this->commission_amount),
+
+            'refundedAmount' => (float) $this->refunded_amount,
+
+            'driverEarning' => $this->when(
+                $request->user() && ($request->user()->isAdmin() || $request->user()->hasRole(UserRole::Livreur)),
+                (float) $this->delivery_fee - (float) $this->delivery_commission_amount
+            ),
         ];
     }
 

@@ -41,6 +41,8 @@ class Order extends Model
             'commission_amount' => 'decimal:2',
             'settled_at' => 'datetime',
             'cash_remitted_at' => 'datetime',
+            'delivery_commission_amount' => 'decimal:2', 
+            'refunded_amount' => 'decimal:2',
         ];
     }
 

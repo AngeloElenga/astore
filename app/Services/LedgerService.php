@@ -6,6 +6,7 @@ use App\Enums\Currency;
 use App\Enums\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\Order;
+use Carbon\CarbonInterface;
 
 class LedgerService
 {
@@ -20,6 +21,7 @@ class LedgerService
         ?string $payoutId = null,
         bool $available = true,
         ?string $note = null,
+        ?CarbonInterface $availableAt = null, // NOUVEAU : l'argent devient retirable à cette heure
     ): ?LedgerEntry {
         if ($cents === 0) {
             return null;
@@ -33,7 +35,7 @@ class LedgerService
             'kind'         => $kind,
             'order_id'     => $order?->id,
             'payout_id'    => $payoutId,
-            'available_at' => $available ? now() : null,
+            'available_at' => $available ? ($availableAt ?? now()) : null,
             'note'         => $note,
         ]);
     }

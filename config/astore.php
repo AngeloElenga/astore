@@ -2,9 +2,10 @@
 
 return [
     'fees' => [
-        'client_percent' => 2,                                // par panier
+        'client_percent' => 2,                                  // par panier
         'client_minimum' => ['USD' => 0.3, 'CDF' => 800],       // minimum par panier
         'vendor_percent' => 5,                                  // commission sur le sous-total
+        'delivery_commision_percent' => 5,                      // commission sur le livreur
     ],
 
     'fx' => [
@@ -34,6 +35,7 @@ return [
 
     'payout' => [
         'minimum' => ['USD' => 5, 'CDF' => 14000],       // retrait minimum
+        'hold_hours' => 0,       // Délais avant retrait minimum
     ],
 
     'driver' => [
