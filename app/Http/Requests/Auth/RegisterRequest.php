@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Enums\UserRole;
+use App\Models\LegalDocument;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,7 @@ class RegisterRequest extends FormRequest
             'accept_whatsapp' => ['nullable', 'boolean', 'accepted_if:role,vendeur,livreur'],
             'password'        => ['required', 'string', 'min:8', 'confirmed'],
             'role'            => ['nullable', Rule::in(UserRole::registrableValues())],
+            'accept_terms' => LegalDocument::query()->exists() ? ['accepted'] : ['nullable', 'boolean'],
         ];
     }
 

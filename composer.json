@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.3",
         "firebase/php-jwt": "^7.2",
+        "intervention/image": "3",
         "laravel-lang/common": "^6.9",
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4.0",

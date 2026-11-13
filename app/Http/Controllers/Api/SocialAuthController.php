@@ -6,8 +6,10 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SocialAuthRequest;
 use App\Http\Resources\UserResource;
+use App\Models\LegalDocument;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Services\LegalService;
 use App\Services\OidcVerifier;
 use App\Services\PhoneVerificationService;
 use Faker\Provider\PhoneNumber;
@@ -48,11 +50,14 @@ class SocialAuthController extends Controller
             ]);
         }
 
-        if (! $request->filled('phone')) {
+        $termsMissing = LegalDocument::query()->exists() && ! $request->boolean('accept_terms');
+
+        if (! $request->filled('phone') || $termsMissing) {
             return response()->json([
-                'code'    => 'signup_required',
-                'message' => 'Complétez votre inscription : le numéro de téléphone est obligatoire.',
-                'profile' => ['email' => $email, 'name' => $claims['name'] ?? $request->input('name')],
+                'code'          => 'signup_required',
+                'message'       => "Complétez votre inscription : le numéro de téléphone et l'acceptation des conditions sont obligatoires.",
+                'profile'       => ['email' => $email, 'name' => $claims['name'] ?? $request->input('name')],
+                'termsRequired' => LegalDocument::query()->exists(),
             ], 422);
         }
 
@@ -68,6 +73,10 @@ class SocialAuthController extends Controller
             $user->email_verified_at  = now();
             $user->whatsapp_opt_in_at = $request->boolean('accept_whatsapp') ? now() : null;
             $user->save();
+            
+            if ($request->boolean('accept_terms')) {
+                app(LegalService::class)->acceptAll($user, $request->ip());
+            }
 
             SocialAccount::create([
                 'user_id'          => $user->id,
@@ -75,6 +84,7 @@ class SocialAuthController extends Controller
                 'provider_user_id' => $subject,
                 'email'            => $email,
             ]);
+            
 
             return $user;
         });

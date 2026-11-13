@@ -21,6 +21,8 @@ class CategoryResource extends JsonResource
             'icon'         => $this->icon,
             'description'  => $this->description,
             'productCount' => $this->whenCounted('products'),
+            'isActive'     => (bool) $this->is_active,
+            'position'     => (int) $this->position,
         ];
     }
 }

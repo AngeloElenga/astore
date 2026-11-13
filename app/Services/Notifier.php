@@ -260,4 +260,16 @@ class Notifier
             );
         }
     }
+
+    public function productModerated(Product $product, bool $blocked, ?string $reason = null): void
+    {
+        $this->notify(
+            $product->vendor, $blocked ? 'product.blocked' : 'product.unblocked',
+            $blocked ? 'Produit bloqué' : 'Produit débloqué',
+            $blocked
+                ? "« {$product->name} » a été retiré du catalogue : {$reason}"
+                : "« {$product->name} » est de nouveau visible dans le catalogue.",
+            ['productId' => $product->id],
+        );
+    }
 }

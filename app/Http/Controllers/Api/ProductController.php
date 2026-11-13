@@ -2,25 +2,101 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\Currency;
+use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $products = Product::query()
-            ->purchasable()
-            ->with(['category', 'vendor:id,name,rating_average,rating_count', 'images'])
-            ->when($request->query('category'), fn ($q, $id) => $q->where('category_id', $id))
-            ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', "%{$s}%"))
-            ->when($request->query('currency'), fn ($q, $c) => $q->where('currency', strtoupper($c)))
-            ->latest()
-            ->paginate(12);
+        if ($request->filled('currency')) {
+            $request->merge(['currency' => strtoupper((string) $request->query('currency'))]);
+        }
 
-        return ProductResource::collection($products);
+        $priceFilter = $request->filled('min_price') || $request->filled('max_price');
+
+        $f = $request->validate([
+            'search'     => ['nullable', 'string', 'max:100'],
+            'category'   => ['nullable', 'integer'],
+            'vendor'     => ['nullable', 'integer'],
+            'currency'   => [Rule::requiredIf($priceFilter), 'nullable', Rule::enum(Currency::class)],
+            'min_price'  => ['nullable', 'numeric', 'min:0'],
+            'max_price'  => ['nullable', 'numeric', 'min:0', 'gte:min_price'],
+            'in_stock'   => ['nullable', 'boolean'],
+            'min_rating' => ['nullable', 'numeric', 'between:1,5'],
+            'lat'        => ['nullable', 'required_with:lng', 'required_if:sort,nearest', 'numeric', 'between:-90,90'],
+            'lng'        => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
+            'radius_km'  => ['nullable', 'numeric', 'min:1', 'max:50'],
+            'sort'       => ['nullable', Rule::in(['newest', 'price_asc', 'price_desc', 'rating', 'popular', 'nearest'])],
+        ], [
+            'currency.required' => 'Choisissez une devise pour filtrer par prix.',
+        ]);
+
+        $query = Product::query()
+            ->purchasable()
+            ->select('products.*')
+            ->with(['category', 'vendor:id,name,rating_average,rating_count', 'images']);
+
+        // Chaque mot doit apparaître dans le nom, la description ou la catégorie
+        if (! empty($f['search'])) {
+            foreach (array_slice(preg_split('/\s+/', trim($f['search'])), 0, 5) as $word) {
+                $like = '%' . addcslashes($word, '%_\\') . '%';
+
+                $query->where(fn ($q) => $q
+                    ->where('products.name', 'like', $like)
+                    ->orWhere('products.description', 'like', $like)
+                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', $like)));
+            }
+        }
+
+        $query
+            ->when($f['category'] ?? null, fn ($q, $v) => $q->where('products.category_id', $v))
+            ->when($f['vendor'] ?? null, fn ($q, $v) => $q->where('products.vendor_id', $v))
+            ->when($f['currency'] ?? null, fn ($q, $v) => $q->where('products.currency', $v))
+            ->when(isset($f['min_price']), fn ($q) => $q->where('products.price', '>=', $f['min_price']))
+            ->when(isset($f['max_price']), fn ($q) => $q->where('products.price', '<=', $f['max_price']))
+            ->when($request->boolean('in_stock'), fn ($q) => $q->where('products.stock', '>', 0))
+            ->when($f['min_rating'] ?? null, fn ($q, $v) => $q->where('products.rating_average', '>=', $v));
+
+        // « Près de moi » : distance approchée, calculée en simple arithmétique (fonctionne sur MySQL comme sur SQLite)
+        if (isset($f['lat'])) {
+            $lat = (float) $f['lat'];
+            $lng = (float) $f['lng'];
+            $cos = cos(deg2rad($lat));
+
+            $distance = '((vendor_profiles.latitude - ?) * (vendor_profiles.latitude - ?)'
+                    . ' + ((vendor_profiles.longitude - ?) * ?) * ((vendor_profiles.longitude - ?) * ?))';
+            $bindings = [$lat, $lat, $lng, $cos, $lng, $cos];
+
+            $query->join('vendor_profiles', 'vendor_profiles.user_id', '=', 'products.vendor_id')
+                ->selectRaw("{$distance} as distance_sq", $bindings);
+
+            if (isset($f['radius_km'])) {
+                $maxDistSq = ((float) $f['radius_km'] / 111.32) ** 2;
+                $query->whereRaw("({$distance}) <= CAST(? AS DECIMAL(18,12))", [...$bindings, number_format($maxDistSq, 12, '.', '')]);
+            }
+        }
+
+        match ($f['sort'] ?? 'newest') {
+            'price_asc'  => $query->orderBy('products.currency')->orderBy('products.price'),
+            'price_desc' => $query->orderBy('products.currency')->orderByDesc('products.price'),
+            'rating'     => $query->orderByRaw('products.rating_average IS NULL')
+                                ->orderByDesc('products.rating_average')
+                                ->orderByDesc('products.reviews_count'),
+            'popular'    => $query->withSum(['orderItems as sold' => fn ($q) => $q->whereHas(
+                                    'order', fn ($o) => $o->where('status', OrderStatus::Livree->value)
+                                )], 'quantity')
+                                ->orderByDesc('sold'),
+            'nearest'    => $query->orderBy('distance_sq'),
+            default      => $query->orderByDesc('products.created_at')->orderByDesc('products.id'),
+        };
+
+        return ProductResource::collection($query->paginate(12)->withQueryString());
     }
 
     public function show(Product $product)

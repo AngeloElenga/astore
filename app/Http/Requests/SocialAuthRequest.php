@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\UserRole;
+use App\Models\LegalDocument;
 use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,6 +31,7 @@ class SocialAuthRequest extends FormRequest
             'role'            => ['nullable', Rule::in(UserRole::registrableValues())],
             'phone'           => ['nullable', 'regex:/^243[0-9]{9}$/'],
             'accept_whatsapp' => ['nullable', 'boolean', 'accepted_if:role,vendeur,livreur'],
+            'accept_terms' => ['nullable', 'boolean'],
         ];
     }
 }

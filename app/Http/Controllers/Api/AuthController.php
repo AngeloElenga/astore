@@ -8,6 +8,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\LegalService;
 use App\Services\PhoneVerificationService;
 use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +30,10 @@ class AuthController extends Controller
         $user->is_active = true;
         $user->whatsapp_opt_in_at = $request->boolean('accept_whatsapp') ? now() : null;
         $user->save();
+
+        if ($request->boolean('accept_terms')) {
+            app(LegalService::class)->acceptAll($user, $request->ip());
+        }
 
         // Le code part tout de suite ; en cas d'échec, l'utilisateur pourra le redemander
         try {

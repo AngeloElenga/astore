@@ -25,6 +25,7 @@ class Product extends Model
             'currency'  => Currency::class,
             'stock'     => 'integer',
             'is_active' => 'boolean',
+            'blocked_at' => 'datetime',
         ];
     }
 
@@ -48,9 +49,19 @@ class Product extends Model
         return $query->where('is_active', true);
     }
 
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    /** Visible et commandable : actif, non bloqué, catégorie active, vendeur actif et validé. */
     public function scopePurchasable(Builder $query): Builder
     {
-        return $query->where('is_active', true)
+        $model = $query->getModel();
+
+        return $query->where($model->qualifyColumn('is_active'), true)
+            ->whereNull($model->qualifyColumn('blocked_at'))
+            ->whereHas('category', fn ($c) => $c->where('is_active', true))
             ->whereHas('vendor', fn ($v) => $v
                 ->where('is_active', true)
                 ->whereHas('vendorProfile', fn ($p) => $p->where('is_validated', true)));

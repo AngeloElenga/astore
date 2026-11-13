@@ -11,7 +11,9 @@ class CategoryController extends Controller
     public function index()
     {
         $categories = Category::query()
+            ->active()
             ->withCount(['products' => fn ($q) => $q->purchasable()])
+            ->orderBy('position')
             ->orderBy('name')
             ->get();
 
@@ -20,7 +22,9 @@ class CategoryController extends Controller
 
     public function show(Category $category)
     {
-        $category->loadCount(['products' => fn ($q) => $q->purschasable()]);
+        abort_unless($category->is_active, 404);
+
+        $category->loadCount(['products' => fn ($q) => $q->purchasable()]);
 
         return new CategoryResource($category);
     }

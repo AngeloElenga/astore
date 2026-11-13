@@ -38,6 +38,17 @@ class ProductResource extends JsonResource
                 'average' => $this->rating_average !== null ? (float) $this->rating_average : null,
                 'count'   => (int) $this->reviews_count,
             ],
+
+            'thumbnails'    => $this->whenLoaded('images', fn () => $this->images->map->thumb_url->all()),
+            'blocked'       => $this->blocked_at !== null,
+            'blockedReason' => $this->when(
+                $request->user() && ($request->user()->isAdmin() || (int) $request->user()->id === (int) $this->vendor_id),
+                $this->blocked_reason
+            ),
+            'distanceKm'    => $this->when(
+                $this->resource->getAttribute('distance_sq') !== null,
+                fn () => round(sqrt((float) $this->resource->getAttribute('distance_sq')) * 111.32, 1)
+            ),
         ];
     }
 }

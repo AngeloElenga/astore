@@ -16,7 +16,10 @@
 | le même bucket et une attaque sur /login épuiserait aussi /register.
 | Voir AppServiceProvider::boot() pour la définition des limiteurs nommés.
 */
-
+use App\Http\Controllers\Api\AccountController;
+use App\Http\Controllers\Api\LegalController;
+use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Api\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\Api\Admin\AdjustmentController;
 use App\Http\Controllers\Api\Admin\ExchangeRateController as AdminExchangeRateController;
@@ -65,7 +68,7 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,
 Route::post('/auth/social', [SocialAuthController::class, 'login'])->middleware('throttle:10,1,social');
 Route::post('/auth/forgot-password', [PasswordController::class, 'forgot'])->middleware('throttle:10,1,forgot');
 Route::post('/auth/reset-password', [PasswordController::class, 'reset'])->middleware('throttle:10,1,reset');
-
+Route::get('/legal/{type}', [LegalController::class, 'show']);
 /*
 |--------------------------------------------------------------------------
 | 2. Routes publiques du catalogue (produits et catégories)
@@ -114,7 +117,9 @@ if (app()->environment('local', 'testing')) {
 | Toutes les routes ci-dessous exigent un token Bearer valide.
 */
 Route::middleware('auth:sanctum')->group(function () {
-
+    Route::post('/me/legal/accept', [LegalController::class, 'accept']);
+    Route::get('/me/export', [AccountController::class, 'export'])->middleware('throttle:3,60,export');
+    Route::delete('/me', [AccountController::class, 'destroy'])->middleware('throttle:5,1,delete-account');
     // --- Profil de l'utilisateur connecté ---
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -151,7 +156,7 @@ Route::middleware('auth:sanctum')->group(function () {
     | scopeBindings() : le modèle est résolu automatiquement depuis l'URL
     | (ex: /products/{product}) en s'assurant qu'il appartient au vendeur.
     */
-    Route::middleware(['auth:sanctum', 'role:vendeur'])
+    Route::middleware(['auth:sanctum', 'role:vendeur', 'terms'])
         ->prefix('vendor')
         ->scopeBindings()
         ->group(function () {
@@ -182,7 +187,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // --- Portefeuille et retraits ---
         // Nécessite un compte validé ET un téléphone vérifié
-        Route::middleware('validated', 'phone')->group(function () {
+        Route::middleware('validated', 'phone', 'terms')->group(function () {
             Route::get('/wallet', [WalletController::class, 'show']);
             Route::get('/payouts', [WalletController::class, 'payouts']);
             Route::post('/payouts', [WalletController::class, 'requestPayout'])
@@ -203,7 +208,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // --- Commandes ---
         Route::get('/orders', [OrderController::class, 'index']);
-        Route::post('/checkouts', [CheckoutController::class, 'store'])->middleware('phone');
+        Route::post('/checkouts', [CheckoutController::class, 'store'])->middleware('phone', 'terms');
         Route::get('/checkouts/{checkout}', [CheckoutController::class, 'show']);
         Route::post('/checkouts/{checkout}/payments', [CheckoutController::class, 'pay']);
         Route::get('/orders/{order}', [OrderController::class, 'show']);
@@ -262,6 +267,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/ratings', [AdminReviewController::class, 'index']);
         Route::patch('/ratings/{rating}', [AdminReviewController::class, 'updateRating']);
         Route::patch('/product-reviews/{review}', [AdminReviewController::class, 'updateProductReview']);
+
+        Route::get('/categories', [AdminCategoryController::class, 'index']);
+        Route::post('/categories', [AdminCategoryController::class, 'store']);
+        Route::patch('/categories/{category}', [AdminCategoryController::class, 'update']);
+        Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy']);
+        Route::get('/products', [AdminProductController::class, 'index']);
+        Route::post('/products/{product}/block', [AdminProductController::class, 'block']);
+        Route::post('/products/{product}/unblock', [AdminProductController::class, 'unblock']);
+        Route::delete('/products/{product}', [AdminProductController::class, 'destroy']);
+        Route::post('/legal', [LegalController::class, 'publish']);
     });
 
     /*
@@ -280,7 +295,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/stats', [StatsController::class, 'driver']);
 
         // --- Actions nécessitant un livreur validé et un téléphone vérifié ---
-        Route::middleware('validated', 'phone')->group(function () {
+        Route::middleware('validated', 'phone', 'terms')->group(function () {
 
             // Disponibilité et position
             Route::patch('/availability', [AvailabilityController::class, 'update']);

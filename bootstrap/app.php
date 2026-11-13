@@ -1,12 +1,13 @@
 <?php
 
+use \App\Http\Middleware\EnsurePhoneVerified;
 use App\Http\Middleware\EnsureProfileValidated;
+use App\Http\Middleware\EnsureTermsAccepted;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use \App\Http\Middleware\EnsurePhoneVerified;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'validated' => EnsureProfileValidated::class,
             'phone' => EnsurePhoneVerified::class,
+            'terms' => EnsureTermsAccepted::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -40,7 +40,8 @@ class User extends Authenticatable
             'is_active'         => 'boolean',
             'whatsapp_opt_in_at' => 'datetime',
             'phone_verified_at' => 'datetime',
-            'rating_alert_at' => 'datetime'
+            'rating_alert_at' => 'datetime',
+            'anonymized' => 'datetime'
         ];
     }
 
