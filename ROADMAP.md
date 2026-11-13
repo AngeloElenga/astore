@@ -29,7 +29,7 @@ Dernière mise à jour : 12 novembre 2026
 - [x] Conditions d'utilisation et confidentialité, avec consentement enregistré
 - [x] Messages d'erreur en français
 - [x] Suppression de compte et export des données
-- [ ] Documentation de l'API pour le frontend
+- [x] Documentation de l'API pour le frontend
 - [ ] Brancher le frontend Next.js (`lib/api.ts`, puis les pages une par une)
 - [ ] Temps réel (Laravel Reverb), ou interrogation régulière en attendant
 - [ ] Hébergement : serveur, HTTPS, sauvegardes de la base, tâches planifiées, suivi des erreurs
@@ -43,8 +43,8 @@ Dernière mise à jour : 12 novembre 2026
 
 - [x] Recherche et filtres (prix, vendeur, proche de moi)
 - [x] Accueil personnalisé (Pour vous, Près de chez vous, Populaires, Récemment vus) et collecte des événements
-- [ ] Trafic routier (vert / jaune / rouge) et heure d'arrivée réaliste : test sur le terrain à Kinshasa d'abord
-- [ ] Notifications push de l'application mobile
+- [x] Trafic routier (vert / jaune / rouge) et heure d'arrivée réaliste : test sur le terrain à Kinshasa d'abord
+- [x] Notifications push de l'application mobile
 - [x] Reçu de commande en PDF
 - [x] Photo de preuve à la livraison
 

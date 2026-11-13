@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'phone' => EnsurePhoneVerified::class,
             'terms' => EnsureTermsAccepted::class,
         ]);
+
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);   // en production : l'adresse du serveur Next.js
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
