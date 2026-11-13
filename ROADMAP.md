@@ -23,12 +23,12 @@ Dernière mise à jour : 12 novembre 2026
 ## Obligatoire avant l'ouverture
 
 - [x] Mot de passe oublié
-- [ ] Catégories gérées par l'admin (pour l'instant, seulement par seeder)
-- [ ] Modération des produits par l'admin (masquer, supprimer)
-- [ ] Images compressées et miniatures (réseau lent)
-- [ ] Conditions d'utilisation et confidentialité, avec consentement enregistré
-- [ ] Messages d'erreur en français
-- [ ] Suppression de compte et export des données
+- [x] Catégories gérées par l'admin (pour l'instant, seulement par seeder)
+- [x] Modération des produits par l'admin (masquer, supprimer)
+- [x] Images compressées et miniatures (réseau lent)
+- [x] Conditions d'utilisation et confidentialité, avec consentement enregistré
+- [x] Messages d'erreur en français
+- [x] Suppression de compte et export des données
 - [ ] Documentation de l'API pour le frontend
 - [ ] Brancher le frontend Next.js (`lib/api.ts`, puis les pages une par une)
 - [ ] Temps réel (Laravel Reverb), ou interrogation régulière en attendant
@@ -41,8 +41,8 @@ Dernière mise à jour : 12 novembre 2026
 
 ## Très utile
 
-- [ ] Recherche et filtres (prix, vendeur, proche de moi)
-- [ ] Accueil personnalisé (Pour vous, Près de chez vous, Populaires, Récemment vus) et collecte des événements
+- [x] Recherche et filtres (prix, vendeur, proche de moi)
+- [x] Accueil personnalisé (Pour vous, Près de chez vous, Populaires, Récemment vus) et collecte des événements
 - [ ] Trafic routier (vert / jaune / rouge) et heure d'arrivée réaliste : test sur le terrain à Kinshasa d'abord
 - [ ] Notifications push de l'application mobile
 - [ ] Reçu de commande en PDF
