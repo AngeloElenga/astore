@@ -17,7 +17,6 @@ use App\Enums\OrderPaymentStatus;
 class DeliveryService
 {
     private const MAX_ACTIVE_DELIVERIES = 3;
-    private const AVERAGE_SPEED_KMH = 20;
 
     public function __construct(
         private OrderWorkflow $workflow,
@@ -25,7 +24,8 @@ class DeliveryService
         private DistanceCalculator $distance,
         private SettlementService $settlement,
         private LedgerService $ledger,
-        private Notifier $notifier
+        private Notifier $notifier,
+        private RoutingService $routing,
     ) {}
 
     /** Commandes prêtes, sans livreur, dans le rayon du livreur (les plus proches d'abord). */
@@ -142,8 +142,28 @@ class DeliveryService
 
             $this->notifier->driverOnTheWay($order, $driver);
 
-            $minutes = (int) ceil(((float) $order->distance_km) / self::AVERAGE_SPEED_KMH * 60);
-            $order->update(['estimated_delivery_at' => now()->addMinutes($minutes)]);
+            $route = $this->routing->estimate(
+                $order->pickup_latitude, $order->pickup_longitude,
+                $order->delivery_latitude, $order->delivery_longitude,
+            );
+
+            $order->update([
+                'estimated_delivery_at' => now()->addMinutes($route->minutes),
+                'traffic_level'         => $route->level,
+                'eta_source'            => $route->source,
+            ]);
+
+            $delivery->update([
+                'status'             => DeliveryStatus::EnCours,
+                'started_at'         => now(),
+                'eta_updated_at'     => now(),
+                'last_eta_latitude'  => $order->pickup_latitude,
+                'last_eta_longitude' => $order->pickup_longitude,
+            ]);
+
+            if ($route->level === 'red') {
+                $this->notifier->trafficDelay($order, $route->minutes);
+            }
 
             $delivery->update(['status' => DeliveryStatus::EnCours, 'started_at' => now()]);
 
@@ -227,5 +247,47 @@ class DeliveryService
         $currency = $order->payment_currency ?? $order->currency;
 
         return (float) ($order->charge_amount ?? $order->total) >= (float) $rules['high_value'][$currency->value];
+    }
+
+    /** Recalcule l'heure d'arrivée pendant le trajet, sans appeler le service trop souvent. */
+    public function refreshEtas(User $driver, float $lat, float $lng): void
+    {
+        $rules = $this->settings->all()['routing'];
+
+        Delivery::with('order')
+            ->where('driver_id', $driver->id)
+            ->where('status', DeliveryStatus::EnCours->value)
+            ->get()
+            ->each(function (Delivery $delivery) use ($lat, $lng, $rules) {
+                $stale = $delivery->eta_updated_at === null
+                || $delivery->eta_updated_at->lte(now()->subMinutes((int) $rules['recompute_minutes']));
+
+                $moved = $delivery->last_eta_latitude === null
+                || $this->distance->km($delivery->last_eta_latitude, $delivery->last_eta_longitude, $lat, $lng) * 1000
+                    >= (int) $rules['recompute_min_meters'];
+
+                if (! $stale || ! $moved) {
+                    return;
+                }
+
+                $order = $delivery->order;
+                $route = $this->routing->estimate($lat, $lng, $order->delivery_latitude, $order->delivery_longitude);
+
+                $order->update([
+                    'estimated_delivery_at' => now()->addMinutes($route->minutes),
+                    'traffic_level'         => $route->level,
+                    'eta_source'            => $route->source,
+                ]);
+
+                $delivery->update([
+                    'eta_updated_at'     => now(),
+                    'last_eta_latitude'  => $lat,
+                    'last_eta_longitude' => $lng,
+                ]);
+
+                if ($route->level === 'red') {
+                    $this->notifier->trafficDelay($order, $route->minutes);
+                }
+            });
     }
 }

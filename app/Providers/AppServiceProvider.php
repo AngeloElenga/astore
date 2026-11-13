@@ -2,14 +2,19 @@
 
 namespace App\Providers;
 
+use App\Payments\FakeGateway;
+use App\Payments\PaymentGateway;
+use App\Push\FakePushGateway;
+use App\Push\FcmPushGateway;
+use App\Push\NullPushGateway;
+use App\Push\PushGateway;
+use App\Whatsapp\CloudWhatsAppGateway;
+use App\Whatsapp\FakeWhatsAppGateway;
+use App\Whatsapp\WhatsAppGateway;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Http\Resources\Json\JsonResource;
-use App\Payments\PaymentGateway;
-use App\Payments\FakeGateway;
-use App\Whatsapp\WhatsAppGateway;
-use App\Whatsapp\FakeWhatsAppGateway;
-use App\Whatsapp\CloudWhatsAppGateway;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,6 +43,16 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return $driver === 'cloud' ? new CloudWhatsAppGateway() : new FakeWhatsAppGateway();
+        });
+
+        $this->app->bind(PushGateway::class, function () {
+            return match (config('services.fcm.driver')) {
+                'fcm'   => new FcmPushGateway(),
+                'off'   => new NullPushGateway(),
+                default => app()->isProduction()
+                    ? tap(new NullPushGateway(), fn () => Log::warning('Push simulé en production : PUSH_DRIVER doit valoir fcm ou off.'))
+                    : new FakePushGateway(),
+            };
         });
     }
 

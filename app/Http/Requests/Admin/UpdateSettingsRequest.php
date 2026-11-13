@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateSettingsRequest extends FormRequest
 {
@@ -49,6 +50,14 @@ class UpdateSettingsRequest extends FormRequest
             'history'                       => ['sometimes', 'array'],
             'history.retention_days'        => ['sometimes', 'integer', 'min:7', 'max:730'],
             'history.proof_photo_days'      => ['sometimes', 'integer', 'min:7', 'max:365'],
+            'routing'                      => ['sometimes', 'array'],
+            'routing.driver'               => ['sometimes', Rule::in(['estimate', 'google'])],
+            'routing.average_speed_kmh'    => ['sometimes', 'numeric', 'min:5', 'max:80'],
+            'routing.recompute_minutes'    => ['sometimes', 'integer', 'min:1', 'max:60'],
+            'routing.recompute_min_meters' => ['sometimes', 'integer', 'min:50', 'max:5000'],
+            'routing.yellow_ratio'         => ['sometimes', 'numeric', 'min:1', 'max:3'],
+            'routing.red_ratio'            => ['sometimes', 'numeric', 'gt:routing.yellow_ratio', 'max:5'],
+            'routing.cache_minutes'        => ['sometimes', 'integer', 'min:0', 'max:60'],
         ];
     }
 }

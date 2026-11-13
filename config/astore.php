@@ -55,4 +55,14 @@ return [
         'retention_days'   => 180,   // historique de navigation conservé
         'proof_photo_days' => 90,    // photos de preuve conservées
     ],
+
+    'routing' => [
+        'driver'               => 'estimate',   // estimate (gratuit, sans trafic) | google (trafic réel, payant)
+        'average_speed_kmh'    => 20,           // vitesse utilisée par l'estimation simple
+        'recompute_minutes'    => 5,            // recalcul de l'heure d'arrivée au plus toutes les N minutes...
+        'recompute_min_meters' => 300,          // ... et seulement si le livreur a bougé d'au moins N mètres
+        'yellow_ratio'         => 1.15,         // trajet 15 % plus long que sans trafic : jaune
+        'red_ratio'            => 1.5,          // 50 % plus long : rouge
+        'cache_minutes'        => 5,            // un même trajet n'est pas redemandé pendant 5 minutes
+    ],
 ];

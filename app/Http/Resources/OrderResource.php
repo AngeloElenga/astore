@@ -117,6 +117,9 @@ class OrderResource extends JsonResource
                 $request->user() && ($request->user()->isAdmin() || $request->user()->hasRole(UserRole::Livreur)),
                 (float) $this->delivery_fee - (float) $this->delivery_commission_amount
             ),
+
+            'traffic' => ['level' => $this->traffic_level, 
+            'source' => $this->eta_source],
         ];
     }
 

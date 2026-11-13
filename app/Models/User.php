@@ -42,7 +42,8 @@ class User extends Authenticatable
             'whatsapp_opt_in_at' => 'datetime',
             'phone_verified_at' => 'datetime',
             'rating_alert_at' => 'datetime',
-            'anonymized' => 'datetime'
+            'anonymized' => 'datetime',
+            'push_enabled' => 'boolean'
         ];
     }
 

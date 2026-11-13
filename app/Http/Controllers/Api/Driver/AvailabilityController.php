@@ -7,6 +7,7 @@ use App\Http\Requests\Driver\UpdateAvailabilityRequest;
 use App\Http\Requests\Driver\UpdateLocationRequest;
 use App\Http\Resources\DriverProfileResource;
 use App\Models\Delivery;
+use App\Services\DeliveryService;
 
 class AvailabilityController extends Controller
 {
@@ -36,13 +37,15 @@ class AvailabilityController extends Controller
         return new DriverProfileResource($profile);
     }
 
-    public function updateLocation(UpdateLocationRequest $request)
+    public function updateLocation(UpdateLocationRequest $request, DeliveryService $deliveries)
     {
         $request->user()->driverProfile->forceFill([
             'current_latitude'    => $request->input('latitude'),
             'current_longitude'   => $request->input('longitude'),
             'location_updated_at' => now(),
         ])->save();
+
+        $deliveries->refreshEtas($request->user(), (float) $request->input('latitude'), (float) $request->input('longitude'));
 
         return response()->noContent();
     }

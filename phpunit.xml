@@ -29,6 +29,7 @@
         <env name="PAYMENT_GATEWAY" value="fake"/>
         <env name="PAYMENT_WEBHOOK_SECRET" value="test-secret"/>
         <env name="WHATSAPP_DRIVER" value="fake"/>
+        <env name="PUSH_DRIVER" value="fake"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

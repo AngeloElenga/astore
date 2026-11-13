@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\Dev\PaymentSimulatorController;
+use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController as DriverDeliveryController;
 use App\Http\Controllers\Api\Driver\OrderController as DriverOrderController;
@@ -158,6 +159,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders/{order}/receipt', [OrderDocumentController::class, 'receipt']);
     Route::get('/orders/{order}/proof-photo', [OrderDocumentController::class, 'proofPhoto']);
 
+    Route::post('/me/devices', [DeviceController::class, 'store'])->middleware('throttle:20,1,devices');
+    Route::delete('/me/devices', [DeviceController::class, 'destroy']);
     
 
     /*
@@ -329,6 +332,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/deliveries/{delivery}/release', [DriverDeliveryController::class, 'release']);
 
             Route::post('/deliveries/{delivery}/proof', [DriverDeliveryController::class, 'proof'])->middleware('throttle:10,1,proof');
+
+            Route::get('/orders/{order}/route', [DriverOrderController::class, 'route'])->middleware('throttle:30,1,route');
         });
 
         // --- Portefeuille et retraits du livreur ---

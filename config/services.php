@@ -38,4 +38,10 @@ return [
     'google' => ['client_ids' => env('GOOGLE_CLIENT_IDS')],
     'apple'  => ['client_ids' => env('APPLE_CLIENT_IDS')],
 
+    'google_routes' => ['key' => env('GOOGLE_ROUTES_KEY')],
+        'fcm'           => [
+        'driver'      => env('PUSH_DRIVER', 'fake'),        // fake | fcm | off
+        'credentials' => env('FIREBASE_CREDENTIALS'),        // chemin du fichier JSON du compte de service
+    ],
+
 ];

@@ -43,16 +43,31 @@ class NotificationController extends Controller
     }
 
     /** L'utilisateur active ou coupe les messages WhatsApp. */
-    public function settings(Request $request)
+   public function settings(Request $request)
     {
-        $data = $request->validate(['whatsapp' => ['required', 'boolean']]);
+        $data = $request->validate([
+            'whatsapp' => ['sometimes', 'boolean'],
+            'push'     => ['sometimes', 'boolean'],
+        ]);
+
+        abort_if($data === [], 422, 'Indiquez au moins un réglage.');
+
         $user = $request->user();
 
-        $user->forceFill([
-            'whatsapp_opt_in_at' => $data['whatsapp'] ? ($user->whatsapp_opt_in_at ?? now()) : null,
-        ])->save();
+        if (array_key_exists('whatsapp', $data)) {
+            $user->whatsapp_opt_in_at = $data['whatsapp'] ? ($user->whatsapp_opt_in_at ?? now()) : null;
+        }
 
-        return response()->json(['whatsapp' => $user->whatsapp_opt_in_at !== null]);
+        if (array_key_exists('push', $data)) {
+            $user->push_enabled = $data['push'];
+        }
+
+        $user->save();
+
+        return response()->json([
+            'whatsapp' => $user->whatsapp_opt_in_at !== null,
+            'push'     => $user->push_enabled,
+        ]);
     }
 
     private function format(UserNotification $n): array

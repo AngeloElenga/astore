@@ -20,6 +20,7 @@ class DeliveryResource extends JsonResource
             'arrivedAt'   => $this->arrived_at?->toIso8601String(),
             'completedAt' => $this->completed_at?->toIso8601String(),
             'hasProofPhoto' => $this->proof_photo_path !== null,
+            'pushEnabled' => (bool) $this->push_enabled,
 
             'driver' => $this->whenLoaded('driver', fn () => [
                 'id'          => $this->driver->id,

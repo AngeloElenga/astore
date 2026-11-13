@@ -8,6 +8,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PayoutStatus;
 use App\Enums\UserRole;
 use App\Models\Delivery;
+use App\Models\DeviceToken;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\PasswordResetCode;
@@ -80,6 +81,7 @@ class AccountService
             PhoneVerificationCode::where('user_id', $user->id)->delete();
             PasswordResetCode::where('user_id', $user->id)->delete();
             UserEvent::where('user_id', $user->id)->delete();
+            DeviceToken::where('user_id', $user->id)->delete();
 
             $user->forceFill([
                 'name'               => 'Compte supprimé',

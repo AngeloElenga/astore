@@ -21,6 +21,9 @@ class Delivery extends Model
             'arrived_at'   => 'datetime',
             'completed_at' => 'datetime',
             'hasProofPhoto' => $this->proof_photo_path !== null,
+            'eta_updated_at' => 'datetime', 
+            'last_eta_latitude' => 'float', 
+            'last_eta_longitude' => 'float'
         ];
     }
 

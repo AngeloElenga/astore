@@ -25,6 +25,7 @@ class Notifier
         private WhatsAppService $whatsapp,
         private LedgerService $ledger,
         private PlatformSettings $settings,
+        private PushService $push,
     ) {}
 
     /** Notification dans l'application (gratuite) et, si un modèle est donné, message WhatsApp (payant). */
@@ -44,6 +45,8 @@ class Notifier
             'body'    => $body,
             'data'    => $data,
         ]);
+
+        $this->push->send($user, $notification);
 
         if ($template !== null) {
             $this->whatsapp->queue($user, $template, $variables);
@@ -270,6 +273,22 @@ class Notifier
                 ? "« {$product->name} » a été retiré du catalogue : {$reason}"
                 : "« {$product->name} » est de nouveau visible dans le catalogue.",
             ['productId' => $product->id],
+        );
+    }
+
+    /** Une seule alerte par commande quand le trajet passe au rouge. */
+    public function trafficDelay(Order $order, int $minutes): void
+    {
+        if ($order->traffic_alert_sent_at !== null) {
+            return;
+        }
+
+        $order->forceFill(['traffic_alert_sent_at' => now()])->save();
+
+        $this->notify(
+            $order->client, 'delivery.traffic', 'Embouteillages sur le trajet',
+            "Votre commande {$order->order_number} prend du retard à cause de la circulation : arrivée estimée dans environ {$minutes} min.",
+            ['orderId' => $order->id],
         );
     }
 }
