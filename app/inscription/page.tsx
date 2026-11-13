@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
@@ -13,31 +13,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Eye,
-  EyeOff,
-  Mail,
-  Lock,
-  Zap,
-  UserCircle,
-  Store,
-  Bike,
-  ArrowLeft,
-  Phone,
-  User,
-} from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, UserCircle, Store, Bike, Phone, User } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ApiError } from "@/lib/api";
 import { applyFieldErrors } from "@/lib/forms";
 
-// --- Schéma de validation (adapté du fichier métier) ---
+// --- Validation ---
 const registerSchema = z
   .object({
     name: z.string().min(2, "Indiquez votre nom complet."),
     email: z.string().email("Adresse email invalide."),
-    phone: z
-      .string()
-      .regex(/^\+?[0-9\s-]{7,20}$/, "Numéro de téléphone invalide."),
+    phone: z.string().regex(/^\+?[0-9\s-]{7,20}$/, "Numéro de téléphone invalide."),
     password: z.string().min(8, "Au moins 8 caractères."),
     password_confirmation: z.string(),
     role: z.enum(["client", "vendeur", "livreur"]),
@@ -52,25 +38,33 @@ const registerSchema = z
   })
   .refine((v) => v.role === "client" || v.accept_whatsapp, {
     path: ["accept_whatsapp"],
-    message:
-      "Les vendeurs et livreurs reçoivent les commandes par WhatsApp : cette case est obligatoire.",
+    message: "Les vendeurs et livreurs reçoivent les commandes par WhatsApp : cette case est obligatoire.",
   });
 
 type RegisterValues = z.infer<typeof registerSchema>;
+type RoleKey = RegisterValues["role"];
 
-const ROLES = ["client", "vendeur", "livreur"] as const;
-type RoleKey = (typeof ROLES)[number];
+const VISIBLE_FIELDS = [
+  "name", "email", "phone", "password", "password_confirmation", "accept_whatsapp", "accept_terms",
+];
+
+const ROLES: RoleKey[] = ["client", "vendeur", "livreur"];
+
+function isValidRole(value: string | null): value is RoleKey {
+  return value !== null && ROLES.includes(value as RoleKey);
+}
 
 function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { register } = useAuth();
-  const [showPassword, setShowPassword] = useState(false);
 
-  // Rôle initial depuis ?role= (ex: /inscription?role=vendeur)
+  const [showPassword, setShowPassword] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Rôle initial depuis ?role= (fallback : client)
   const roleParam = searchParams.get("role");
-  const initialRole: RoleKey =
-    roleParam === "vendeur" || roleParam === "livreur" ? roleParam : "client";
+  const initialRole: RoleKey = isValidRole(roleParam) ? roleParam : "client";
 
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
@@ -81,65 +75,82 @@ function RegisterForm() {
       password: "",
       password_confirmation: "",
       role: initialRole,
-      accept_whatsapp: initialRole !== "client",
+      accept_whatsapp: false,
       accept_terms: false,
     },
   });
   const { errors, isSubmitting } = form.formState;
   const currentRole = form.watch("role");
 
+  // Synchronise le rôle du formulaire avec l'URL (ex : navigation arrière, lien partagé)
+  useEffect(() => {
+    const urlRole = searchParams.get("role");
+    const target: RoleKey = isValidRole(urlRole) ? urlRole : "client";
+
+    if (form.getValues("role") !== target) {
+      form.setValue("role", target);
+      form.clearErrors("accept_whatsapp");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  // Met à jour l'URL quand l'utilisateur clique sur un tab
+  function changeRole(value: string) {
+    if (!isValidRole(value)) return;
+
+    form.setValue("role", value);
+    form.clearErrors("accept_whatsapp");
+
+    // Conserve les autres paramètres (redirect, etc.)
+    const params = new URLSearchParams(searchParams.toString());
+    if (value === "client") {
+      // URL propre pour le rôle par défaut : /inscription
+      params.delete("role");
+    } else {
+      params.set("role", value);
+    }
+
+    const query = params.toString();
+    router.replace(query ? `/inscription?${query}` : "/inscription", { scroll: false });
+  }
+
   async function onSubmit(values: RegisterValues) {
+    setFormError(null);
+
     try {
       await register(values);
-      toast.success(
-        "Compte créé. Un code vous a été envoyé sur WhatsApp."
-      );
+      toast.success("Compte créé. Un code vous a été envoyé sur WhatsApp.");
       router.replace("/verification");
     } catch (error) {
-      if (!applyFieldErrors(error, form.setError)) {
-        toast.error(
-          error instanceof ApiError
-            ? error.message
-            : "Inscription impossible. Réessayez."
+      if (applyFieldErrors(error, form.setError)) {
+        const hidden = Object.entries((error as ApiError).errors).find(
+          ([field]) => !VISIBLE_FIELDS.includes(field)
         );
+        if (hidden) setFormError(hidden[1][0]);
+        return;
       }
+
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : "Inscription impossible : le serveur ne répond pas. Réessayez.";
+
+      setFormError(message);
+      toast.error(message);
     }
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-br from-background via-background to-primary/5">
-      {/* Header */}
-      {/* <header className="container mx-auto flex items-center justify-between p-4">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-            <Zap className="h-6 w-6 text-primary-foreground" />
-          </div>
-          <span className="text-xl font-bold text-foreground">AStore</span>
-        </Link>
-        <Link href="/">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Retour
-          </Button>
-        </Link>
-      </header> */}
-
-      {/* Main Content */}
       <main className="container mx-auto flex flex-1 items-center justify-center px-4 py-8">
         <Card className="w-full max-w-2xl">
           <CardHeader className="text-center">
             <CardTitle className="text-2xl font-bold">Inscription</CardTitle>
-            <p className="text-muted-foreground">
-              Créez votre compte AStore
-            </p>
+            <p className="text-muted-foreground">Créez votre compte AStore</p>
           </CardHeader>
+
           <CardContent>
-            {/* Tabs de rôle : le choix met à jour form.role */}
-            <Tabs
-              value={currentRole}
-              onValueChange={(v) => form.setValue("role", v as RoleKey, { shouldValidate: true })}
-              className="mb-6"
-            >
+            <Tabs value={currentRole} onValueChange={changeRole} className="mb-6">
               <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="client" className="flex items-center gap-1">
                   <UserCircle className="h-4 w-4" />
@@ -158,35 +169,38 @@ function RegisterForm() {
               <TabsContent value="client">
                 <div className="mb-4 rounded-lg bg-blue-50 p-3">
                   <p className="text-sm text-blue-700">
-                    Inscrivez-vous pour commander et suivre vos livraisons en
-                    temps réel.
+                    Inscrivez-vous pour commander et suivre vos livraisons en temps réel.
                   </p>
                 </div>
               </TabsContent>
               <TabsContent value="vendeur">
                 <div className="mb-4 rounded-lg bg-green-50 p-3">
                   <p className="text-sm text-green-700">
-                    Rejoignez notre réseau de vendeurs et développez votre
-                    activité. Votre compte sera validé par notre équipe.
+                    Rejoignez notre réseau de vendeurs et développez votre activité. Votre compte sera validé par
+                    notre équipe.
                   </p>
                 </div>
               </TabsContent>
               <TabsContent value="livreur">
                 <div className="mb-4 rounded-lg bg-orange-50 p-3">
                   <p className="text-sm text-orange-700">
-                    Devenez livreur partenaire et gagnez de l'argent à votre
-                    rythme. Votre dossier sera examiné par notre équipe.
+                    Devenez livreur partenaire et gagnez de l'argent à votre rythme. Votre dossier sera examiné par
+                    notre équipe.
                   </p>
                 </div>
               </TabsContent>
             </Tabs>
 
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className="space-y-4"
-              noValidate
-            >
-              {/* Nom + Téléphone */}
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+              {formError && (
+                <p
+                  role="alert"
+                  className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+                >
+                  {formError}
+                </p>
+              )}
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="name">Nom complet</Label>
@@ -202,11 +216,7 @@ function RegisterForm() {
                       aria-invalid={!!errors.name}
                     />
                   </div>
-                  {errors.name && (
-                    <p className="text-sm text-destructive">
-                      {errors.name.message}
-                    </p>
-                  )}
+                  {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
                 </div>
 
                 <div className="space-y-2">
@@ -224,15 +234,10 @@ function RegisterForm() {
                       aria-invalid={!!errors.phone}
                     />
                   </div>
-                  {errors.phone && (
-                    <p className="text-sm text-destructive">
-                      {errors.phone.message}
-                    </p>
-                  )}
+                  {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
                 </div>
               </div>
 
-              {/* Email */}
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <div className="relative">
@@ -247,14 +252,9 @@ function RegisterForm() {
                     aria-invalid={!!errors.email}
                   />
                 </div>
-                {errors.email && (
-                  <p className="text-sm text-destructive">
-                    {errors.email.message}
-                  </p>
-                )}
+                {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
               </div>
 
-              {/* Mots de passe */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="password">Mot de passe</Label>
@@ -273,24 +273,12 @@ function RegisterForm() {
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      aria-label={
-                        showPassword
-                          ? "Masquer le mot de passe"
-                          : "Afficher le mot de passe"
-                      }
+                      aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                     >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
-                  {errors.password && (
-                    <p className="text-sm text-destructive">
-                      {errors.password.message}
-                    </p>
-                  )}
+                  {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
                 </div>
 
                 <div className="space-y-2">
@@ -308,14 +296,11 @@ function RegisterForm() {
                     />
                   </div>
                   {errors.password_confirmation && (
-                    <p className="text-sm text-destructive">
-                      {errors.password_confirmation.message}
-                    </p>
+                    <p className="text-sm text-destructive">{errors.password_confirmation.message}</p>
                   )}
                 </div>
               </div>
 
-              {/* WhatsApp (obligatoire pour vendeur/livreur) */}
               <Controller
                 control={form.control}
                 name="accept_whatsapp"
@@ -325,29 +310,21 @@ function RegisterForm() {
                       <Checkbox
                         id="accept_whatsapp"
                         checked={field.value}
-                        onCheckedChange={(v) =>
-                          field.onChange(v === true)
-                        }
+                        onCheckedChange={(v) => field.onChange(v === true)}
                         className="mt-0.5"
                       />
-                      <Label
-                        htmlFor="accept_whatsapp"
-                        className="text-sm font-normal leading-relaxed cursor-pointer"
-                      >
-                        J'accepte de recevoir les messages importants
-                        (commandes, livraisons) sur WhatsApp.
+                      <Label htmlFor="accept_whatsapp" className="cursor-pointer text-sm font-normal leading-relaxed">
+                        J'accepte de recevoir les messages importants (commandes, livraisons) sur WhatsApp
+                        {currentRole !== "client" && " (obligatoire pour les vendeurs et livreurs)"}.
                       </Label>
                     </div>
                     {errors.accept_whatsapp && (
-                      <p className="text-sm text-destructive">
-                        {errors.accept_whatsapp.message}
-                      </p>
+                      <p className="text-sm text-destructive">{errors.accept_whatsapp.message}</p>
                     )}
                   </div>
                 )}
               />
 
-              {/* CGU + confidentialité */}
               <Controller
                 control={form.control}
                 name="accept_terms"
@@ -357,48 +334,27 @@ function RegisterForm() {
                       <Checkbox
                         id="accept_terms"
                         checked={field.value}
-                        onCheckedChange={(v) =>
-                          field.onChange(v === true)
-                        }
+                        onCheckedChange={(v) => field.onChange(v === true)}
                         className="mt-0.5"
                       />
-                      <Label
-                        htmlFor="accept_terms"
-                        className="text-sm font-normal leading-relaxed cursor-pointer"
-                      >
+                      <Label htmlFor="accept_terms" className="cursor-pointer text-sm font-normal leading-relaxed">
                         J'accepte les{" "}
-                        <Link
-                          href="/legal/cgu"
-                          className="text-primary hover:underline"
-                          target="_blank"
-                        >
+                        <Link href="/legal/cgu" className="text-primary hover:underline" target="_blank">
                           conditions générales d'utilisation
                         </Link>{" "}
                         et la{" "}
-                        <Link
-                          href="/legal/confidentialite"
-                          className="text-primary hover:underline"
-                          target="_blank"
-                        >
+                        <Link href="/legal/confidentialite" className="text-primary hover:underline" target="_blank">
                           politique de confidentialité
                         </Link>
                         .
                       </Label>
                     </div>
-                    {errors.accept_terms && (
-                      <p className="text-sm text-destructive">
-                        {errors.accept_terms.message}
-                      </p>
-                    )}
+                    {errors.accept_terms && <p className="text-sm text-destructive">{errors.accept_terms.message}</p>}
                   </div>
                 )}
               />
 
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={isSubmitting}
-              >
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
                 {isSubmitting ? "Inscription en cours…" : "S'inscrire"}
               </Button>
             </form>
@@ -406,10 +362,7 @@ function RegisterForm() {
             <div className="mt-6 text-center">
               <p className="text-sm text-muted-foreground">
                 Vous avez déjà un compte ?{" "}
-                <Link
-                  href="/connexion"
-                  className="font-medium text-primary hover:underline"
-                >
+                <Link href="/connexion" className="font-medium text-primary hover:underline">
                   Connectez-vous
                 </Link>
               </p>
@@ -428,3 +381,4 @@ export default function RegisterPage() {
     </React.Suspense>
   );
 }
+
