@@ -20,6 +20,7 @@ class Delivery extends Model
             'started_at'   => 'datetime',
             'arrived_at'   => 'datetime',
             'completed_at' => 'datetime',
+            'hasProofPhoto' => $this->proof_photo_path !== null,
         ];
     }
 

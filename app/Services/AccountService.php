@@ -17,6 +17,7 @@ use App\Models\ProductReview;
 use App\Models\Rating;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Models\UserEvent;
 use App\Models\UserNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,6 +50,9 @@ class AccountService
             'payouts'       => Payout::where('user_id', $user->id)->get(['type', 'status', 'currency', 'amount', 'operator', 'created_at'])->toArray(),
             'notifications' => UserNotification::where('user_id', $user->id)->latest('id')->limit(500)->get(['type', 'title', 'body', 'created_at'])->toArray(),
             'openOrders'    => Order::where('client_id', $user->id)->whereNotIn('status', $final)->count(),
+            'preferredCategories' => $user->preferredCategories()->pluck('name')->all(),
+            'browsingHistory'     => UserEvent::where('user_id', $user->id)->latest('id')->limit(1000)
+                ->get(['type', 'product_id', 'query', 'created_at'])->toArray(),
         ];
     }
 
@@ -69,11 +73,13 @@ class AccountService
             $user->driverProfile()->delete();
             $user->addresses()->delete();
             $user->tokens()->delete();
+            $user->preferredCategories()->detach();
 
             SocialAccount::where('user_id', $user->id)->delete();
             UserNotification::where('user_id', $user->id)->delete();
             PhoneVerificationCode::where('user_id', $user->id)->delete();
             PasswordResetCode::where('user_id', $user->id)->delete();
+            UserEvent::where('user_id', $user->id)->delete();
 
             $user->forceFill([
                 'name'               => 'Compte supprimé',

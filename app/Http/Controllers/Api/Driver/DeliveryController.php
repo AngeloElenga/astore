@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\Api\Driver;
 
+use App\Enums\DeliveryStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Driver\ConfirmDeliveryRequest;
 use App\Http\Requests\Driver\PickupRequest;
 use App\Http\Resources\DeliveryResource;
 use App\Models\Delivery;
 use App\Services\DeliveryService;
+use App\Services\ImageService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class DeliveryController extends Controller
 {
@@ -67,5 +70,28 @@ class DeliveryController extends Controller
         $service->release($delivery);
 
         return response()->noContent();
+    }
+
+    public function proof(Request $request, Delivery $delivery, ImageService $images)
+    {
+        $this->authorize('update', $delivery);
+
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']]);
+
+        $allowed = in_array($delivery->status, [DeliveryStatus::EnCours, DeliveryStatus::Arrivee], true)
+            || ($delivery->status === DeliveryStatus::Confirmee && $delivery->completed_at?->gt(now()->subHour()));
+
+        abort_unless($allowed, 409, "On ne peut plus ajouter de photo à cette livraison.");
+
+        if ($delivery->proof_photo_path) {
+            Storage::disk('local')->delete($delivery->proof_photo_path);
+        }
+
+        $delivery->update([
+            'proof_photo_path'  => $images->storePrivate($request->file('photo'), "proofs/{$delivery->id}"),
+            'proof_uploaded_at' => now(),
+        ]);
+
+        return new DeliveryResource($delivery->load(self::RELATIONS));
     }
 }

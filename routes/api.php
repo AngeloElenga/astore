@@ -17,14 +17,13 @@
 | Voir AppServiceProvider::boot() pour la définition des limiteurs nommés.
 */
 use App\Http\Controllers\Api\AccountController;
-use App\Http\Controllers\Api\LegalController;
-use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
-use App\Http\Controllers\Api\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\Api\Admin\AdjustmentController;
+use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\ExchangeRateController as AdminExchangeRateController;
 use App\Http\Controllers\Api\Admin\FinanceController;
 use App\Http\Controllers\Api\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Api\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Api\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Api\Admin\SettingsController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
@@ -37,9 +36,13 @@ use App\Http\Controllers\Api\Driver\DeliveryController as DriverDeliveryControll
 use App\Http\Controllers\Api\Driver\OrderController as DriverOrderController;
 use App\Http\Controllers\Api\Driver\ProfileController as DriverProfileController;
 use App\Http\Controllers\Api\ExchangeRateController;
+use App\Http\Controllers\Api\HomeController;
+use App\Http\Controllers\Api\LegalController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\OrderDocumentController;
 use App\Http\Controllers\Api\PasswordController;
+use App\Http\Controllers\Api\PersonalizationController;
 use App\Http\Controllers\Api\PhoneVerificationController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductReviewController;
@@ -69,6 +72,8 @@ Route::post('/auth/social', [SocialAuthController::class, 'login'])->middleware(
 Route::post('/auth/forgot-password', [PasswordController::class, 'forgot'])->middleware('throttle:10,1,forgot');
 Route::post('/auth/reset-password', [PasswordController::class, 'reset'])->middleware('throttle:10,1,reset');
 Route::get('/legal/{type}', [LegalController::class, 'show']);
+
+Route::get('/home', [HomeController::class, 'index']);
 /*
 |--------------------------------------------------------------------------
 | 2. Routes publiques du catalogue (produits et catégories)
@@ -145,6 +150,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/me/phone/verify', [PhoneVerificationController::class, 'verify'])
         ->middleware('throttle:10,1,phone-verify');
     Route::patch('/me/phone', [PhoneVerificationController::class, 'update']);
+
+    Route::get('/me/preferences/categories', [PersonalizationController::class, 'categories']);
+    Route::put('/me/preferences/categories', [PersonalizationController::class, 'updateCategories']);
+    Route::delete('/me/history', [PersonalizationController::class, 'clearHistory']);
+    Route::post('/events', [PersonalizationController::class, 'event'])->middleware('throttle:60,1,events');
+    Route::get('/orders/{order}/receipt', [OrderDocumentController::class, 'receipt']);
+    Route::get('/orders/{order}/proof-photo', [OrderDocumentController::class, 'proofPhoto']);
 
     
 
@@ -315,6 +327,8 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/deliveries/{delivery}/confirm', [DriverDeliveryController::class, 'confirm'])
                 ->middleware('throttle:6,1,confirm');
             Route::post('/deliveries/{delivery}/release', [DriverDeliveryController::class, 'release']);
+
+            Route::post('/deliveries/{delivery}/proof', [DriverDeliveryController::class, 'proof'])->middleware('throttle:10,1,proof');
         });
 
         // --- Portefeuille et retraits du livreur ---

@@ -31,11 +31,12 @@ return [
         'road_factor'      => 1.3,
         'max_distance_km'  => 30,
         'driver_radius_km' => 10,
+        'proof_photo_required' => false,
     ],
 
     'payout' => [
         'minimum' => ['USD' => 5, 'CDF' => 14000],       // retrait minimum
-        'hold_hours' => 0,       // Délais avant retrait minimum
+        'hold_hours' => 6,       // Délais avant retrait minimum
     ],
 
     'driver' => [
@@ -45,8 +46,13 @@ return [
     ],
 
     'reviews' => [
-    'window_days'     => 7,     // délai pour noter après la livraison
-    'alert_below'     => 3.5,   // alerte admin sous cette moyenne...
-    'alert_min_count' => 10,    // ... avec au moins ce nombre de notes
-],
+        'window_days'     => 7,     // délai pour noter après la livraison
+        'alert_below'     => 3.5,   // alerte admin sous cette moyenne...
+        'alert_min_count' => 10,    // ... avec au moins ce nombre de notes
+    ],
+
+    'history' => [
+        'retention_days'   => 180,   // historique de navigation conservé
+        'proof_photo_days' => 90,    // photos de preuve conservées
+    ],
 ];

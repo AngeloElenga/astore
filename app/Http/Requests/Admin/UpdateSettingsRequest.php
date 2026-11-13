@@ -45,6 +45,10 @@ class UpdateSettingsRequest extends FormRequest
             'reviews.window_days'     => ['sometimes', 'integer', 'min:1', 'max:60'],
             'reviews.alert_below'     => ['sometimes', 'numeric', 'min:1', 'max:5'],
             'reviews.alert_min_count' => ['sometimes', 'integer', 'min:1', 'max:1000'],
+            'delivery.proof_photo_required' => ['sometimes', 'boolean'],
+            'history'                       => ['sometimes', 'array'],
+            'history.retention_days'        => ['sometimes', 'integer', 'min:7', 'max:730'],
+            'history.proof_photo_days'      => ['sometimes', 'integer', 'min:7', 'max:365'],
         ];
     }
 }

@@ -45,8 +45,8 @@ Dernière mise à jour : 12 novembre 2026
 - [x] Accueil personnalisé (Pour vous, Près de chez vous, Populaires, Récemment vus) et collecte des événements
 - [ ] Trafic routier (vert / jaune / rouge) et heure d'arrivée réaliste : test sur le terrain à Kinshasa d'abord
 - [ ] Notifications push de l'application mobile
-- [ ] Reçu de commande en PDF
-- [ ] Photo de preuve à la livraison
+- [x] Reçu de commande en PDF
+- [x] Photo de preuve à la livraison
 
 ## Après les premiers mois
 

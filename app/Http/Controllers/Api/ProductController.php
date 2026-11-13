@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Services\EventRecorder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -95,6 +96,10 @@ class ProductController extends Controller
             'nearest'    => $query->orderBy('distance_sq'),
             default      => $query->orderByDesc('products.created_at')->orderByDesc('products.id'),
         };
+        
+        if (! empty($f['search']) && ($user = auth('sanctum')->user())) {
+            app(EventRecorder::class)->record($user, 'search', null, $f['search']);
+        }
 
         return ProductResource::collection($query->paginate(12)->withQueryString());
     }
@@ -103,8 +108,13 @@ class ProductController extends Controller
     {
         abort_unless(Product::purchasable()->whereKey($product->id)->exists(), 404);
 
+        if ($user = auth('sanctum')->user()) {
+            app(EventRecorder::class)->record($user, 'view', $product);
+        }
+
         $product->load(['category', 'vendor:id,name', 'images']);
 
         return new ProductResource($product);
     }
 }
+

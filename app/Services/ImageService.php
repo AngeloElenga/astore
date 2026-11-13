@@ -26,14 +26,22 @@ class ImageService
         ];
     }
 
+    /** Photo privée (preuve de livraison) : stockée hors de l'accès public. */
+    public function storePrivate(UploadedFile $file, string $dir): string
+    {
+        $image = (new ImageManager(new Driver()))->read($file->getRealPath())->scaleDown(self::LARGE, self::LARGE);
+
+        return $this->save($image, "{$dir}/" . Str::random(32), 'local');
+    }
+
     /** Réécrire l'image retire aussi ses métadonnées (position GPS, appareil...). */
-    private function save(ImageInterface $image, string $base): string
+    private function save(ImageInterface $image, string $base, string $disk = 'public'): string
     {
         [$path, $data] = function_exists('imagewebp')
-            ? ["{$base}.webp", (string) $image->toWebp(80)]    // bien plus léger
-            : ["{$base}.jpg", (string) $image->toJpeg(80)];    // secours si GD ne gère pas le WebP
+            ? ["{$base}.webp", (string) $image->toWebp(80)]
+            : ["{$base}.jpg", (string) $image->toJpeg(80)];
 
-        Storage::disk('public')->put($path, $data);
+        Storage::disk($disk)->put($path, $data);
 
         return $path;
     }

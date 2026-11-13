@@ -22,6 +22,6 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        config(['marketplace.payout.hold_hours' => 0]);
+        config(['astore.payout.hold_hours' => 0]);
     }
 }

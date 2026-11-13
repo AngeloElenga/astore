@@ -170,6 +170,10 @@ class DeliveryService
     {
         return DB::transaction(function () use ($driver, $delivery, $code) {
             $delivery = $this->lockDelivery($delivery, [DeliveryStatus::EnCours, DeliveryStatus::Arrivee]);
+
+            if ($this->settings->all()['delivery']['proof_photo_required'] && ! $delivery->proof_photo_path) {
+                throw ValidationException::withMessages(['photo' => ['Prenez une photo de la remise avant de confirmer.']]);
+            }
             $order = $delivery->order;
 
             if (! hash_equals((string) $order->delivery_code, $code)) {
