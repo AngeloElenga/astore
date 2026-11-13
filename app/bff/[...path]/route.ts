@@ -1,0 +1,47 @@
+import { cookies } from 'next/headers'
+import { NextResponse, type NextRequest } from 'next/server'
+import { ROLE_COOKIE, TOKEN_COOKIE, forwardHeaders, isForeignOrigin, laravelUrl } from '@/lib/server/laravel'
+
+export const dynamic = 'force-dynamic'
+
+const PASS_HEADERS = ['content-type', 'content-disposition', 'cache-control']
+
+async function handle(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  if (isForeignOrigin(request)) {
+    return NextResponse.json({ message: 'Origine refusée.' }, { status: 403 })
+  }
+
+  const { path } = await params
+  const token = (await cookies()).get(TOKEN_COOKIE)?.value
+  const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
+
+  const init: RequestInit & { duplex?: 'half' } = {
+    method: request.method,
+    headers: forwardHeaders(request.headers, token),
+    body: hasBody ? request.body : undefined,
+    duplex: hasBody ? 'half' : undefined,   // obligatoire pour transmettre un corps en flux (fichiers)
+    cache: 'no-store',
+    redirect: 'manual',
+  }
+
+  const url = laravelUrl('/' + path.map(encodeURIComponent).join('/')) + request.nextUrl.search
+  const upstream = await fetch(url, init)
+
+  const headers = new Headers()
+  for (const name of PASS_HEADERS) {
+    const value = upstream.headers.get(name)
+    if (value) headers.set(name, value)
+  }
+
+  const response = new NextResponse(upstream.body, { status: upstream.status, headers })
+
+  // Token expiré ou supprimé : on efface la session
+  if (upstream.status === 401 && token) {
+    response.cookies.delete(TOKEN_COOKIE)
+    response.cookies.delete(ROLE_COOKIE)
+  }
+
+  return response
+}
+
+export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE }

@@ -1,0 +1,175 @@
+export type Currency = 'USD' | 'CDF'
+export type UserRole = 'client' | 'vendeur' | 'livreur' | 'admin'
+export type OrderStatus = 'en_attente' | 'acceptee' | 'en_preparation' | 'prete' | 'en_livraison' | 'livree' | 'annulee'
+export type OrderPaymentStatus = 'unpaid' | 'paid' | 'cash_due' | 'refunded'
+export type CheckoutStatus = 'pending_payment' | 'paid' | 'cash_due' | 'expired'
+export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'expired' | 'review' | 'refunded'
+export type DeliveryStatus = 'assignee' | 'acceptee' | 'en_cours' | 'arrivee' | 'confirmee' | 'annulee'
+export type PaymentMethod = 'mobile_money' | 'cash'
+export type MobileOperator = 'orange_money' | 'mpesa' | 'airtel_money'
+export type VehicleType = 'velo' | 'moto' | 'voiture' | 'camionnette'
+export type TrafficLevel = 'green' | 'yellow' | 'red'
+
+export interface Location { latitude: number; longitude: number }
+export interface Rating { average: number | null; count: number }
+
+export interface Paginated<T> {
+  data: T[]
+  links: { first: string | null; last: string | null; prev: string | null; next: string | null }
+  meta: { current_page: number; last_page: number; per_page: number; total: number }
+}
+
+export interface VendorProfile {
+  businessName: string
+  businessDescription: string | null
+  businessAddress: { street: string; district: string | null; city: string; location: Location }
+  isValidated: boolean
+}
+
+export interface DriverProfile {
+  vehicleType: VehicleType
+  licensePlate: string | null
+  isValidated: boolean
+  isAvailable: boolean
+  currentLocation: Location | null
+}
+
+export interface User {
+  id: number
+  name: string
+  email: string
+  phone: string | null
+  role: UserRole
+  avatar: string | null
+  isActive: boolean
+  phoneVerified: boolean
+  whatsappOptIn: boolean
+  pushEnabled: boolean
+  legalPending?: string[]
+  vendorProfile?: VendorProfile | null
+  driverProfile?: DriverProfile | null
+  createdAt: string
+}
+
+export interface Category {
+  id: number
+  name: string
+  slug: string
+  icon: string | null
+  description: string | null
+  isActive: boolean
+  position: number
+  productCount?: number
+}
+
+export interface Product {
+  id: number
+  name: string
+  description: string
+  price: number
+  currency: Currency
+  stock: number
+  isActive: boolean
+  images: string[]
+  thumbnails: string[]
+  category?: Category
+  vendor?: { id: number; name: string; rating: Rating }
+  rating: Rating
+  blocked: boolean
+  blockedReason?: string | null
+  distanceKm?: number
+  createdAt: string
+}
+
+export interface Address {
+  id: number
+  label: string
+  street: string
+  district: string | null
+  city: string
+  postalCode: string | null
+  country: string
+  location: Location | null
+  isDefault: boolean
+}
+
+export interface OrderItem { id: number; productId: number; name: string; quantity: number; unitPrice: number; total: number }
+export interface Person { id: number; name: string; phone?: string | null; rating?: Rating }
+
+export interface Delivery {
+  id: number
+  status: DeliveryStatus
+  acceptedAt: string | null
+  startedAt: string | null
+  arrivedAt: string | null
+  completedAt: string | null
+  driver?: Person & { vehicleType: VehicleType | null }
+  currentLocation?: (Location & { updatedAt: string | null }) | null
+  hasProofPhoto: boolean
+  etaUpdatedAt: string | null
+  order?: Order
+}
+
+export interface Order {
+  id: number
+  orderNumber: string
+  checkoutId: string
+  status: OrderStatus
+  paymentStatus: OrderPaymentStatus
+  currency: Currency
+  paymentCurrency: Currency | null
+  chargeAmount: number | null
+  items?: OrderItem[]
+  deliveryAddress: {
+    street: string; district: string | null; city: string; postalCode: string | null; country: string; location: Location | null
+  }
+  distanceKm: number | null
+  subtotal: number
+  deliveryFee: number
+  serviceFee: number
+  total: number
+  refundedAmount: number
+  notes: string | null
+  vendor?: { id: number; name: string }
+  client?: Person
+  driver?: Person | null
+  pickup?: { businessName: string; street: string; district: string | null; city: string; location: Location } | null
+  delivery?: Delivery | null
+  statusHistory?: { status: OrderStatus; note: string | null; at: string }[]
+  traffic: { level: TrafficLevel | null; source: 'estimate' | 'google' | null }
+  deliveryCode?: string
+  pickupCode?: string
+  commissionAmount?: number
+  vendorNet?: number
+  driverEarning?: number
+  pickupDistanceKm?: number
+  estimatedDelivery: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Checkout {
+  id: string
+  status: CheckoutStatus
+  paymentMethod: PaymentMethod
+  paymentCurrency: Currency
+  exchangeRate: number | null
+  subtotal: number
+  deliveryFee: number
+  clientFee: number
+  total: number
+  expiresAt: string | null
+  paidAt: string | null
+  payment: { id: string; status: PaymentStatus; operator: MobileOperator; failureReason: string | null } | null
+  orders?: Order[]
+}
+
+export interface AppNotification {
+  id: number
+  type: string
+  title: string
+  body: string
+  data: Record<string, unknown> | null
+  read: boolean
+  createdAt: string
+}
