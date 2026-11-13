@@ -16,7 +16,7 @@ class ProductController extends Controller
         $request->validate(['status' => ['nullable', Rule::in(['blocked', 'active', 'inactive'])]]);
 
         $products = Product::query()
-            ->with(['vendor:id,name,rating_average,rating_count', 'category', 'images'])
+            ->with(['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name', 'images'])
             ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', '%' . addcslashes($s, '%_\\') . '%'))
             ->when($request->query('vendor_id'), fn ($q, $v) => $q->where('vendor_id', $v))
             ->when($request->query('category_id'), fn ($q, $v) => $q->where('category_id', $v))

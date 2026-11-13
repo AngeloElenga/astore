@@ -38,9 +38,9 @@ class OrderResource extends JsonResource
             'serviceFee'   => (float) $this->service_fee,
             'total'        => (float) $this->total,
             'notes'        => $this->notes,
-            'vendor'       => $this->whenLoaded('vendor', fn () => [
+            'vendor' => $this->whenLoaded('vendor', fn () => [
                 'id'   => $this->vendor->id,
-                'name' => $this->vendor->name,
+                'name' => $this->vendor->vendorProfile?->business_name ?? $this->vendor->name,
             ]),
             'client' => $this->whenLoaded('client', fn () => [
                 'id'    => $this->client->id,

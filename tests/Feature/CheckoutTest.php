@@ -150,4 +150,28 @@ class CheckoutTest extends TestCase
         $this->getJson("/api/vendor/orders/{$orderId}")->assertForbidden();
         $this->postJson("/api/vendor/orders/{$orderId}/accept")->assertForbidden();
     }
+
+    public function test_le_devis_donne_le_total_sans_rien_enregistrer(): void
+    {
+        $vendor  = $this->makeVendor();
+        $product = $this->makeProduct($vendor, 35, Currency::Usd, 10);
+        [$client, $address] = $this->makeClient();
+
+        $this->signIn($client)->postJson('/api/checkouts/quote', [
+            'address_id'       => $address->id,
+            'items'            => [['product_id' => $product->id, 'quantity' => 2]],
+            'payment_method'   => 'mobile_money',
+            'payment_currency' => 'USD',
+        ])
+            ->assertOk()
+            ->assertJsonMissingPath('id')
+            ->assertJsonPath('subtotal', 70);
+
+        $this->assertSame(0, Order::count());
+        $this->assertSame(0, \App\Models\Checkout::count());
+        $this->assertSame(10, $product->fresh()->stock);
+    }
 }
+
+//git add . 
+//git commit -m "Devis de commande sans enregistrement"

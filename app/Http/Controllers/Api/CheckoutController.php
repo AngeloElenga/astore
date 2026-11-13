@@ -12,10 +12,12 @@ use App\Http\Resources\CheckoutResource;
 use App\Models\Checkout;
 use App\Services\CheckoutService;
 use App\Services\PaymentService;
+use Illuminate\Support\Facades\DB;
+use App\Http\Requests\Client\QuoteCheckoutRequest;
 
 class CheckoutController extends Controller
 {
-    private const RELATIONS = ['orders.items', 'orders.vendor:id,name', 'payments'];
+    private const RELATIONS = ['orders.items', 'orders.vendor:id,name,rating_average,rating_count', 'orders.vendor.vendorProfile:id,user_id,business_name', 'payments'];
 
     public function store(StoreCheckoutRequest $request, CheckoutService $checkouts, PaymentService $payments)
     {
@@ -63,5 +65,37 @@ class CheckoutController extends Controller
         );
 
         return new CheckoutResource($checkout->refresh()->load(self::RELATIONS));
+    }
+
+    /** Calcule le total exact sans rien enregistrer : tout est annulé à la fin. */
+    public function quote(QuoteCheckoutRequest $request, CheckoutService $checkouts)
+    {
+        $user    = $request->user();
+        $address = $user->addresses()->findOrFail($request->validated('address_id'));
+
+        DB::beginTransaction();
+
+        try {
+            $checkout = $checkouts->place(
+                $user,
+                $address,
+                $request->validated('items'),
+                PaymentMethod::from($request->validated('payment_method')),
+                Currency::from($request->validated('payment_currency')),
+            );
+
+            $data = (new CheckoutResource($checkout->load([
+                'orders.items',
+                'orders.vendor:id,name',
+                'orders.vendor.vendorProfile:id,user_id,business_name',
+            ])))->resolve($request);
+        } finally {
+            // Annule commandes, réservation de stock et notifications : rien ne sort de ce calcul
+            DB::rollBack();
+        }
+
+        unset($data['id'], $data['payment']);
+
+        return response()->json($data);
     }
 }

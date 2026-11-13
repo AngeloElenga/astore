@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 class HomeFeed
 {
     private const LIMIT = 12;
-    private const WITH  = ['category', 'vendor:id,name,rating_average,rating_count', 'images'];
+    private const WITH  = ['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name', 'images'];
 
     /** Les plus vendus des 30 derniers jours, complétés par les mieux notés. */
     public function popular(): Collection

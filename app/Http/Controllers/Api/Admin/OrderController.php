@@ -18,11 +18,12 @@ class OrderController extends Controller
 {
     private const RELATIONS = [
         'items',
-        'vendor:id,name',
+        'vendor:id,name,rating_average,rating_count',
         'client:id,name,phone,rating_average,rating_count',
         'driver:id,name,phone,rating_average,rating_count',
         'statusHistory',
         'delivery.driver.driverProfile',
+        'vendor.vendorProfile:id,user_id,business_name',
     ];
 
     public function index(Request $request)
@@ -37,7 +38,7 @@ class OrderController extends Controller
         ]);
 
         $orders = Order::query()
-            ->with(['items', 'vendor:id,name', 'client:id,name,phone,rating_average,rating_count', 'driver:id,name,phone,rating_average,rating_count'])
+            ->with(['items', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name', 'client:id,name,phone,rating_average,rating_count', 'driver:id,name,phone,rating_average,rating_count'])
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
             ->when($request->query('currency'), fn ($q, $v) => $q->where('currency', $v))
             ->when($request->query('vendor_id'), fn ($q, $v) => $q->where('vendor_id', $v))

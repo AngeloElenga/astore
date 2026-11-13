@@ -41,7 +41,7 @@ class ProductController extends Controller
         $query = Product::query()
             ->purchasable()
             ->select('products.*')
-            ->with(['category', 'vendor:id,name,rating_average,rating_count', 'images']);
+            ->with(['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name', 'images']);
 
         // Chaque mot doit apparaître dans le nom, la description ou la catégorie
         if (! empty($f['search'])) {
@@ -112,7 +112,7 @@ class ProductController extends Controller
             app(EventRecorder::class)->record($user, 'view', $product);
         }
 
-        $product->load(['category', 'vendor:id,name', 'images']);
+        $product->load(['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name', 'images']);
 
         return new ProductResource($product);
     }

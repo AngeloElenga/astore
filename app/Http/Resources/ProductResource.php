@@ -24,9 +24,10 @@ class ProductResource extends JsonResource
             'isActive'    => $this->is_active,
             'images'      => $this->whenLoaded('images', fn () => $this->images->map->url->all()),
             'category'    => new CategoryResource($this->whenLoaded('category')),
-            'vendor'      => $this->whenLoaded('vendor', fn () => [
-                'id'   => $this->vendor->id,
-                'name' => $this->vendor->name,
+            'vendor' => $this->whenLoaded('vendor', fn () => [
+                'id'     => $this->vendor->id,
+                // Le nom de la boutique, ou celui du compte si le profil boutique n'existe pas encore
+                'name'   => $this->vendor->vendorProfile?->business_name ?? $this->vendor->name,
                 'rating' => [
                     'average' => $this->vendor->rating_average !== null ? (float) $this->vendor->rating_average : null,
                     'count'   => (int) $this->vendor->rating_count,

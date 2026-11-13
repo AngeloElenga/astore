@@ -95,8 +95,8 @@ Route::get('/categories/{category}', [CategoryController::class, 'show']);
 Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{product}', [ProductController::class, 'show']);
 Route::get('/products/{product}/reviews', [ProductReviewController::class, 'index']);
-Route::get('/vendors/{user}', [VendorProductController::class, 'show']);
-Route::get('/vendors', [VendorPublicController::class, 'index']);
+Route::get('/vendors/{user}', [VendorPublicController::class, 'show']);
+// Route::get('/vendors', [VendorPublicController::class, 'index']);
 
 // --- 1.3 Accueil personnalisé public ---
 // (recommandations "Pour vous" si connecté, sinon populaires)
@@ -231,6 +231,8 @@ Route::middleware('auth:sanctum')->group(function () {
         // --- 4.2 Commandes et paiement ---
         // 'phone' + 'terms' obligatoires pour créer un checkout
         Route::get('/orders', [OrderController::class, 'index']);
+        Route::post('/checkouts/quote', [CheckoutController::class, 'quote'])
+            ->middleware(['phone', 'terms', 'throttle:10,1,quote']);
         Route::post('/checkouts', [CheckoutController::class, 'store'])->middleware(['phone', 'terms']);
         Route::get('/checkouts/{checkout}', [CheckoutController::class, 'show']);
         Route::post('/checkouts/{checkout}/payments', [CheckoutController::class, 'pay']);
