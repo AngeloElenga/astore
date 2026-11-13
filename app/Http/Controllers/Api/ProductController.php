@@ -23,7 +23,7 @@ class ProductController extends Controller
 
         $f = $request->validate([
             'search'     => ['nullable', 'string', 'max:100'],
-            'category'   => ['nullable', 'integer'],
+            'category'   => ['nullable', 'string', 'max:80'],
             'vendor'     => ['nullable', 'integer'],
             'currency'   => [Rule::requiredIf($priceFilter), 'nullable', Rule::enum(Currency::class)],
             'min_price'  => ['nullable', 'numeric', 'min:0'],
@@ -56,7 +56,9 @@ class ProductController extends Controller
         }
 
         $query
-            ->when($f['category'] ?? null, fn ($q, $v) => $q->where('products.category_id', $v))
+            ->when($f['category'] ?? null, fn ($q, $v) => ctype_digit((string) $v)
+                ? $q->where('products.category_id', $v)
+                : $q->whereHas('category', fn ($c) => $c->where('slug', $v)))
             ->when($f['vendor'] ?? null, fn ($q, $v) => $q->where('products.vendor_id', $v))
             ->when($f['currency'] ?? null, fn ($q, $v) => $q->where('products.currency', $v))
             ->when(isset($f['min_price']), fn ($q) => $q->where('products.price', '>=', $f['min_price']))

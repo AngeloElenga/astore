@@ -24,4 +24,10 @@ class Category extends Model
     {
         return $this->hasMany(Product::class);
     }
+
+    /** Une catégorie se retrouve par son numéro ou par son slug. */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        return $this->where(ctype_digit((string) $value) ? 'id' : 'slug', $value)->firstOrFail();
+    }
 }

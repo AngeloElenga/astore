@@ -50,4 +50,18 @@ class SearchTest extends TestCase
         $this->getJson('/api/products?lat=-4.32&lng=15.31&radius_km=3')->assertJsonCount(1, 'data');
         $this->getJson('/api/products?sort=nearest')->assertStatus(422);   // position obligatoire
     }
+
+    public function test_filtre_par_categorie_avec_numero_ou_slug(): void
+    {
+        $vendor   = $this->makeVendor();
+        $category = \App\Models\Category::create(['name' => 'Boissons', 'slug' => 'boissons']);
+        $drink    = $this->makeProduct($vendor);
+        $drink->update(['category_id' => $category->id]);
+        $this->makeProduct($vendor);   // autre catégorie
+
+        $this->getJson("/api/products?category={$category->id}")->assertJsonCount(1, 'data');
+        $this->getJson('/api/products?category=boissons')->assertJsonCount(1, 'data');
+        $this->getJson('/api/categories/boissons')->assertOk()->assertJsonPath('id', $category->id);
+    }
 }
+

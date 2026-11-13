@@ -172,6 +172,3 @@ class CheckoutTest extends TestCase
         $this->assertSame(10, $product->fresh()->stock);
     }
 }
-
-//git add . 
-//git commit -m "Devis de commande sans enregistrement"
