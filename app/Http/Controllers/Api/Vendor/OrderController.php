@@ -16,11 +16,14 @@ class OrderController extends Controller
 
     public function index(Request $request)
     {
-        $orders = $request->user()->vendorOrders()->settled()
-            ->with(['items', 'client:id,name,phone,rating_average,rating_count'])
-            ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
+        $orders = Order::query()
+            ->where('vendor_id', $request->user()->id)
+            ->settled()   // jamais une commande non payée : le vendeur ne doit pas la préparer
+            ->with(['items', 'client:id,name', 'driver:id,name,phone'])
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->when($request->query('search'), fn ($q, $s) => $q->where('order_number', 'like', '%' . addcslashes($s, '%_\\') . '%'))
             ->latest()
-            ->paginate(10);
+            ->paginate(15);
 
         return OrderResource::collection($orders);
     }

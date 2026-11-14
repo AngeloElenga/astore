@@ -51,30 +51,62 @@ class StatsService
 
     public function vendor(User $vendor, ?CarbonInterface $from, ?CarbonInterface $to): array
     {
-        // Utilisation du filtre ->settled() pour le vendeur
         $all    = fn () => Order::query()->where('vendor_id', $vendor->id)->settled();
         $orders = fn () => $this->scoped($all(), $from, $to);
 
+        // --- Produits ---
         $products = Product::query()->where('vendor_id', $vendor->id)->toBase()
             ->selectRaw(
-                'COUNT(*) as total, SUM(is_active) as active, SUM(stock = 0) as out_of_stock, '
-                . 'SUM(stock > 0 AND stock <= ?) as low_stock',
+                'COUNT(*) as total, '
+                . 'COALESCE(SUM(is_active), 0) as active, '
+                . 'COALESCE(SUM(stock = 0), 0) as out_of_stock, '
+                . 'COALESCE(SUM(stock > 0 AND stock <= ?), 0) as low_stock',
                 [self::LOW_STOCK]
             )
             ->first();
 
+        // --- Top produits : on agrège les lignes de commande ---
+        // On part des commandes "settled" (livrées/payées) pour ne compter que le vrai chiffre d'affaires.
+        $top = OrderItem::query()
+            ->whereHas('order', function ($q) use ($vendor, $from, $to) {
+                $q->where('vendor_id', $vendor->id)->settled();
+
+                // Période appliquée directement, sans helper externe
+                if ($from) {
+                    $q->where('created_at', '>=', $from);
+                }
+                if ($to) {
+                    $q->where('created_at', '<=', $to);
+                }
+            })
+            ->join('products', 'products.id', '=', 'order_items.product_id')
+            ->groupBy('order_items.product_id', 'products.name', 'products.currency')
+            ->selectRaw('order_items.product_id as product_id')
+            ->selectRaw('products.name as name')
+            ->selectRaw('products.currency as currency')
+            ->selectRaw('SUM(order_items.quantity) as total_sold')
+            ->orderByDesc('total_sold')
+            ->limit(5)
+            ->get();
+
         return [
-            'period'      => $this->period($from, $to),
-            'orders'      => $this->orderCounts($orders(), $all()),
-            // Liste des clés spécifiques demandées pour le vendeur
-            'revenue'     => $this->revenue($orders(), ['orders', 'sales', 'commissions', 'net']),
-            'products'    => [
+            'period'   => $this->period($from, $to),
+            'orders'   => $this->orderCounts($orders(), $all()),
+            'revenue'  => $this->revenue($orders(), ['orders', 'sales', 'commissions', 'net']),
+            'products' => [
                 'total'      => (int) ($products->total ?? 0),
                 'active'     => (int) ($products->active ?? 0),
                 'outOfStock' => (int) ($products->out_of_stock ?? 0),
                 'lowStock'   => (int) ($products->low_stock ?? 0),
             ],
-            'topProducts' => $this->topProducts($vendor, $from, $to),
+
+            // ⚠️ On garde les clés attendues par le front : product_id, name, currency, total_sold
+            'topProducts' => $top->map(fn ($row) => [
+                'product_id' => (int) $row->product_id,
+                'name'       => $row->name,
+                'currency'   => $row->currency,
+                'total_sold' => (string) $row->total_sold, // le front fait parseInt
+            ])->values()->all(),
         ];
     }
 
