@@ -36,3 +36,9 @@ export function formatDateTime(value: string): string {
 export function formatTime(value: string): string {
   return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(value))
 }
+
+export const VENDOR_NEXT_STEP: Partial<Record<OrderStatus, { action: 'accept' | 'prepare' | 'ready'; label: string }>> = {
+  en_attente: { action: 'accept', label: 'Accepter la commande' },
+  acceptee: { action: 'prepare', label: 'Commencer la préparation' },
+  en_preparation: { action: 'ready', label: 'Colis prêt pour le livreur' },
+}

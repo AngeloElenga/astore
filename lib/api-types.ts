@@ -211,15 +211,19 @@ export interface ClientStats {
 }
 
 export interface VendorStats {
-  period: { from: string | null; to: string | null }
   orders: {
     total: number; today: number; pending: number; inProgress: number; completed: number; cancelled: number
     byStatus: Record<OrderStatus, number>
   }
   revenue: Record<Currency, { orders: number; sales: number; commissions: number; net: number }>
   products: { total: number; active: number; outOfStock: number; lowStock: number }
-  topProducts: { productId: number; name: string; currency: Currency; quantity: number; revenue: number }[]
+  topProducts: { productId: number; name: string; currency: Currency; quantity: number }[]
 }
 
-/** Un produit vu par son vendeur (avec son état de publication). */
-export type VendorProduct = Product & { isActive?: boolean; isBlocked?: boolean }
+export type VendorProduct = Product & {
+  isActive?: boolean
+  blocked?: boolean
+  blockedReason?: string | null
+  gallery?: { id: number; url: string }[]
+}
+

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { CheckCircle2, Download, Loader2, ShieldAlert } from "lucide-react"
+import { ArrowLeft, CheckCircle2, Download, Loader2, ShieldAlert } from "lucide-react"
 import { toast } from "sonner"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
@@ -52,6 +52,15 @@ export default function AccountSettingsPage() {
   useEffect(() => {
     if (user) setName(user.name)
   }, [user])
+
+  /** Retour à la page précédente, avec fallback si l'historique est vide. */
+  function goBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back()
+    } else {
+      router.replace("/compte")
+    }
+  }
 
   if (!user) {
     return (
@@ -157,6 +166,20 @@ export default function AccountSettingsPage() {
 
       <main className="flex-1">
         <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+          {/* Bouton retour */}
+          <div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={goBack}
+              className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Retour
+            </Button>
+          </div>
+
           <h1 className="text-3xl font-bold text-foreground">Mon compte</h1>
 
           {/* Profil */}

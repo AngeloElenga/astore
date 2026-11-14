@@ -1,10 +1,10 @@
 "use client"
 
+import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { ChevronLeft, ChevronRight, Edit, Eye, EyeOff, Grid3X3, List, Loader2, MoreHorizontal, Package, Plus, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -19,6 +19,8 @@ import { api, ApiError, query } from "@/lib/api"
 import type { Paginated, VendorProduct } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 
+
+
 export default function VendorProductsPage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("list")
   const [search, setSearch] = useState("")
@@ -27,6 +29,7 @@ export default function VendorProductsPage() {
   const [result, setResult] = useState<Paginated<VendorProduct> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [toDelete, setToDelete] = useState<VendorProduct | null>(null)
+  
 
   useEffect(() => {
     const timer = setTimeout(() => { setTerm(search.trim()); setPage(1) }, 400)
@@ -72,7 +75,7 @@ export default function VendorProductsPage() {
   const image = (product: VendorProduct) => product.thumbnails[0] ?? product.images[0]
 
   const status = (product: VendorProduct) =>
-    product.isBlocked ? <Badge variant="destructive">Bloqué</Badge>
+    product.blocked ? <Badge variant="destructive">Bloqué</Badge>
       : product.isActive === false ? <Badge variant="secondary">Inactif</Badge>
       : <Badge>Actif</Badge>
 
@@ -238,3 +241,4 @@ export default function VendorProductsPage() {
     </DashboardShell>
   )
 }
+

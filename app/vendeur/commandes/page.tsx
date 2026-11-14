@@ -1,404 +1,204 @@
 "use client"
 
-import { useState } from "react"
-import { DashboardSidebar } from "@/components/dashboard/sidebar"
-import { orders } from "@/lib/mock-data"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Suspense, useCallback, useEffect, useState } from "react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, Eye, Loader2, Package, Search, Truck, X, XCircle } from "lucide-react"
+import { toast } from "sonner"
+import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { RefuseOrderDialog } from "@/components/vendor/refuse-order-dialog"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Search,
-  Clock,
-  CheckCircle2,
-  Truck,
-  Package,
-  XCircle,
-  Eye,
-  Check,
-  X,
-  MapPin,
-} from "lucide-react"
-import type { Order } from "@/lib/types"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { api, ApiError, query } from "@/lib/api"
+import type { Order, OrderStatus, Paginated, VendorStats } from "@/lib/api-types"
+import { formatMoney } from "@/lib/format"
+import { ORDER_STATUS, formatDateTime } from "@/lib/labels"
 
-const statusConfig: Record<string, { label: string; icon: typeof Clock; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-  en_attente: { label: "En attente", icon: Clock, variant: "secondary" },
-  acceptee: { label: "Acceptee", icon: CheckCircle2, variant: "default" },
-  en_preparation: { label: "En preparation", icon: Package, variant: "default" },
-  prete: { label: "Prete", icon: Package, variant: "default" },
-  en_livraison: { label: "En livraison", icon: Truck, variant: "default" },
-  livree: { label: "Livree", icon: CheckCircle2, variant: "default" },
-  annulee: { label: "Annulee", icon: XCircle, variant: "destructive" },
+const STATUS_ICON: Record<OrderStatus, typeof Clock> = {
+  en_attente: Clock, acceptee: CheckCircle2, en_preparation: Package, prete: Package,
+  en_livraison: Truck, livree: CheckCircle2, annulee: XCircle,
+}
+
+function OrdersContent() {
+  const searchParams = useSearchParams()
+  const [status, setStatus] = useState(searchParams.get("status") ?? "all")
+  const [search, setSearch] = useState("")
+  const [term, setTerm] = useState("")
+  const [page, setPage] = useState(1)
+  const [result, setResult] = useState<Paginated<Order> | null>(null)
+  const [counts, setCounts] = useState<VendorStats["orders"]["byStatus"] | null>(null)
+  const [refusing, setRefusing] = useState<Order | null>(null)
+  const [busyId, setBusyId] = useState<number | null>(null)
+
+  useEffect(() => {
+    const timer = setTimeout(() => { setTerm(search.trim()); setPage(1) }, 400)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const load = useCallback(() => {
+    api.get<Paginated<Order>>(`/vendor/orders${query({ status: status === "all" ? undefined : status, search: term || undefined, page })}`)
+      .then(setResult).catch(() => setResult(null))
+    api.get<VendorStats>("/vendor/stats").then((s) => setCounts(s.orders.byStatus)).catch(() => null)
+  }, [status, term, page])
+
+  useEffect(() => {
+    load()
+    const timer = setInterval(load, 30000)
+    return () => clearInterval(timer)
+  }, [load])
+
+  async function accept(order: Order) {
+    setBusyId(order.id)
+    try {
+      await api.post(`/vendor/orders/${order.id}/accept`)
+      toast.success(`Commande ${order.orderNumber} acceptée. Préparez-la.`)
+      load()
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Action impossible.")
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const orders = result?.data ?? []
+  const tiles = [
+    { key: "en_attente", label: "À accepter", icon: Clock, tone: "bg-yellow-500/10 text-yellow-600" },
+    { key: "en_preparation", label: "En préparation", icon: Package, tone: "bg-blue-500/10 text-blue-600" },
+    { key: "en_livraison", label: "En livraison", icon: Truck, tone: "bg-primary/10 text-primary" },
+    { key: "livree", label: "Livrées", icon: CheckCircle2, tone: "bg-green-500/10 text-green-600" },
+  ] as const
+
+  return (
+    <DashboardShell role="vendeur" title="Commandes" description="Acceptez, préparez et remettez les colis aux livreurs">
+      {/* Chiffres (cliquables : filtrent la liste) */}
+      <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {tiles.map((tile) => (
+          <button key={tile.key} type="button" onClick={() => { setStatus(tile.key); setPage(1) }} className="text-left">
+            <Card className={status === tile.key ? "ring-2 ring-primary" : ""}>
+              <CardContent className="p-4">
+                <div className="flex items-center gap-3">
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${tile.tone}`}><tile.icon className="h-5 w-5" /></div>
+                  <div>
+                    <p className="text-2xl font-bold text-foreground">{counts?.[tile.key] ?? "—"}</p>
+                    <p className="text-sm text-muted-foreground">{tile.label}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </button>
+        ))}
+      </div>
+
+      {/* Filtres */}
+      <Card className="mb-6">
+        <CardContent className="p-4">
+          <div className="flex flex-col gap-4 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" placeholder="Numéro de commande..." className="pl-10" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+            <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1) }}>
+              <SelectTrigger className="w-full sm:w-48"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous les statuts</SelectItem>
+                {(Object.keys(ORDER_STATUS) as OrderStatus[]).map((key) => <SelectItem key={key} value={key}>{ORDER_STATUS[key]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {!result && <Loader2 className="mx-auto my-12 h-8 w-8 animate-spin text-muted-foreground" />}
+
+      {result && orders.length === 0 && (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-muted"><Package className="h-10 w-10 text-muted-foreground" /></div>
+            <h2 className="text-xl font-semibold text-foreground">Aucune commande</h2>
+            <p className="mt-2 text-muted-foreground">{status === "all" && !term ? "Vos commandes apparaîtront ici." : "Modifiez vos filtres."}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {orders.length > 0 && (
+        <Card>
+          <CardContent className="overflow-x-auto p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Commande</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>Articles</TableHead>
+                  <TableHead>Montant</TableHead>
+                  <TableHead>Statut</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead className="w-[140px]">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {orders.map((order) => {
+                  const Icon = STATUS_ICON[order.status]
+                  const count = (order.items ?? []).reduce((sum, item) => sum + item.quantity, 0)
+                  return (
+                    <TableRow key={order.id} className={order.status === "en_attente" ? "bg-yellow-50/50" : ""}>
+                      <TableCell className="font-medium">{order.orderNumber}</TableCell>
+                      <TableCell>
+                        <p className="font-medium text-foreground">{order.client?.name ?? "Client"}</p>
+                        <p className="text-sm text-muted-foreground">{order.deliveryAddress.district ?? order.deliveryAddress.city}</p>
+                      </TableCell>
+                      <TableCell>{count} article{count > 1 ? "s" : ""}</TableCell>
+                      <TableCell className="whitespace-nowrap font-medium text-primary">{formatMoney(order.subtotal, order.currency)}</TableCell>
+                      <TableCell>
+                        <Badge variant={order.status === "annulee" ? "destructive" : order.status === "en_attente" ? "secondary" : "default"}>
+                          <Icon className="mr-1 h-3 w-3" />{ORDER_STATUS[order.status]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(order.createdAt)}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Button variant="ghost" size="icon" asChild aria-label="Voir le détail">
+                            <Link href={`/vendeur/commandes/${order.id}`}><Eye className="h-4 w-4" /></Link>
+                          </Button>
+                          {order.status === "en_attente" && (
+                            <>
+                              <Button variant="ghost" size="icon" aria-label="Accepter" disabled={busyId === order.id}
+                                className="text-green-600 hover:bg-green-50 hover:text-green-700" onClick={() => accept(order)}>
+                                <Check className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" aria-label="Refuser"
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setRefusing(order)}>
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {result && result.meta.last_page > 1 && (
+        <nav className="mt-8 flex items-center justify-center gap-4">
+          <Button variant="outline" size="sm" className="gap-1 bg-transparent" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft className="h-4 w-4" />Précédent</Button>
+          <span className="text-sm text-muted-foreground">Page {result.meta.current_page} sur {result.meta.last_page}</span>
+          <Button variant="outline" size="sm" className="gap-1 bg-transparent" disabled={page >= result.meta.last_page} onClick={() => setPage(page + 1)}>Suivant<ChevronRight className="h-4 w-4" /></Button>
+        </nav>
+      )}
+
+      <RefuseOrderDialog order={refusing} onClose={() => setRefusing(null)} onDone={() => { setRefusing(null); load() }} />
+    </DashboardShell>
+  )
 }
 
 export default function VendorOrdersPage() {
-  const [searchQuery, setSearchQuery] = useState("")
-  const [statusFilter, setStatusFilter] = useState<string>("all")
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
-
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("fr-FR").format(price) + " FCFA"
-  }
-
-  const formatDate = (date: Date) => {
-    return new Intl.DateTimeFormat("fr-FR", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(date)
-  }
-
-  const filteredOrders = orders.filter((order) => {
-    const matchesSearch = order.orderNumber.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesStatus = statusFilter === "all" || order.status === statusFilter
-    return matchesSearch && matchesStatus
-  })
-
-  return (
-    <div className="min-h-screen bg-background">
-      <DashboardSidebar
-        userRole="vendeur"
-        userName="Tech Store"
-        businessName="Tech Store CI"
-      />
-
-      <main className="lg:pl-64 min-h-screen">
-        <div className="p-6 lg:p-8">
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-foreground">Commandes</h1>
-            <p className="text-muted-foreground mt-1">
-              Gerez les commandes de vos clients
-            </p>
-          </div>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-            <Card>
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-yellow-500/10 text-yellow-600">
-                    <Clock className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-foreground">
-                      {orders.filter((o) => o.status === "en_attente").length}
-                    </p>
-                    <p className="text-sm text-muted-foreground">En attente</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
-                    <Package className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-foreground">
-                      {orders.filter((o) => o.status === "en_preparation").length}
-                    </p>
-                    <p className="text-sm text-muted-foreground">En preparation</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Truck className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-foreground">
-                      {orders.filter((o) => o.status === "en_livraison").length}
-                    </p>
-                    <p className="text-sm text-muted-foreground">En livraison</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/10 text-green-600">
-                    <CheckCircle2 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-foreground">
-                      {orders.filter((o) => o.status === "livree").length}
-                    </p>
-                    <p className="text-sm text-muted-foreground">Livrees</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Filters */}
-          <Card className="mb-6">
-            <CardContent className="p-4">
-              <div className="flex flex-col sm:flex-row gap-4">
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type="search"
-                    placeholder="Rechercher une commande..."
-                    className="pl-10"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-full sm:w-48">
-                    <SelectValue placeholder="Filtrer par statut" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tous les statuts</SelectItem>
-                    <SelectItem value="en_attente">En attente</SelectItem>
-                    <SelectItem value="acceptee">Acceptee</SelectItem>
-                    <SelectItem value="en_preparation">En preparation</SelectItem>
-                    <SelectItem value="prete">Prete</SelectItem>
-                    <SelectItem value="en_livraison">En livraison</SelectItem>
-                    <SelectItem value="livree">Livree</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Orders Table */}
-          <Card>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Commande</TableHead>
-                    <TableHead>Client</TableHead>
-                    <TableHead>Articles</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Statut</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead className="w-[120px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredOrders.map((order) => {
-                    const status = statusConfig[order.status] || statusConfig.en_attente
-                    const StatusIcon = status.icon
-
-                    return (
-                      <TableRow key={order.id}>
-                        <TableCell className="font-medium">
-                          {order.orderNumber}
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <p className="font-medium text-foreground">
-                              {order.client.name}
-                            </p>
-                            <p className="text-sm text-muted-foreground">
-                              {order.client.phone}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {order.items.length} article{order.items.length > 1 ? "s" : ""}
-                        </TableCell>
-                        <TableCell className="font-medium text-primary">
-                          {formatPrice(order.total)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={status.variant}>
-                            <StatusIcon className="h-3 w-3 mr-1" />
-                            {status.label}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {formatDate(order.createdAt)}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Dialog>
-                              <DialogTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setSelectedOrder(order)}
-                                >
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent className="max-w-lg">
-                                <DialogHeader>
-                                  <DialogTitle>
-                                    Commande {selectedOrder?.orderNumber}
-                                  </DialogTitle>
-                                  <DialogDescription>
-                                    Details de la commande
-                                  </DialogDescription>
-                                </DialogHeader>
-                                {selectedOrder && (
-                                  <div className="space-y-4">
-                                    {/* Client Info */}
-                                    <div>
-                                      <h4 className="font-medium text-foreground mb-2">
-                                        Client
-                                      </h4>
-                                      <p className="text-sm">
-                                        {selectedOrder.client.name}
-                                      </p>
-                                      <p className="text-sm text-muted-foreground">
-                                        {selectedOrder.client.phone}
-                                      </p>
-                                    </div>
-
-                                    {/* Delivery Address */}
-                                    <div>
-                                      <h4 className="font-medium text-foreground mb-2">
-                                        Adresse de livraison
-                                      </h4>
-                                      <div className="flex items-start gap-2 text-sm">
-                                        <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
-                                        <div>
-                                          <p>{selectedOrder.deliveryAddress.street}</p>
-                                          <p className="text-muted-foreground">
-                                            {selectedOrder.deliveryAddress.city}
-                                          </p>
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    {/* Items */}
-                                    <div>
-                                      <h4 className="font-medium text-foreground mb-2">
-                                        Articles
-                                      </h4>
-                                      <div className="space-y-2">
-                                        {selectedOrder.items.map((item) => (
-                                          <div
-                                            key={item.product.id}
-                                            className="flex justify-between text-sm"
-                                          >
-                                            <span>
-                                              {item.quantity}x {item.product.name}
-                                            </span>
-                                            <span className="font-medium">
-                                              {formatPrice(item.total)}
-                                            </span>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </div>
-
-                                    {/* Total */}
-                                    <div className="pt-4 border-t border-border">
-                                      <div className="flex justify-between font-semibold">
-                                        <span>Total</span>
-                                        <span className="text-primary">
-                                          {formatPrice(selectedOrder.total)}
-                                        </span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                )}
-                                <DialogFooter>
-                                  {selectedOrder?.status === "en_attente" && (
-                                    <>
-                                      <Button variant="outline" className="gap-2 bg-transparent">
-                                        <X className="h-4 w-4" />
-                                        Refuser
-                                      </Button>
-                                      <Button className="gap-2">
-                                        <Check className="h-4 w-4" />
-                                        Accepter
-                                      </Button>
-                                    </>
-                                  )}
-                                  {selectedOrder?.status === "acceptee" && (
-                                    <Button className="gap-2">
-                                      <Package className="h-4 w-4" />
-                                      Marquer en preparation
-                                    </Button>
-                                  )}
-                                  {selectedOrder?.status === "en_preparation" && (
-                                    <Button className="gap-2">
-                                      <CheckCircle2 className="h-4 w-4" />
-                                      Marquer comme prete
-                                    </Button>
-                                  )}
-                                </DialogFooter>
-                              </DialogContent>
-                            </Dialog>
-                            {order.status === "en_attente" && (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="text-green-600 hover:text-green-700 hover:bg-green-50"
-                                >
-                                  <Check className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                                >
-                                  <X className="h-4 w-4" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-
-          {filteredOrders.length === 0 && (
-            <Card className="mt-6">
-              <CardContent className="py-12 text-center">
-                <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-muted">
-                  <Package className="h-10 w-10 text-muted-foreground" />
-                </div>
-                <h2 className="text-xl font-semibold text-foreground">
-                  Aucune commande trouvee
-                </h2>
-                <p className="text-muted-foreground mt-2">
-                  Modifiez vos filtres de recherche
-                </p>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      </main>
-    </div>
-  )
+  return <Suspense fallback={null}><OrdersContent /></Suspense>
 }
