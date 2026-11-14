@@ -130,6 +130,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/me/social', [SocialAuthController::class, 'link'])
         ->middleware('throttle:10,1,social-link');
     Route::patch('/me/password', [PasswordController::class, 'change']);
+    Route::patch('/me/profile', [AuthController::class, 'updateProfile']);
 
     // --- 2.2 Suppression / export du compte (RGPD) ---
     Route::get('/me/export', [AccountController::class, 'export'])->middleware('throttle:3,60,export');

@@ -68,6 +68,15 @@ class AuthController extends Controller
         ]);
     }
 
+    public function updateProfile(Request $request): UserResource
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'min:2', 'max:255']]);
+
+        $request->user()->update($data);
+
+        return new UserResource($request->user()->load(['vendorProfile', 'driverProfile']));
+    }
+
     public function me(Request $request): UserResource
     {
         return new UserResource($request->user()->load(['vendorProfile', 'driverProfile']));
