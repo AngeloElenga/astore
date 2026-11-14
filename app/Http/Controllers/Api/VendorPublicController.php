@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Vendor\UpdateProductRequest;
+use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Models\Rating;
 use App\Models\User;
+use App\Services\StockAlertService;
 use Illuminate\Support\Str;
 
 class VendorPublicController extends Controller
@@ -49,5 +52,16 @@ class VendorPublicController extends Controller
             'productsCount' => Product::purchasable()->where('vendor_id', $user->id)->count(),
             'reviews'       => $reviews,
         ]);
+    }
+
+    public function update(UpdateProductRequest $request, Product $product, StockAlertService $alerts)
+    {
+        $previous = $product->stock;
+
+        $product->update($request->validated());
+
+        $alerts->restocked($product, $previous);
+
+        return new ProductResource($product->load(['category', 'images']));
     }
 }

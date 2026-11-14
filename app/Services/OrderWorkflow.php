@@ -15,7 +15,8 @@ class OrderWorkflow
 {
     public function __construct(
         private RefundService $refund,
-        private Notifier $notifier
+        private Notifier $notifier,
+        private StockAlertService $stockAlerts,
     ) {}
 
     /**
@@ -68,13 +69,21 @@ class OrderWorkflow
         });
     }
 
-    /** Remet en stock les quantités de la commande annulée. */
+    /** Remet en stock les quantités de la commande annulée, et prévient les clients qui attendaient. */
     private function restock(Order $order): void
     {
         foreach ($order->items as $item) {
-            Product::withTrashed()
-                ->whereKey($item->product_id)
-                ->increment('stock', $item->quantity);
+            $product = Product::withTrashed()->lockForUpdate()->find($item->product_id);
+
+            if (! $product) {
+                continue;
+            }
+
+            $previous = $product->stock;
+            $product->increment('stock', $item->quantity);
+
+            $this->stockAlerts->restocked($product, $previous);
         }
     }
+
 }

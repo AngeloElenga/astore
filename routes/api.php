@@ -66,6 +66,7 @@ use App\Http\Controllers\Api\ProductReviewController;
 use App\Http\Controllers\Api\RatingController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\StatsController;
+use App\Http\Controllers\Api\StockAlertController;
 use App\Http\Controllers\Api\Vendor\OrderController as VendorOrderController;
 use App\Http\Controllers\Api\Vendor\ProductController as VendorProductController;
 use App\Http\Controllers\Api\Vendor\ProductImageController;
@@ -254,6 +255,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me/favorites/ids', [FavoriteController::class, 'ids']);
         Route::put('/me/favorites/{product}', [FavoriteController::class, 'store']);
         Route::delete('/me/favorites/{productId}', [FavoriteController::class, 'destroy'])->whereNumber('productId');
+
+        Route::get('/me/stock-alerts/ids', [StockAlertController::class, 'ids']);
+        Route::put('/products/{product}/stock-alert', [StockAlertController::class, 'store']);
+        Route::delete('/products/{productId}/stock-alert', [StockAlertController::class, 'destroy'])->whereNumber('productId');
     });
 
     /*
