@@ -73,6 +73,7 @@ export interface Product {
   isActive: boolean
   images: string[]
   thumbnails: string[]
+  gallery?: { id: number; url: string }[]
   category?: Category
   vendor?: { id: number; name: string; rating: Rating }
   rating: Rating
@@ -208,3 +209,17 @@ export interface ClientStats {
   favoritesCount: number
   spent: Record<Currency, number>
 }
+
+export interface VendorStats {
+  period: { from: string | null; to: string | null }
+  orders: {
+    total: number; today: number; pending: number; inProgress: number; completed: number; cancelled: number
+    byStatus: Record<OrderStatus, number>
+  }
+  revenue: Record<Currency, { orders: number; sales: number; commissions: number; net: number }>
+  products: { total: number; active: number; outOfStock: number; lowStock: number }
+  topProducts: { productId: number; name: string; currency: Currency; quantity: number; revenue: number }[]
+}
+
+/** Un produit vu par son vendeur (avec son état de publication). */
+export type VendorProduct = Product & { isActive?: boolean; isBlocked?: boolean }

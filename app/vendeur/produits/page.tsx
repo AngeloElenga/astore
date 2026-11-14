@@ -1,298 +1,240 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import Image from "next/image"
-import { DashboardSidebar } from "@/components/dashboard/sidebar"
-import { products } from "@/lib/mock-data"
+import { ChevronLeft, ChevronRight, Edit, Eye, EyeOff, Grid3X3, List, Loader2, MoreHorizontal, Package, Plus, Search, Trash2 } from "lucide-react"
+import { toast } from "sonner"
+import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
-  Plus,
-  Search,
-  MoreHorizontal,
-  Edit,
-  Trash2,
-  Eye,
-  EyeOff,
-  Package,
-  Grid3X3,
-  List,
-} from "lucide-react"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { api, ApiError, query } from "@/lib/api"
+import type { Paginated, VendorProduct } from "@/lib/api-types"
+import { formatMoney } from "@/lib/format"
 
 export default function VendorProductsPage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("list")
-  const [searchQuery, setSearchQuery] = useState("")
+  const [search, setSearch] = useState("")
+  const [term, setTerm] = useState("")   // recherche réellement envoyée (après une courte pause)
+  const [page, setPage] = useState(1)
+  const [result, setResult] = useState<Paginated<VendorProduct> | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [toDelete, setToDelete] = useState<VendorProduct | null>(null)
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("fr-FR").format(price) + " FCFA"
+  useEffect(() => {
+    const timer = setTimeout(() => { setTerm(search.trim()); setPage(1) }, 400)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const load = useCallback(() => {
+    setError(null)
+    api.get<Paginated<VendorProduct>>(`/vendor/products${query({ search: term || undefined, page })}`)
+      .then(setResult)
+      .catch((e) => setError(e instanceof ApiError ? e.message : "Impossible de charger vos produits."))
+  }, [term, page])
+
+  useEffect(() => { load() }, [load])
+
+  async function toggle(product: VendorProduct) {
+    const next = product.isActive === false
+
+    try {
+      await api.put(`/vendor/products/${product.id}`, { is_active: next })
+      setResult((r) => r && { ...r, data: r.data.map((p) => (p.id === product.id ? { ...p, isActive: next } : p)) })
+      toast.success(next ? "Produit activé : il est visible par les clients." : "Produit désactivé : il n'est plus visible.")
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Modification impossible.")
+    }
   }
 
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(searchQuery.toLowerCase())
+  async function remove() {
+    if (!toDelete) return
+
+    try {
+      await api.delete(`/vendor/products/${toDelete.id}`)
+      toast.success("Produit supprimé.")
+      load()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Suppression impossible.")
+    } finally {
+      setToDelete(null)
+    }
+  }
+
+  const products = result?.data ?? []
+  const image = (product: VendorProduct) => product.thumbnails[0] ?? product.images[0]
+
+  const status = (product: VendorProduct) =>
+    product.isBlocked ? <Badge variant="destructive">Bloqué</Badge>
+      : product.isActive === false ? <Badge variant="secondary">Inactif</Badge>
+      : <Badge>Actif</Badge>
+
+  // Fonction (et non composant) : le menu garde son état entre deux affichages
+  const actions = (product: VendorProduct) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Actions pour ${product.name}`}><MoreHorizontal className="h-4 w-4" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem asChild>
+          <Link href={`/vendeur/produits/${product.id}`}><Edit className="mr-2 h-4 w-4" />Modifier</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => toggle(product)}>
+          {product.isActive === false
+            ? <><Eye className="mr-2 h-4 w-4" />Activer</>
+            : <><EyeOff className="mr-2 h-4 w-4" />Désactiver</>}
+        </DropdownMenuItem>
+        <DropdownMenuItem className="text-destructive" onClick={() => setToDelete(product)}>
+          <Trash2 className="mr-2 h-4 w-4" />Supprimer
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 
   return (
-    <div className="min-h-screen bg-background">
-      <DashboardSidebar
-        userRole="vendeur"
-        userName="Tech Store"
-        businessName="Tech Store CI"
-      />
-
-      <main className="lg:pl-64 min-h-screen">
-        <div className="p-6 lg:p-8">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground">Mes produits</h1>
-              <p className="text-muted-foreground mt-1">
-                Gerez votre catalogue de produits
-              </p>
+    <DashboardShell
+      role="vendeur"
+      title="Mes produits"
+      description="Gérez votre catalogue de produits"
+      actions={
+        <Link href="/vendeur/produits/nouveau">
+          <Button className="gap-2"><Plus className="h-4 w-4" />Ajouter un produit</Button>
+        </Link>
+      }
+    >
+      {/* Recherche et affichage */}
+      <Card className="mb-6">
+        <CardContent className="p-4">
+          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+            <div className="relative w-full sm:w-80">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" placeholder="Rechercher un produit..." className="pl-10" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
-            <Link href="/vendeur/produits/nouveau">
-              <Button className="gap-2">
-                <Plus className="h-4 w-4" />
-                Ajouter un produit
+            <div className="flex items-center gap-2">
+              <Button variant={viewMode === "list" ? "default" : "outline"} size="icon" onClick={() => setViewMode("list")} aria-label="Affichage en liste">
+                <List className="h-4 w-4" />
               </Button>
-            </Link>
-          </div>
-
-          {/* Filters and Search */}
-          <Card className="mb-6">
-            <CardContent className="p-4">
-              <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-                <div className="relative w-full sm:w-80">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type="search"
-                    placeholder="Rechercher un produit..."
-                    className="pl-10"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant={viewMode === "list" ? "default" : "outline"}
-                    size="icon"
-                    onClick={() => setViewMode("list")}
-                  >
-                    <List className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant={viewMode === "grid" ? "default" : "outline"}
-                    size="icon"
-                    onClick={() => setViewMode("grid")}
-                  >
-                    <Grid3X3 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Products */}
-          {viewMode === "list" ? (
-            <Card>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[80px]">Image</TableHead>
-                      <TableHead>Produit</TableHead>
-                      <TableHead>Categorie</TableHead>
-                      <TableHead>Prix</TableHead>
-                      <TableHead>Stock</TableHead>
-                      <TableHead>Statut</TableHead>
-                      <TableHead className="w-[80px]">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredProducts.map((product) => (
-                      <TableRow key={product.id}>
-                        <TableCell>
-                          <div className="relative h-12 w-12 rounded-lg overflow-hidden bg-muted">
-                            <Image
-                              src={product.images[0] || "/placeholder.svg"}
-                              alt={product.name}
-                              fill
-                              className="object-cover"
-                            />
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <p className="font-medium text-foreground line-clamp-1">
-                              {product.name}
-                            </p>
-                            <p className="text-sm text-muted-foreground line-clamp-1">
-                              {product.description}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="secondary">{product.category.name}</Badge>
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {formatPrice(product.price)}
-                        </TableCell>
-                        <TableCell>
-                          <span
-                            className={
-                              product.stock < 10
-                                ? "text-destructive font-medium"
-                                : "text-foreground"
-                            }
-                          >
-                            {product.stock}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={product.isActive ? "default" : "secondary"}>
-                            {product.isActive ? "Actif" : "Inactif"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem asChild>
-                                <Link href={`/vendeur/produits/${product.id}`}>
-                                  <Edit className="h-4 w-4 mr-2" />
-                                  Modifier
-                                </Link>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem>
-                                {product.isActive ? (
-                                  <>
-                                    <EyeOff className="h-4 w-4 mr-2" />
-                                    Desactiver
-                                  </>
-                                ) : (
-                                  <>
-                                    <Eye className="h-4 w-4 mr-2" />
-                                    Activer
-                                  </>
-                                )}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem className="text-destructive">
-                                <Trash2 className="h-4 w-4 mr-2" />
-                                Supprimer
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {filteredProducts.map((product) => (
-                <Card key={product.id} className="overflow-hidden">
-                  <div className="relative aspect-square bg-muted">
-                    <Image
-                      src={product.images[0] || "/placeholder.svg"}
-                      alt={product.name}
-                      fill
-                      className="object-cover"
-                    />
-                    <div className="absolute top-2 right-2">
-                      <Badge variant={product.isActive ? "default" : "secondary"}>
-                        {product.isActive ? "Actif" : "Inactif"}
-                      </Badge>
-                    </div>
-                  </div>
-                  <CardContent className="p-4">
-                    <h3 className="font-semibold text-foreground line-clamp-1">
-                      {product.name}
-                    </h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Stock: {product.stock}
-                    </p>
-                    <div className="flex items-center justify-between mt-4">
-                      <p className="text-lg font-bold text-primary">
-                        {formatPrice(product.price)}
-                      </p>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem asChild>
-                            <Link href={`/vendeur/produits/${product.id}`}>
-                              <Edit className="h-4 w-4 mr-2" />
-                              Modifier
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            {product.isActive ? (
-                              <>
-                                <EyeOff className="h-4 w-4 mr-2" />
-                                Desactiver
-                              </>
-                            ) : (
-                              <>
-                                <Eye className="h-4 w-4 mr-2" />
-                                Activer
-                              </>
-                            )}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Supprimer
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+              <Button variant={viewMode === "grid" ? "default" : "outline"} size="icon" onClick={() => setViewMode("grid")} aria-label="Affichage en grille">
+                <Grid3X3 className="h-4 w-4" />
+              </Button>
             </div>
-          )}
+          </div>
+        </CardContent>
+      </Card>
 
-          {filteredProducts.length === 0 && (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-muted">
-                  <Package className="h-10 w-10 text-muted-foreground" />
+      {error && <p role="alert" className="mb-6 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-destructive">{error}</p>}
+
+      {!result && !error && <Loader2 className="mx-auto my-12 h-8 w-8 animate-spin text-muted-foreground" />}
+
+      {result && products.length === 0 && (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-muted">
+              <Package className="h-10 w-10 text-muted-foreground" />
+            </div>
+            <h2 className="text-xl font-semibold text-foreground">{term ? "Aucun produit trouvé" : "Aucun produit pour le moment"}</h2>
+            <p className="mt-2 text-muted-foreground">{term ? "Modifiez votre recherche." : "Ajoutez votre premier produit pour commencer à vendre."}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {products.length > 0 && viewMode === "list" && (
+        <Card>
+          <CardContent className="overflow-x-auto p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[80px]">Image</TableHead>
+                  <TableHead>Produit</TableHead>
+                  <TableHead>Catégorie</TableHead>
+                  <TableHead>Prix</TableHead>
+                  <TableHead>Stock</TableHead>
+                  <TableHead>Statut</TableHead>
+                  <TableHead className="w-[80px]">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {products.map((product) => (
+                  <TableRow key={product.id}>
+                    <TableCell>
+                      <div className="h-12 w-12 overflow-hidden rounded-lg bg-muted">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {image(product) && <img src={image(product)} alt={product.name} className="h-full w-full object-cover" />}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <p className="line-clamp-1 font-medium text-foreground">{product.name}</p>
+                      <p className="line-clamp-1 text-sm text-muted-foreground">{product.description}</p>
+                    </TableCell>
+                    <TableCell>{product.category && <Badge variant="secondary">{product.category.name}</Badge>}</TableCell>
+                    <TableCell className="whitespace-nowrap font-medium">{formatMoney(product.price, product.currency)}</TableCell>
+                    <TableCell><span className={product.stock < 10 ? "font-medium text-destructive" : "text-foreground"}>{product.stock}</span></TableCell>
+                    <TableCell>{status(product)}</TableCell>
+                    <TableCell>{actions(product)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {products.length > 0 && viewMode === "grid" && (
+        <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
+          {products.map((product) => (
+            <Card key={product.id} className="overflow-hidden">
+              <div className="relative aspect-square bg-muted">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {image(product) && <img src={image(product)} alt={product.name} className="h-full w-full object-cover" />}
+                <div className="absolute right-2 top-2">{status(product)}</div>
+              </div>
+              <CardContent className="p-4">
+                <h3 className="line-clamp-1 font-semibold text-foreground">{product.name}</h3>
+                <p className={`mt-1 text-sm ${product.stock < 10 ? "font-medium text-destructive" : "text-muted-foreground"}`}>Stock : {product.stock}</p>
+                <div className="mt-4 flex items-center justify-between">
+                  <p className="truncate text-lg font-bold text-primary">{formatMoney(product.price, product.currency)}</p>
+                  {actions(product)}
                 </div>
-                <h2 className="text-xl font-semibold text-foreground">
-                  Aucun produit trouve
-                </h2>
-                <p className="text-muted-foreground mt-2">
-                  Modifiez votre recherche ou ajoutez un nouveau produit
-                </p>
               </CardContent>
             </Card>
-          )}
+          ))}
         </div>
-      </main>
-    </div>
+      )}
+
+      {result && result.meta.last_page > 1 && (
+        <nav className="mt-8 flex items-center justify-center gap-4">
+          <Button variant="outline" size="sm" className="gap-1 bg-transparent" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            <ChevronLeft className="h-4 w-4" />Précédent
+          </Button>
+          <span className="text-sm text-muted-foreground">Page {result.meta.current_page} sur {result.meta.last_page}</span>
+          <Button variant="outline" size="sm" className="gap-1 bg-transparent" disabled={page >= result.meta.last_page} onClick={() => setPage(page + 1)}>
+            Suivant<ChevronRight className="h-4 w-4" />
+          </Button>
+        </nav>
+      )}
+
+      {/* Confirmation de suppression */}
+      <AlertDialog open={toDelete !== null} onOpenChange={(open) => !open && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer « {toDelete?.name} » ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Le produit disparaîtra de votre boutique. Les commandes déjà passées ne changent pas. Pour une pause, préférez « Désactiver ».
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={remove}>Supprimer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </DashboardShell>
   )
 }

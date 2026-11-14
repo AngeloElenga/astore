@@ -32,7 +32,8 @@ export function HeroSection() {
   function handleSearch(e: React.FormEvent) {
     e.preventDefault()
     const q = searchQuery.trim()
-    router.push(q ? `/produits?q=${encodeURIComponent(q)}` : "/produits")
+    // ⚠️ Même paramètre que le Header : ?search=
+    router.push(q ? `/produits?search=${encodeURIComponent(q)}` : "/produits")
   }
 
   return (

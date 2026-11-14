@@ -1,0 +1,85 @@
+'use client'
+
+import { useEffect, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
+import { Loader2 } from 'lucide-react'
+import { DashboardSidebar } from '@/components/dashboard/sidebar'
+import { LegalBanner } from '@/components/layout/legal-banner'
+import { NotificationBell } from '@/components/layout/notification-bell'
+import { VendorStatusBanner } from '@/components/vendor/vendor-status-banner'
+import { useAuth } from '@/components/providers/auth-provider'
+import type { UserRole } from '@/lib/api-types'
+import { homeFor } from '@/lib/auth'
+
+export function DashboardShell(props: {
+  role: Exclude<UserRole, 'client'>
+  title: string
+  description?: string
+  actions?: ReactNode
+  children: ReactNode
+}) {
+  const router = useRouter()
+  const { user, loading } = useAuth()
+
+  // Garde-fou dev : si le rôle n'est pas fourni, on le voit tout de suite.
+  if (process.env.NODE_ENV !== 'production' && !props.role) {
+    console.error(
+      '[DashboardShell] La prop "role" est obligatoire (ex. role="vendeur"). ' +
+        'Sans elle, le shell reste bloqué sur le loader.',
+    )
+  }
+
+  useEffect(() => {
+    if (loading) return
+    if (!user) {
+      router.replace(
+        `/connexion?redirect=${encodeURIComponent(window.location.pathname)}`,
+      )
+      return
+    }
+    if (user.role !== props.role) {
+      router.replace(homeFor(user))
+    }
+  }, [loading, user, props.role, router])
+
+  // ⚠️ On vérifie explicitement que `props.role` est défini.
+  const unauthorized = !props.role || (user != null && user.role !== props.role)
+
+  if (loading || !user || unauthorized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <DashboardSidebar />
+
+      <main className="min-h-screen lg:pl-64">
+        <LegalBanner />
+
+        <div className="flex h-14 items-center justify-end border-b border-border px-6 lg:px-8">
+          <NotificationBell />
+        </div>
+
+        <div className="p-6 lg:p-8">
+          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-3xl font-bold text-foreground">{props.title}</h1>
+              {props.description && (
+                <p className="mt-1 text-muted-foreground">{props.description}</p>
+              )}
+            </div>
+            {props.actions}
+          </div>
+
+          {props.role === 'vendeur' && <VendorStatusBanner />}
+
+          {props.children}
+        </div>
+      </main>
+    </div>
+  )
+}
