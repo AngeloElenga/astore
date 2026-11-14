@@ -14,8 +14,15 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
+        $status = $request->query('status');
+
         $products = $request->user()->products()
             ->with(['category', 'images'])
+            ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', '%' . addcslashes($s, '%_\\') . '%'))
+            ->when($status === 'active', fn ($q) => $q->where('is_active', true)->whereNull('blocked_at'))
+            ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->when($status === 'blocked', fn ($q) => $q->whereNotNull('blocked_at'))
+            ->when($status === 'low_stock', fn ($q) => $q->where('stock', '<=', 5))
             ->latest()
             ->paginate(12);
 

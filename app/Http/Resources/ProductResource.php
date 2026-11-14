@@ -50,6 +50,9 @@ class ProductResource extends JsonResource
                 $this->resource->getAttribute('distance_sq') !== null,
                 fn () => round(sqrt((float) $this->resource->getAttribute('distance_sq')) * 111.32, 1)
             ),
+            'gallery' => $this->whenLoaded('images', fn () => $this->images
+                ->map(fn ($image) => ['id' => $image->id, 'url' => $image->thumb_url])
+                ->values()->all()),
         ];
     }
 }

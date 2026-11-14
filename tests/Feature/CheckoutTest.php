@@ -171,4 +171,18 @@ class CheckoutTest extends TestCase
         $this->assertSame(0, \App\Models\Checkout::count());
         $this->assertSame(10, $product->fresh()->stock);
     }
+
+    public function test_le_vendeur_cherche_et_filtre_ses_produits(): void
+    {
+        $vendor = $this->makeVendor();
+        $rice   = $this->makeProduct($vendor);
+        $oil    = $this->makeProduct($vendor);
+        $rice->update(['name' => 'Sac de riz']);
+        $oil->update(['name' => 'Huile', 'is_active' => false]);
+
+        $this->signIn($vendor);
+        $this->getJson('/api/vendor/products?search=riz')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $rice->id);
+        $this->getJson('/api/vendor/products?status=inactive')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $oil->id);
+        $this->getJson("/api/vendor/products/{$rice->id}")->assertOk()->assertJsonPath('gallery', []);
+    }
 }
