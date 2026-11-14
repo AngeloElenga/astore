@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import { AuthProvider } from '@/components/providers/auth-provider'
+import { CartProvider } from '@/components/providers/cart-provider'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] });
@@ -40,11 +41,13 @@ export default function RootLayout({
   return (
     <html lang="en">
       <AuthProvider>
-        <Toaster />
-        <body className={`font-sans antialiased`}>
-          {children}
-          <Analytics />
-        </body>
+        <CartProvider>
+          <Toaster />
+          <body className={`font-sans antialiased`}>
+            {children}
+            <Analytics />
+          </body>
+        </CartProvider>
       </AuthProvider>
     </html>
   )

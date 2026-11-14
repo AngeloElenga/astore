@@ -1,75 +1,63 @@
-"use client"
-
-import { useMemo } from "react"
-import { useParams } from "next/navigation"
+import type { Metadata } from "next"
 import Link from "next/link"
+import { notFound } from "next/navigation"
+import { ChevronLeft } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
-import { ProductCard } from "@/components/products/product-card"
-import { products, categories } from "@/lib/mock-data"
-import { Button } from "@/components/ui/button"
-import { ChevronLeft, Package } from "lucide-react"
+import { ProductBrowser } from "@/components/products/product-browser"
+import { getCategories, getCategory, getProducts, pickFilters } from "@/lib/server/catalog"
 
-export default function CategoryPage() {
-  const params = useParams<{ id: string }>()
-  const categoryId = params.id
+type Props = {
+  params: Promise<{ id: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
 
-  const category = categories.find((c) => c.id === categoryId)
-  const categoryProducts = products.filter((p) => p.category.id === categoryId)
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const category = await getCategory((await params).id)
 
-  if (!category) {
-    return (
-      <div className="min-h-screen flex flex-col bg-background">
-        <Header cartItemCount={2} />
-        <main className="flex-1 flex items-center justify-center px-4">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold">Catégorie introuvable</h1>
-            <Button asChild className="mt-6">
-              <Link href="/categories">Retour aux catégories</Link>
-            </Button>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    )
-  }
+  return category
+    ? { title: `${category.name} | AStore`, description: category.description ?? `Les produits ${category.name} sur AStore.` }
+    : { title: "Catégorie introuvable | AStore" }
+}
+
+export default async function CategoryPage({ params, searchParams }: Props) {
+  const { id } = await params
+  const category = await getCategory(id)
+
+  if (!category) notFound()
+
+  const current = { ...pickFilters(await searchParams), category: String(category.id) }
+  const [categories, { page, error }] = await Promise.all([getCategories(), getProducts(current)])
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header cartItemCount={2} />
-      <main className="flex-1">
-        <div className="mx-auto max-w-7xl px-4 py-8">
-          <Link
-            href="/categories"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            Toutes les catégories
-          </Link>
+      <Header />
 
-          <div className="mb-8 flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
-              <Package className="h-7 w-7 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold">{category.name}</h1>
-              <p className="text-muted-foreground">
-                {categoryProducts.length} produit{categoryProducts.length > 1 ? "s" : ""}
-              </p>
-            </div>
+      <main className="flex-1">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+          <nav className="mb-6">
+            <Link
+              href="/categories"
+              className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Toutes les catégories
+            </Link>
+          </nav>
+
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold text-foreground">{category.name}</h1>
+            {category.description && <p className="mt-2 text-muted-foreground">{category.description}</p>}
           </div>
 
-          {categoryProducts.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-              {categoryProducts.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-center py-12 text-muted-foreground">
-              Aucun produit dans cette catégorie.
-            </p>
-          )}
+          {/* <ProductBrowser
+            current={current}
+            categories={categories}
+            result={page}
+            error={error}
+            basePath={`/categories/${id}`}
+            lockedCategory
+          /> */}
         </div>
       </main>
       <Footer />

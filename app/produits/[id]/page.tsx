@@ -1,280 +1,206 @@
-"use client"
-
-import { useState } from "react"
-import { use } from "react"
-import Image from "next/image"
+import type { Metadata } from "next"
 import Link from "next/link"
+import { notFound } from "next/navigation"
+import { ChevronLeft, MapPin, ShieldCheck, Smartphone, Store, Truck } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
-import { ProductCard } from "@/components/products/product-card"
-import { products } from "@/lib/mock-data"
-import { Button } from "@/components/ui/button"
+import { AddToCart } from "@/components/products/add-to-cart"
+import { CatalogProductCard } from "@/components/products/catalog-product-card"
+import { ProductGallery } from "@/components/products/product-gallery"
+import { Stars } from "@/components/products/stars"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  ShoppingCart,
-  Heart,
-  Minus,
-  Plus,
-  Store,
-  MapPin,
-  Phone,
-  ChevronLeft,
-  Truck,
-  Shield,
-  RotateCcw,
-} from "lucide-react"
+import { formatMoney } from "@/lib/format"
+import { getProduct, getProducts, getReviews, getVendor } from "@/lib/server/catalog"
+import { getHome } from "@/lib/server/catalog"
+import type { Product } from "@/lib/api-types"
 
-interface ProductPageProps {
-  params: Promise<{ id: string }>
+type Props = { params: Promise<{ id: string }> }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const product = await getProduct((await params).id)
+
+  return product
+    ? { title: `${product.name} | AStore`, description: product.description.slice(0, 160) }
+    : { title: "Produit introuvable | AStore" }
 }
 
-export default function ProductPage({ params }: ProductPageProps) {
-  const { id } = use(params)
-  const [quantity, setQuantity] = useState(1)
-  const [selectedImage, setSelectedImage] = useState(0)
+export default async function ProductPage({ params }: Props) {
+  
+  const product = await getProduct((await params).id)
 
-  const product = products.find((p) => p.id === id)
-  const relatedProducts = products
-    .filter((p) => p.category.id === product?.category.id && p.id !== id)
-    .slice(0, 4)
+  if (!product) notFound()
 
-  if (!product) {
-    return (
-      <div className="min-h-screen flex flex-col bg-background">
-        <Header />
-        <main className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-foreground">Produit non trouve</h1>
-            <p className="text-muted-foreground mt-2">Ce produit n&apos;existe pas ou a ete supprime.</p>
-            <Link href="/produits">
-              <Button className="mt-4">Retour aux produits</Button>
-            </Link>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    )
-  }
+    const [reviews, vendor, sameCategory, sameVendor, home] = await Promise.all([
+      getReviews(product.id),
+      product.vendor ? getVendor(String(product.vendor.id)) : Promise.resolve(null),
+      product.category ? getProducts({ category: String(product.category.id) }) : Promise.resolve({ page: null, error: null }),
+      product.vendor ? getProducts({ vendor: String(product.vendor.id) }) : Promise.resolve({ page: null, error: null }),
+      getHome(),
+    ])
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("fr-FR").format(price) + " FCFA"
-  }
+    // Suggestions : même catégorie d'abord, puis même boutique, puis populaires (sans doublon ni le produit lui-même)
+    const seen = new Set<number>([product.id])
+    const similar: Product[] = []
 
-  const increaseQuantity = () => {
-    if (quantity < product.stock) {
-      setQuantity(quantity + 1)
-    }
-  }
+    for (const candidate of [
+      ...(sameCategory.page?.data ?? []),
+      ...(sameVendor.page?.data ?? []),
+      ...home.popular,
+    ]) {
+      if (similar.length >= 8) break
+      if (seen.has(candidate.id) || candidate.stock <= 0) continue
 
-  const decreaseQuantity = () => {
-    if (quantity > 1) {
-      setQuantity(quantity - 1)
-    }
+      seen.add(candidate.id)
+      similar.push(candidate)
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header cartItemCount={2} />
+      <Header />
 
       <main className="flex-1">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-          {/* Breadcrumb */}
           <nav className="mb-6">
             <Link
               href="/produits"
-              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               <ChevronLeft className="h-4 w-4" />
               Retour aux produits
             </Link>
           </nav>
 
-          {/* Product Details */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-            {/* Images */}
-            <div className="space-y-4">
-              <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
-                <Image
-                  src={product.images[selectedImage] || "/placeholder.svg"}
-                  alt={product.name}
-                  fill
-                  className="object-cover"
-                  priority
-                />
-                {product.stock < 10 && product.stock > 0 && (
-                  <Badge className="absolute top-4 left-4 bg-warning text-warning-foreground">
-                    Stock limite
-                  </Badge>
-                )}
-                {product.stock === 0 && (
-                  <Badge className="absolute top-4 left-4 bg-destructive text-destructive-foreground">
-                    Rupture de stock
-                  </Badge>
-                )}
-              </div>
-              {product.images.length > 1 && (
-                <div className="flex gap-2">
-                  {product.images.map((image, index) => (
-                    <button
-                      key={index}
-                      onClick={() => setSelectedImage(index)}
-                      className={`relative w-20 h-20 rounded-lg overflow-hidden border-2 transition-colors ${
-                        selectedImage === index
-                          ? "border-primary"
-                          : "border-transparent"
-                      }`}
-                    >
-                      <Image
-                        src={image || "/placeholder.svg"}
-                        alt={`${product.name} - Image ${index + 1}`}
-                        fill
-                        className="object-cover"
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
+            <ProductGallery images={product.images} name={product.name} stock={product.stock} />
 
-            {/* Product Info */}
             <div className="space-y-6">
               <div>
-                <Badge variant="secondary" className="mb-3">
-                  {product.category.name}
-                </Badge>
-                <h1 className="text-3xl font-bold text-foreground">
-                  {product.name}
-                </h1>
-                <p className="mt-4 text-lg text-muted-foreground">
-                  {product.description}
-                </p>
-              </div>
-
-              {/* Price */}
-              <div className="flex items-baseline gap-4">
-                <p className="text-4xl font-bold text-primary">
-                  {formatPrice(product.price)}
-                </p>
-                {product.stock > 0 && (
-                  <p className="text-sm text-success">
-                    {product.stock} en stock
-                  </p>
+                {product.category && (
+                  <Link href={`/produits?category=${product.category.id}`}>
+                    <Badge variant="secondary" className="mb-3">{product.category.name}</Badge>
+                  </Link>
                 )}
+                <h1 className="text-3xl font-bold text-foreground">{product.name}</h1>
+
+                {product.rating.count > 0 && (
+                  <a href="#avis" className="mt-2 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                    <Stars value={product.rating.average ?? 0} />
+                    {product.rating.average?.toFixed(1)} · {product.rating.count} avis
+                  </a>
+                )}
+
+                <p className="mt-4 whitespace-pre-line text-lg text-muted-foreground">{product.description}</p>
               </div>
 
-              {/* Quantity Selector */}
-              <div className="flex items-center gap-4">
-                <span className="text-sm font-medium text-foreground">Quantite:</span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={decreaseQuantity}
-                    disabled={quantity <= 1}
-                  >
-                    <Minus className="h-4 w-4" />
-                  </Button>
-                  <span className="w-12 text-center font-medium">{quantity}</span>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={increaseQuantity}
-                    disabled={quantity >= product.stock}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </div>
+              <div className="flex items-baseline gap-4">
+                <p className="text-4xl font-bold text-primary">{formatMoney(product.price, product.currency)}</p>
+                {product.stock > 0 && <p className="text-sm text-success">{product.stock} en stock</p>}
               </div>
 
-              {/* Actions */}
-              <div className="flex gap-3">
-                <Button
-                  size="lg"
-                  className="flex-1 gap-2"
-                  disabled={product.stock === 0}
-                >
-                  <ShoppingCart className="h-5 w-5" />
-                  Ajouter au panier
-                </Button>
-                <Button size="lg" variant="outline">
-                  <Heart className="h-5 w-5" />
-                </Button>
-              </div>
+              <AddToCart product={product} />
 
-              {/* Features */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-6 border-t border-b border-border">
+              {/* Engagements réels de la plateforme */}
+              <div className="grid grid-cols-1 gap-4 border-y border-border py-6 sm:grid-cols-3">
                 <div className="flex items-center gap-3">
                   <Truck className="h-5 w-5 text-primary" />
                   <div>
-                    <p className="text-sm font-medium text-foreground">Livraison rapide</p>
-                    <p className="text-xs text-muted-foreground">Suivi GPS</p>
+                    <p className="text-sm font-medium text-foreground">Livraison suivie</p>
+                    <p className="text-xs text-muted-foreground">Position du livreur en direct</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <Shield className="h-5 w-5 text-primary" />
+                  <Smartphone className="h-5 w-5 text-primary" />
                   <div>
-                    <p className="text-sm font-medium text-foreground">Paiement securise</p>
-                    <p className="text-xs text-muted-foreground">A la livraison</p>
+                    <p className="text-sm font-medium text-foreground">Paiement sécurisé</p>
+                    <p className="text-xs text-muted-foreground">Mobile Money ou espèces</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <RotateCcw className="h-5 w-5 text-primary" />
+                  <ShieldCheck className="h-5 w-5 text-primary" />
                   <div>
-                    <p className="text-sm font-medium text-foreground">Retour facile</p>
-                    <p className="text-xs text-muted-foreground">Sous 7 jours</p>
+                    <p className="text-sm font-medium text-foreground">Vendeur vérifié</p>
+                    <p className="text-xs text-muted-foreground">Validé par AStore</p>
                   </div>
                 </div>
               </div>
 
-              {/* Vendor Info */}
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <Store className="h-6 w-6" />
-                    </div>
-                    <div className="flex-1">
-                      <Link
-                        href={`/vendeurs/${product.vendor.id}`}
-                        className="font-semibold text-foreground hover:text-primary transition-colors"
-                      >
-                        {product.vendor.businessName}
-                      </Link>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {product.vendor.businessDescription}
-                      </p>
-                      <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="h-4 w-4" />
-                          {product.vendor.businessAddress.city}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Phone className="h-4 w-4" />
-                          {product.vendor.phone}
-                        </span>
+              {vendor && (
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <Store className="h-6 w-6" />
                       </div>
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/vendeurs/${vendor.id}`} className="font-semibold text-foreground transition-colors hover:text-primary">
+                          {vendor.businessName}
+                        </Link>
+                        {vendor.description && (
+                          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{vendor.description}</p>
+                        )}
+                        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-4 w-4" />
+                            {[vendor.district, vendor.city].filter(Boolean).join(", ")}
+                          </span>
+                          {vendor.rating.count > 0 && (
+                            <span className="flex items-center gap-1">
+                              <Stars value={vendor.rating.average ?? 0} size="h-3.5 w-3.5" />
+                              ({vendor.rating.count})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <Link href={`/vendeurs/${vendor.id}`} className="hidden sm:block">
+                        <Button variant="outline" size="sm">Voir la boutique</Button>
+                      </Link>
                     </div>
-                    <Link href={`/vendeurs/${product.vendor.id}`}>
-                      <Button variant="outline" size="sm">
-                        Voir la boutique
-                      </Button>
-                    </Link>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
             </div>
           </div>
 
-          {/* Related Products */}
-          {relatedProducts.length > 0 && (
+          {/* Avis */}
+          <section id="avis" className="mt-16">
+            <h2 className="mb-6 text-2xl font-bold text-foreground">Avis des clients</h2>
+            {reviews && reviews.data.length > 0 ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                {reviews.data.map((review) => (
+                  <Card key={review.id}>
+                    <CardContent className="space-y-2 p-4">
+                      <div className="flex items-center justify-between">
+                        <Stars value={review.score} />
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(review.createdAt).toLocaleDateString("fr-FR")}
+                        </span>
+                      </div>
+                      {review.comment && <p className="text-sm text-foreground">{review.comment}</p>}
+                      <p className="text-xs text-muted-foreground">{review.author} · achat vérifié</p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground">Pas encore d'avis. Les avis sont laissés par des clients qui ont reçu ce produit.</p>
+            )}
+          </section>
+
+          {similar.length > 0 && (
             <section className="mt-16">
-              <h2 className="text-2xl font-bold text-foreground mb-6">
-                Produits similaires
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {relatedProducts.map((p) => (
-                  <ProductCard key={p.id} product={p} />
+              <div className="mb-6 flex items-center justify-between">
+                <h2 className="text-2xl font-bold text-foreground">Vous aimerez aussi</h2>
+                {product.category && (
+                  <Link href={`/produits?category=${product.category.id}`}>
+                    <Button variant="ghost" size="sm">Voir la catégorie</Button>
+                  </Link>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+                {similar.map((p) => (
+                  <CatalogProductCard key={p.id} product={p} />
                 ))}
               </div>
             </section>

@@ -1,88 +1,79 @@
 "use client"
 
-import { useState } from "react"
-import Image from "next/image"
+import { useEffect, useRef } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { AlertTriangle, ArrowRight, ArrowLeft, Minus, Plus, ShoppingBag, Store, Trash2 } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
-import { products } from "@/lib/mock-data"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
-import {
-  Minus,
-  Plus,
-  Trash2,
-  ShoppingBag,
-  ArrowRight,
-  MapPin,
-  Store,
-} from "lucide-react"
-import type { CartItem } from "@/lib/types"
+import { useAuth } from "@/components/providers/auth-provider"
+import { useCart, type CartLine } from "@/components/providers/cart-provider"
+import type { Currency } from "@/lib/api-types"
+import { formatMoney } from "@/lib/format"
 
 export default function CartPage() {
-  // Mock cart data
-  const [cartItems, setCartItems] = useState<CartItem[]>([
-    { product: products[0], quantity: 1 },
-    { product: products[3], quantity: 2 },
-    { product: products[6], quantity: 1 },
-  ])
+  const router = useRouter()
+  const { user } = useAuth()
+  const { lines, ready, setQuantity, remove, refresh } = useCart()
+  const refreshed = useRef(false)
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("fr-FR").format(price) + " FCFA"
+  // Vérifie une fois les prix et stocks à jour
+  useEffect(() => {
+    if (!ready || refreshed.current) return
+    refreshed.current = true
+    refresh()
+  }, [ready, refresh])
+
+  const available = lines.filter((line) => !line.unavailable)
+  const unavailable = lines.filter((line) => line.unavailable)
+
+  // Regroupement par boutique
+  const byVendor = new Map<number, { name: string; lines: CartLine[] }>()
+  for (const line of lines) {
+    const group = byVendor.get(line.vendorId) ?? { name: line.vendorName, lines: [] }
+    group.lines.push(line)
+    byVendor.set(line.vendorId, group)
   }
 
-  const updateQuantity = (productId: string, newQuantity: number) => {
-    if (newQuantity < 1) return
-    setCartItems(
-      cartItems.map((item) =>
-        item.product.id === productId
-          ? { ...item, quantity: Math.min(newQuantity, item.product.stock) }
-          : item
-      )
+  // Sous-totaux par devise
+  const subtotals = available.reduce<Partial<Record<Currency, number>>>((totals, line) => {
+    totals[line.currency] = (totals[line.currency] ?? 0) + line.price * line.quantity
+    return totals
+  }, {})
+
+  const itemCount = available.reduce((sum, line) => sum + line.quantity, 0)
+
+  function checkout() {
+    router.push(user ? "/commander" : "/connexion?redirect=/commander")
+  }
+
+  if (!ready) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <Header />
+        <main className="flex-1" />
+        <Footer />
+      </div>
     )
   }
 
-  const removeItem = (productId: string) => {
-    setCartItems(cartItems.filter((item) => item.product.id !== productId))
-  }
-
-  const subtotal = cartItems.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0
-  )
-  const deliveryFee = 2500
-  const serviceFee = 1500
-  const total = subtotal + deliveryFee + serviceFee
-
-  // Group items by vendor
-  const itemsByVendor = cartItems.reduce((groups, item) => {
-    const vendorId = item.product.vendor.id
-    if (!groups[vendorId]) {
-      groups[vendorId] = {
-        vendor: item.product.vendor,
-        items: [],
-      }
-    }
-    groups[vendorId].items.push(item)
-    return groups
-  }, {} as Record<string, { vendor: typeof products[0]["vendor"]; items: CartItem[] }>)
-
-  if (cartItems.length === 0) {
+  if (lines.length === 0) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <Header cartItemCount={0} />
-        <main className="flex-1 flex items-center justify-center">
+        <Header />
+        <main className="flex-1 flex items-center justify-center px-4">
           <div className="text-center">
-            <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-muted">
+            <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-muted mt-4">
               <ShoppingBag className="h-12 w-12 text-muted-foreground" />
             </div>
             <h1 className="text-2xl font-bold text-foreground">Votre panier est vide</h1>
-            <p className="text-muted-foreground mt-2 max-w-sm mx-auto">
-              Decouvrez nos produits et ajoutez-les a votre panier pour passer commande.
+            <p className="mx-auto mt-2 max-w-sm text-muted-foreground">
+              Découvrez nos produits et ajoutez-les à votre panier pour passer commande.
             </p>
-            <Link href="/produits">
+            <Link href="/produits" className="mb-4">
               <Button className="mt-6 gap-2">
                 <ShoppingBag className="h-4 w-4" />
                 Parcourir les produits
@@ -97,104 +88,88 @@ export default function CartPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header cartItemCount={cartItems.length} />
+      <Header />
 
       <main className="flex-1">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-          <h1 className="text-3xl font-bold text-foreground mb-8">Mon panier</h1>
+          <h1 className="mb-8 text-3xl font-bold text-foreground">Mon panier</h1>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Cart Items */}
-            <div className="lg:col-span-2 space-y-6">
-              {Object.values(itemsByVendor).map(({ vendor, items }) => (
-                <Card key={vendor.id}>
+          {unavailable.length > 0 && (
+            <p role="alert" className="mb-6 flex items-center gap-2 rounded-md border border-warning/50 bg-warning/10 p-3 text-sm">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              {unavailable.length} produit{unavailable.length > 1 ? "s ne sont" : " n'est"} plus disponible
+              {unavailable.length > 1 ? "s" : ""} : {unavailable.length > 1 ? "ils ne seront pas commandés" : "il ne sera pas commandé"}.
+            </p>
+          )}
+
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+            {/* Articles par boutique */}
+            <div className="space-y-6 lg:col-span-2">
+              {[...byVendor.entries()].map(([vendorId, group]) => (
+                <Card key={vendorId}>
                   <CardHeader className="pb-4">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                         <Store className="h-5 w-5" />
                       </div>
-                      <div>
-                        <CardTitle className="text-lg">{vendor.businessName}</CardTitle>
-                        <p className="text-sm text-muted-foreground flex items-center gap-1">
-                          <MapPin className="h-3 w-3" />
-                          {vendor.businessAddress.city}
-                        </p>
-                      </div>
+                      <Link href={`/vendeurs/${vendorId}`}>
+                        <CardTitle className="text-lg hover:text-primary">{group.name}</CardTitle>
+                      </Link>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    {items.map((item, index) => (
-                      <div key={item.product.id}>
+                    {group.lines.map((line, index) => (
+                      <div key={line.productId} className={line.unavailable ? "opacity-50" : ""}>
                         {index > 0 && <Separator className="mb-4" />}
                         <div className="flex gap-4">
-                          <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
-                            <Image
-                              src={item.product.images[0] || "/placeholder.svg"}
-                              alt={item.product.name}
-                              fill
-                              className="object-cover"
-                            />
+                          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-24 sm:w-24">
+                            {line.image && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={line.image} alt={line.name} className="h-full w-full object-cover" />
+                            )}
                           </div>
-                          <div className="flex-1 min-w-0">
+                          <div className="min-w-0 flex-1">
                             <Link
-                              href={`/produits/${item.product.id}`}
-                              className="font-medium text-foreground hover:text-primary transition-colors line-clamp-1"
+                              href={`/produits/${line.productId}`}
+                              className="line-clamp-2 font-medium text-foreground transition-colors hover:text-primary"
                             >
-                              {item.product.name}
+                              {line.name}
                             </Link>
-                            <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
-                              {item.product.description}
+                            <p className="mt-2 text-lg font-semibold text-primary">
+                              {formatMoney(line.price, line.currency)}
                             </p>
-                            <p className="text-lg font-semibold text-primary mt-2">
-                              {formatPrice(item.product.price)}
-                            </p>
+                            {line.unavailable && <p className="text-sm text-destructive">Plus disponible</p>}
                           </div>
                           <div className="flex flex-col items-end gap-2">
                             <Button
-                              variant="ghost"
-                              size="icon"
+                              variant="ghost" size="icon"
                               className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                              onClick={() => removeItem(item.product.id)}
+                              onClick={() => remove(line.productId)}
+                              aria-label="Retirer du panier"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
-                            <div className="flex items-center gap-1">
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                className="h-8 w-8 bg-transparent"
-                                onClick={() =>
-                                  updateQuantity(item.product.id, item.quantity - 1)
-                                }
-                                disabled={item.quantity <= 1}
-                              >
-                                <Minus className="h-3 w-3" />
-                              </Button>
-                              <Input
-                                type="number"
-                                min={1}
-                                max={item.product.stock}
-                                value={item.quantity}
-                                onChange={(e) =>
-                                  updateQuantity(
-                                    item.product.id,
-                                    parseInt(e.target.value) || 1
-                                  )
-                                }
-                                className="h-8 w-14 text-center"
-                              />
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                className="h-8 w-8 bg-transparent"
-                                onClick={() =>
-                                  updateQuantity(item.product.id, item.quantity + 1)
-                                }
-                                disabled={item.quantity >= item.product.stock}
-                              >
-                                <Plus className="h-3 w-3" />
-                              </Button>
-                            </div>
+                            {!line.unavailable && (
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="outline" size="icon" className="h-8 w-8 bg-transparent"
+                                  onClick={() => setQuantity(line.productId, line.quantity - 1)}
+                                  disabled={line.quantity <= 1}
+                                  aria-label="Moins"
+                                >
+                                  <Minus className="h-3 w-3" />
+                                </Button>
+                                <span className="w-8 text-center text-sm font-medium">{line.quantity}</span>
+                                <Button
+                                  variant="outline" size="icon" className="h-8 w-8 bg-transparent"
+                                  onClick={() => setQuantity(line.productId, line.quantity + 1)}
+                                  disabled={line.quantity >= line.stock}
+                                  aria-label="Plus"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -202,47 +177,54 @@ export default function CartPage() {
                   </CardContent>
                 </Card>
               ))}
+              <div className="flex justify-center pt-2 sm:justify-start">
+                <Link href="/produits">
+                  <Button variant="outline" className="gap-2 bg-transparent">
+                    <ArrowLeft className="h-4 w-4" />
+                    Continuer mes achats
+                  </Button>
+                </Link>
+              </div>
             </div>
 
-            {/* Order Summary */}
+            {/* Résumé */}
             <div>
               <Card className="sticky top-24">
                 <CardHeader>
-                  <CardTitle>Resume de la commande</CardTitle>
+                  <CardTitle>Résumé</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
+                    {(Object.entries(subtotals) as [Currency, number][]).map(([currency, amount]) => (
+                      <div key={currency} className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Sous-total en {currency === "CDF" ? "francs" : "dollars"}</span>
+                        <span className="font-medium">{formatMoney(amount, currency)}</span>
+                      </div>
+                    ))}
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">
-                        Sous-total ({cartItems.length} article{cartItems.length > 1 ? "s" : ""})
-                      </span>
-                      <span className="font-medium">{formatPrice(subtotal)}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Frais de livraison</span>
-                      <span className="font-medium">{formatPrice(deliveryFee)}</span>
+                      <span className="text-muted-foreground">Livraison</span>
+                      <span className="text-muted-foreground">selon votre adresse</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Frais de service</span>
-                      <span className="font-medium">{formatPrice(serviceFee)}</span>
+                      <span className="text-muted-foreground">à l'étape suivante</span>
                     </div>
                   </div>
                   <Separator />
-                  <div className="flex justify-between">
-                    <span className="font-semibold">Total</span>
-                    <span className="text-xl font-bold text-primary">
-                      {formatPrice(total)}
-                    </span>
-                  </div>
-                  <Link href="/commander" className="block">
-                    <Button className="w-full gap-2" size="lg">
-                      Passer la commande
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                  <p className="text-xs text-center text-muted-foreground">
-                    Paiement a la livraison en especes ou mobile money
+                  <p className="text-sm text-muted-foreground">
+                    {itemCount} article{itemCount > 1 ? "s" : ""}. Le total exact, livraison comprise, s'affiche avant le paiement.
                   </p>
+                  <Button className="w-full gap-2" size="lg" onClick={checkout} disabled={available.length === 0}>
+                    Passer la commande
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                                    <Link
+                    href="/produits"
+                    className="block text-center text-sm font-medium text-primary hover:underline"
+                  >
+                    Continuer mes achats
+                  </Link>
+                  <p className="text-center text-xs text-muted-foreground">Paiement Mobile Money ou espèces à la livraison</p>
                 </CardContent>
               </Card>
             </div>

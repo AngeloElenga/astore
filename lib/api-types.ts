@@ -173,3 +173,30 @@ export interface AppNotification {
   read: boolean
   createdAt: string
 }
+
+export interface HomeFeed {
+  forYou: Product[]
+  nearYou: Product[]
+  popular: Product[]
+  recentlyViewed: Product[]
+  needsPreferences: boolean
+}
+
+export type ProductFilterKey =
+  | 'search' | 'category' | 'vendor' | 'currency' | 'min_price' | 'max_price'
+  | 'in_stock' | 'min_rating' | 'lat' | 'lng' | 'radius_km' | 'sort' | 'page'
+
+export type ProductFilterValues = Partial<Record<ProductFilterKey, string>>
+
+export interface ReviewItem { id: number; score: number; comment: string | null; author: string; createdAt: string }
+
+export interface VendorPublic {
+  id: number
+  businessName: string
+  description: string | null
+  city: string
+  district: string | null
+  rating: Rating
+  productsCount: number
+  reviews: { score: number; comment: string | null; author: string; createdAt: string }[]
+}

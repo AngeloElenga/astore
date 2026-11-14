@@ -1,96 +1,102 @@
+import Link from "next/link"
+import { ArrowRight, Sparkles } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
 import { HeroSection } from "@/components/home/hero-section"
 import { StatsSection } from "@/components/home/stats-section"
 import { HowItWorks } from "@/components/home/how-it-works"
 import { CTASection } from "@/components/home/cta-section"
+import { ProductSection } from "@/components/home/product-section"
+import { NearbyProducts } from "@/components/home/nearby-products"
 import { CategoryCard } from "@/components/products/category-card"
-import { ProductCard } from "@/components/products/product-card"
-import { categories, products } from "@/lib/mock-data"
 import { Button } from "@/components/ui/button"
-import { ArrowRight } from "lucide-react"
-import Link from "next/link"
+import { toLegacyCategory } from "@/lib/adapters"
+import { getCategories, getHome } from "@/lib/server/catalog"
 
-export default function HomePage() {
-  const featuredProducts = products.slice(0, 4)
+export default async function HomePage() {
+  const [home, categories] = await Promise.all([getHome(), getCategories()])
 
   return (
     <div className="min-h-screen flex flex-col">
-      <Header cartItemCount={2} />
-      
+      {/* Le panier sera branché à l'étape suivante */}
+      <Header cartItemCount={0} />
+
       <main className="flex-1">
-        {/* Hero Section */}
         <HeroSection />
 
-        {/* Stats Section */}
         <StatsSection />
 
-        {/* Categories Section */}
-        <section className="py-16 bg-background">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
-                  Categories populaires
-                </h2>
-                <p className="mt-2 text-muted-foreground">
-                  Explorez nos differentes categories de produits
-                </p>
-              </div>
-              <Link href="/categories" className="hidden sm:block">
-                <Button variant="ghost" className="gap-2">
-                  Voir tout
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
+        {/* Invitation à choisir ses catégories (personne connectée, sans préférences) */}
+        {home.needsPreferences && (
+          <section className="bg-primary/5 py-6">
+            <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
+              <p className="flex items-center gap-2 text-foreground">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Choisissez vos catégories préférées pour des suggestions faites pour vous.
+              </p>
+              <Link href="/compte/preferences">
+                <Button size="sm">Choisir mes catégories</Button>
               </Link>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-              {categories.map((category) => (
-                <CategoryCard key={category.id} category={category} />
-              ))}
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
 
-        {/* Featured Products Section */}
-        <section className="py-16 bg-muted/30">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
-                  Produits en vedette
-                </h2>
-                <p className="mt-2 text-muted-foreground">
-                  Decouvrez les produits les plus populaires du moment
-                </p>
+        {/* Catégories */}
+        {categories.length > 0 && (
+          <section className="py-16 bg-background">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+              <div className="flex items-center justify-between mb-8">
+                <div>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Catégories populaires</h2>
+                  <p className="mt-2 text-muted-foreground">Explorez nos différentes catégories de produits</p>
+                </div>
+                <Link href="/categories" className="hidden sm:block">
+                  <Button variant="ghost" className="gap-2">
+                    Voir tout
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
               </div>
-              <Link href="/produits" className="hidden sm:block">
-                <Button variant="ghost" className="gap-2">
-                  Voir tout
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+                {categories.slice(0, 6).map((category) => (
+                  <CategoryCard key={category.id} category={toLegacyCategory(category)} />
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {featuredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-            <div className="mt-8 text-center sm:hidden">
-              <Link href="/produits">
-                <Button variant="outline" className="gap-2 bg-transparent">
-                  Voir tous les produits
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
 
-        {/* How It Works Section */}
+        <ProductSection
+          title="Pour vous"
+          description="Sélectionnés selon vos goûts et vos visites"
+          products={home.forYou}
+          href="/produits"
+          muted
+        />
+
+        <ProductSection
+          title="Récemment vus"
+          description="Reprenez là où vous vous êtes arrêté"
+          products={home.recentlyViewed}
+        />
+
+        <NearbyProducts />
+
+        <ProductSection
+          title="Populaires"
+          description="Les produits les plus commandés en ce moment"
+          products={home.popular}
+          href="/produits"
+          muted
+          empty={
+            <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+              Aucun produit pour le moment. Revenez bientôt !
+            </p>
+          }
+        />
+
         <HowItWorks />
 
-        {/* CTA Section */}
         <CTASection />
       </main>
 

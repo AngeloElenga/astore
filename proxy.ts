@@ -10,7 +10,8 @@ const RULES: [prefix: string, roles: string[]][] = [
   ['/vendeur', ['vendeur']],
   ['/livreur', ['livreur']], // TODO: vérifier si c'est bien 'livreur' ou 'livreur' dans le cookie
   ['/compte', ALL],
-  ['/suivi', ALL],
+  ['/suivi', ['client']],
+  ['/commander', ['client']],
 ]
 
 /** Redirection rapide. La vraie sécurité reste dans Laravel, qui vérifie chaque requête. */
@@ -36,5 +37,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/vendeur/:path*', '/livreur/:path*', '/compte/:path*', '/suivi/:path*'],
+  matcher: ['/admin/:path*', '/vendeur/:path*', '/livreur/:path*', '/compte/:path*', '/suivi/:path*', '/commander/:path*'],
 } 

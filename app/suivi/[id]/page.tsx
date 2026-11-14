@@ -1,371 +1,389 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { use } from "react"
+import { use, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import {
+  AlertTriangle, CheckCircle2, ChevronLeft, Clock, Download, KeyRound, Loader2, MapPin, Navigation, Package,
+  Phone, Store, Truck, User, XCircle,
+} from "lucide-react"
+import { toast } from "sonner"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
-import { orders, deliveries } from "@/lib/mock-data"
+import { RatingForm } from "@/components/account/rating-form"
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import {
-  Clock,
-  CheckCircle2,
-  Package,
-  Truck,
-  MapPin,
-  Phone,
-  User,
-  ChevronLeft,
-  Navigation,
-} from "lucide-react"
+import { api, ApiError, fileUrl } from "@/lib/api"
+import type { Order, OrderStatus } from "@/lib/api-types"
+import { formatMoney } from "@/lib/format"
+import { ORDER_STATUS, PAYMENT_STATUS, TRAFFIC, formatDateTime, formatTime } from "@/lib/labels"
 
-interface TrackingPageProps {
-  params: Promise<{ id: string }>
-}
-
-const statusSteps = [
-  { key: "en_attente", label: "En attente", icon: Clock },
-  { key: "acceptee", label: "Acceptee", icon: CheckCircle2 },
-  { key: "en_preparation", label: "En preparation", icon: Package },
-  { key: "en_livraison", label: "En livraison", icon: Truck },
-  { key: "livree", label: "Livree", icon: CheckCircle2 },
+const STEPS: { key: OrderStatus; label: string; icon: typeof Clock; hint: string }[] = [
+  { key: "en_attente", label: "Commande reçue", icon: Clock, hint: "En attente de la boutique" },
+  { key: "acceptee", label: "Acceptée", icon: CheckCircle2, hint: "La boutique a accepté votre commande" },
+  { key: "en_preparation", label: "En préparation", icon: Package, hint: "Votre colis est en préparation" },
+  { key: "prete", label: "Prête", icon: Store, hint: "Un livreur va récupérer votre colis" },
+  { key: "en_livraison", label: "En livraison", icon: Truck, hint: "Votre livreur est en route" },
+  { key: "livree", label: "Livrée", icon: CheckCircle2, hint: "Commande remise" },
 ]
 
-export default function TrackingPage({ params }: TrackingPageProps) {
+export default function TrackingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
-  const [driverPosition, setDriverPosition] = useState({ lat: 5.355, lng: -3.995 })
+  const [order, setOrder] = useState<Order | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
 
-  const order = orders.find((o) => o.id === id)
-  const delivery = deliveries.find((d) => d.order.id === id)
-
-  // Simulate driver movement
-  useEffect(() => {
-    if (order?.status === "en_livraison" && delivery) {
-      const interval = setInterval(() => {
-        setDriverPosition((prev) => ({
-          lat: prev.lat + (Math.random() - 0.5) * 0.001,
-          lng: prev.lng + (Math.random() - 0.5) * 0.001,
-        }))
-      }, 3000)
-      return () => clearInterval(interval)
+  const load = useCallback(async () => {
+    try {
+      setOrder(await api.get<Order>(`/orders/${id}`))
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 404 || error.status === 403)) setMissing(true)
     }
-  }, [order?.status, delivery])
+  }, [id])
 
-  if (!order) {
+  const finished = order?.status === "livree" || order?.status === "annulee"
+
+  // Rafraîchissement toutes les 10 secondes tant que la commande avance
+  useEffect(() => {
+    load()
+    if (finished) return
+
+    const timer = setInterval(load, 10000)
+    return () => clearInterval(timer)
+  }, [load, finished])
+
+  async function cancel() {
+    setCancelling(true)
+    try {
+      setOrder(await api.post<Order>(`/orders/${id}/cancel`, {}))
+      toast.success("Commande annulée. Si vous aviez payé, le remboursement est en cours.")
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Annulation impossible.")
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  if (missing) {
     return (
-      <div className="min-h-screen flex flex-col bg-background">
-        <Header />
-        <main className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-foreground">Commande non trouvee</h1>
-            <p className="text-muted-foreground mt-2">
-              Cette commande n&apos;existe pas ou a ete supprimee.
-            </p>
-            <Link href="/compte/commandes">
-              <Button className="mt-4">Voir mes commandes</Button>
-            </Link>
-          </div>
-        </main>
-        <Footer />
-      </div>
+      <Page>
+        <div className="py-16 text-center">
+          <h1 className="text-2xl font-bold text-foreground">Commande introuvable</h1>
+          <p className="mt-2 text-muted-foreground">Cette commande n'existe pas ou n'est pas la vôtre.</p>
+          <Link href="/compte/commandes"><Button className="mt-4">Voir mes commandes</Button></Link>
+        </div>
+      </Page>
     )
   }
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("fr-FR").format(price) + " FCFA"
+  if (!order) {
+    return <Page><Loader2 className="mx-auto my-16 h-8 w-8 animate-spin text-muted-foreground" /></Page>
   }
 
-  const formatDate = (date: Date) => {
-    return new Intl.DateTimeFormat("fr-FR", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(date)
-  }
-
-  const getCurrentStepIndex = () => {
-    return statusSteps.findIndex((step) => step.key === order.status)
-  }
-
-  const getStatusBadgeVariant = (status: string) => {
-    switch (status) {
-      case "en_attente":
-        return "secondary"
-      case "acceptee":
-      case "en_preparation":
-        return "default"
-      case "en_livraison":
-        return "default"
-      case "livree":
-        return "default"
-      case "annulee":
-        return "destructive"
-      default:
-        return "secondary"
-    }
-  }
-
-  const currentStepIndex = getCurrentStepIndex()
+  const currentIndex = STEPS.findIndex((s) => s.key === order.status)
+  const reachedAt = (status: OrderStatus) => [...(order.statusHistory ?? [])].reverse().find((h) => h.status === status)?.at
+  const cancelNote = [...(order.statusHistory ?? [])].reverse().find((h) => h.status === "annulee")?.note
+  const delivery = order.delivery
+  const position = delivery?.currentLocation
+  const amount = order.chargeAmount ?? order.total
+  const payCurrency = order.paymentCurrency ?? order.currency
+  const canCancel = order.status === "en_attente" && order.paymentStatus !== "unpaid"
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <Header cartItemCount={2} />
+    <Page>
+      <nav className="mb-6">
+        <Link href="/compte/commandes" className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <ChevronLeft className="h-4 w-4" />
+          Retour aux commandes
+        </Link>
+      </nav>
 
-      <main className="flex-1">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-          {/* Breadcrumb */}
-          <nav className="mb-6">
-            <Link
-              href="/compte/commandes"
-              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Retour aux commandes
-            </Link>
-          </nav>
+      <div className="flex flex-col gap-8 lg:flex-row">
+        <div className="flex-1 space-y-6">
+          {/* En-tête */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle className="text-xl">Commande {order.orderNumber}</CardTitle>
+                  <p className="mt-1 text-sm text-muted-foreground">Passée le {formatDateTime(order.createdAt)} · {order.vendor?.name}</p>
+                </div>
+                <Badge variant={order.status === "annulee" ? "destructive" : "default"} className="self-start sm:self-auto">
+                  {ORDER_STATUS[order.status]}
+                </Badge>
+              </div>
+            </CardHeader>
+          </Card>
 
-          <div className="flex flex-col lg:flex-row gap-8">
-            {/* Main Content */}
-            <div className="flex-1 space-y-6">
-              {/* Order Header */}
-              <Card>
-                <CardHeader>
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                      <CardTitle className="text-xl">
-                        Commande {order.orderNumber}
-                      </CardTitle>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        Passee le {formatDate(order.createdAt)}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={getStatusBadgeVariant(order.status)}
-                      className="self-start sm:self-auto"
-                    >
-                      {statusSteps.find((s) => s.key === order.status)?.label ||
-                        order.status}
-                    </Badge>
-                  </div>
-                </CardHeader>
-              </Card>
+          {/* Annulée */}
+          {order.status === "annulee" && (
+            <Card className="border-destructive/50">
+              <CardContent className="flex items-start gap-3 p-6">
+                <XCircle className="h-5 w-5 shrink-0 text-destructive" />
+                <div className="text-sm">
+                  <p className="font-medium text-foreground">Cette commande a été annulée.</p>
+                  {cancelNote && <p className="mt-1 text-muted-foreground">Motif : {cancelNote}</p>}
+                  {order.paymentStatus === "refunded" && (
+                    <p className="mt-1 text-muted-foreground">Le remboursement a été envoyé sur votre mobile money.</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
-              {/* Status Timeline */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Suivi de la commande</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="relative">
-                    {/* Progress Line */}
-                    <div className="absolute left-[15px] top-0 bottom-0 w-0.5 bg-border" />
-                    <div
-                      className="absolute left-[15px] top-0 w-0.5 bg-primary transition-all"
-                      style={{
-                        height: `${(currentStepIndex / (statusSteps.length - 1)) * 100}%`,
-                      }}
-                    />
+          {/* Code de livraison */}
+          {order.deliveryCode && ["acceptee", "en_preparation", "prete", "en_livraison"].includes(order.status) && (
+            <Card className="border-primary/40 bg-primary/5">
+              <CardContent className="space-y-3 p-6">
+                <p className="flex items-center gap-2 font-medium text-foreground"><KeyRound className="h-5 w-5 text-primary" />Votre code de livraison</p>
+                <p className="text-center text-4xl font-bold tracking-[0.4em] text-primary">{order.deliveryCode}</p>
+                <p className="flex items-start gap-2 text-sm text-foreground">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                  <span>Ne donnez ce code au livreur <strong>qu'après</strong> avoir reçu et vérifié votre colis.</span>
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
-                    {/* Steps */}
-                    <div className="space-y-6">
-                      {statusSteps.map((step, index) => {
-                        const isCompleted = index <= currentStepIndex
-                        const isCurrent = index === currentStepIndex
-                        const Icon = step.icon
+          {/* Étapes */}
+          {order.status !== "annulee" && (
+            <Card>
+              <CardHeader><CardTitle>Suivi de la commande</CardTitle></CardHeader>
+              <CardContent>
+                <div className="relative">
+                  <div className="absolute bottom-4 left-[15px] top-4 w-0.5 bg-border" />
+                  <div
+                    className="absolute left-[15px] top-4 w-0.5 bg-primary transition-all"
+                    style={{ height: `calc(${(Math.max(currentIndex, 0) / (STEPS.length - 1)) * 100}% - 2rem)` }}
+                  />
+                  <div className="space-y-6">
+                    {STEPS.map((step, index) => {
+                      const done = index <= currentIndex
+                      const current = index === currentIndex
+                      const Icon = step.icon
+                      const at = reachedAt(step.key)
 
-                        return (
-                          <div key={step.key} className="relative flex gap-4">
-                            <div
-                              className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                                isCompleted
-                                  ? "bg-primary text-primary-foreground"
-                                  : "bg-muted text-muted-foreground"
-                              } ${isCurrent ? "ring-4 ring-primary/20" : ""}`}
-                            >
-                              <Icon className="h-4 w-4" />
-                            </div>
-                            <div className="flex-1 pt-1">
-                              <p
-                                className={`font-medium ${
-                                  isCompleted
-                                    ? "text-foreground"
-                                    : "text-muted-foreground"
-                                }`}
-                              >
-                                {step.label}
-                              </p>
-                              {isCurrent && order.status === "en_livraison" && (
-                                <p className="text-sm text-muted-foreground mt-1">
-                                  Votre livreur est en route
-                                </p>
-                              )}
-                            </div>
+                      return (
+                        <div key={step.key} className="relative flex gap-4">
+                          <div className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                            done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                          } ${current ? "ring-4 ring-primary/20" : ""}`}>
+                            <Icon className="h-4 w-4" />
                           </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* GPS Map Placeholder */}
-              {order.status === "en_livraison" && delivery && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Navigation className="h-5 w-5 text-primary" />
-                      Suivi GPS en temps reel
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="relative aspect-video bg-muted rounded-lg overflow-hidden">
-                      {/* Map placeholder */}
-                      <div className="absolute inset-0 flex items-center justify-center bg-accent/5">
-                        <div className="text-center">
-                          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-                            <MapPin className="h-8 w-8" />
+                          <div className="flex flex-1 items-start justify-between gap-2 pt-1">
+                            <div>
+                              <p className={`font-medium ${done ? "text-foreground" : "text-muted-foreground"}`}>{step.label}</p>
+                              {current && <p className="mt-1 text-sm text-muted-foreground">
+                                {step.key === "en_livraison" && delivery?.status === "arrivee" ? "Votre livreur est arrivé : sortez récupérer votre colis" : step.hint}
+                              </p>}
+                            </div>
+                            {at && <span className="text-xs text-muted-foreground">{formatTime(at)}</span>}
                           </div>
-                          <p className="text-lg font-medium text-foreground">
-                            Carte GPS
-                          </p>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            Position du livreur: {driverPosition.lat.toFixed(4)}, {driverPosition.lng.toFixed(4)}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-2">
-                            Mise a jour automatique toutes les 3 secondes
-                          </p>
                         </div>
-                      </div>
-                    </div>
-                    {order.estimatedDelivery && (
-                      <div className="mt-4 flex items-center justify-center gap-2 text-sm">
-                        <Clock className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-muted-foreground">
-                          Arrivee estimee:{" "}
-                        </span>
-                        <span className="font-medium text-foreground">
-                          {formatDate(order.estimatedDelivery)}
-                        </span>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
+                      )
+                    })}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
-              {/* Driver Info */}
-              {order.driver && order.status === "en_livraison" && (
+          {/* Carte et heure d'arrivée */}
+          {order.status === "en_livraison" && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Navigation className="h-5 w-5 text-primary" />Position du livreur</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {position ? (
+                  <>
+                    <MapEmbed latitude={position.latitude} longitude={position.longitude} />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                      <span>Mise à jour : {position.updatedAt ? formatTime(position.updatedAt) : "—"}</span>
+                      <a
+                        href={`https://www.google.com/maps?q=${position.latitude},${position.longitude}`}
+                        target="_blank" rel="noopener noreferrer"
+                        className="font-medium text-primary hover:underline"
+                      >
+                        Ouvrir dans Google Maps
+                      </a>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">La position du livreur apparaîtra dès qu'il la partagera.</p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
+                  {order.estimatedDelivery && (
+                    <span className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-muted-foreground" />
+                      Arrivée estimée : <strong>{formatTime(order.estimatedDelivery)}</strong>
+                    </span>
+                  )}
+                  {order.traffic.level && (
+                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${TRAFFIC[order.traffic.level].className}`}>
+                      {TRAFFIC[order.traffic.level].label}
+                    </span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Livreur */}
+          {order.driver && ["prete", "en_livraison"].includes(order.status) && (
+            <Card>
+              <CardHeader><CardTitle>Votre livreur</CardTitle></CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-4">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <User className="h-7 w-7" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-semibold text-foreground">{order.driver.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {delivery?.driver?.vehicleType ? `À ${delivery.driver.vehicleType}` : "Livreur vérifié"}
+                      {order.driver.rating?.count ? ` · ${order.driver.rating.average?.toFixed(1)} ★` : ""}
+                    </p>
+                  </div>
+                  {order.driver.phone && (
+                    <a href={`tel:+${order.driver.phone}`}>
+                      <Button variant="outline" size="sm" className="gap-2 bg-transparent"><Phone className="h-4 w-4" />Appeler</Button>
+                    </a>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Après la livraison */}
+          {order.status === "livree" && (
+            <>
+              {delivery?.hasProofPhoto && (
                 <Card>
-                  <CardHeader>
-                    <CardTitle>Votre livreur</CardTitle>
-                  </CardHeader>
+                  <CardHeader><CardTitle className="text-base">Photo de la remise</CardTitle></CardHeader>
                   <CardContent>
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <User className="h-7 w-7" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="font-semibold text-foreground">
-                          {order.driver.name}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {order.driver.vehicleType} - {order.driver.licensePlate}
-                        </p>
-                      </div>
-                      <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-                        <Phone className="h-4 w-4" />
-                        Appeler
-                      </Button>
-                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={fileUrl(`/orders/${order.id}/proof-photo`)} alt="Photo de la remise du colis" className="max-h-80 rounded-lg object-contain" />
                   </CardContent>
                 </Card>
               )}
-            </div>
+              <RatingForm orderId={order.id} items={order.items ?? []} />
+            </>
+          )}
+        </div>
 
-            {/* Sidebar - Order Details */}
-            <div className="w-full lg:w-80 space-y-6">
-              {/* Delivery Address */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Adresse de livraison</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-start gap-3">
-                    <MapPin className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-foreground">
-                        {order.deliveryAddress.label}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {order.deliveryAddress.street}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {order.deliveryAddress.city}, {order.deliveryAddress.country}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+        {/* Colonne de droite */}
+        <div className="w-full space-y-6 lg:w-80">
+          <Card>
+            <CardHeader><CardTitle className="text-base">Adresse de livraison</CardTitle></CardHeader>
+            <CardContent>
+              <div className="flex items-start gap-3">
+                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+                <div className="text-sm">
+                  <p className="text-foreground">{order.deliveryAddress.street}</p>
+                  <p className="text-muted-foreground">
+                    {[order.deliveryAddress.district, order.deliveryAddress.city].filter(Boolean).join(", ")}
+                  </p>
+                  {order.notes && <p className="mt-2 italic text-muted-foreground">« {order.notes} »</p>}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-              {/* Order Items */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">
-                    Articles ({order.items.length})
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {order.items.map((item) => (
-                    <div key={item.product.id} className="flex justify-between text-sm">
-                      <div>
-                        <p className="font-medium text-foreground line-clamp-1">
-                          {item.product.name}
-                        </p>
-                        <p className="text-muted-foreground">
-                          Qte: {item.quantity}
-                        </p>
-                      </div>
-                      <p className="font-medium text-foreground">
-                        {formatPrice(item.total)}
-                      </p>
-                    </div>
-                  ))}
-                  <Separator />
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Sous-total</span>
-                      <span>{formatPrice(order.subtotal)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Livraison</span>
-                      <span>{formatPrice(order.deliveryFee)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Service</span>
-                      <span>{formatPrice(order.serviceFee)}</span>
-                    </div>
+          <Card>
+            <CardHeader><CardTitle className="text-base">Articles ({order.items?.length ?? 0})</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              {order.items?.map((item) => (
+                <div key={item.id} className="flex justify-between gap-2 text-sm">
+                  <div className="min-w-0">
+                    <Link href={`/produits/${item.productId}`} className="line-clamp-1 font-medium text-foreground hover:text-primary">{item.name}</Link>
+                    <p className="text-muted-foreground">Qté : {item.quantity}</p>
                   </div>
-                  <Separator />
-                  <div className="flex justify-between font-semibold">
-                    <span>Total</span>
-                    <span className="text-primary">{formatPrice(order.total)}</span>
-                  </div>
-                </CardContent>
-              </Card>
+                  <p className="shrink-0 font-medium text-foreground">{formatMoney(item.total, order.currency)}</p>
+                </div>
+              ))}
+              <Separator />
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between"><span className="text-muted-foreground">Sous-total</span><span>{formatMoney(order.subtotal, order.currency)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Livraison</span><span>{formatMoney(order.deliveryFee, order.currency)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Frais de service</span><span>{formatMoney(order.serviceFee, order.currency)}</span></div>
+              </div>
+              <Separator />
+              <div className="flex justify-between font-semibold">
+                <span>{order.paymentStatus === "cash_due" ? "À payer au livreur" : "Total payé"}</span>
+                <span className="text-primary">{formatMoney(amount, payCurrency)}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">{PAYMENT_STATUS[order.paymentStatus]}</p>
+            </CardContent>
+          </Card>
 
-              {/* Confirm Delivery Button */}
-              {order.status === "en_livraison" && (
-                <Button className="w-full" size="lg">
-                  Confirmer la reception
-                </Button>
-              )}
-            </div>
+          {/* Actions */}
+          <div className="space-y-2">
+            {order.paymentStatus === "unpaid" && order.status === "en_attente" && (
+              <Link href={`/commander/paiement/${order.checkoutId}`}><Button className="w-full">Finaliser le paiement</Button></Link>
+            )}
+
+            {order.paymentStatus !== "unpaid" && (
+              <a href={fileUrl(`/orders/${order.id}/receipt`)} download>
+                <Button variant="outline" className="w-full gap-2 bg-transparent"><Download className="h-4 w-4" />Télécharger le reçu</Button>
+              </a>
+            )}
+
+            {canCancel && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="ghost" className="w-full text-destructive hover:text-destructive" disabled={cancelling}>Annuler la commande</Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Annuler cette commande ?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Vous pouvez annuler tant que la boutique n'a pas accepté. Si vous avez payé par mobile money, vous serez remboursé.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Garder ma commande</AlertDialogCancel>
+                    <AlertDialogAction onClick={cancel}>Oui, annuler</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
           </div>
         </div>
-      </main>
+      </div>
+    </Page>
+  )
+}
 
+function Page({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      <Header />
+      <main className="flex-1">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">{children}</div>
+      </main>
       <Footer />
     </div>
+  )
+}
+
+/** Carte OpenStreetMap centrée sur une position, sans librairie. */
+function MapEmbed({ latitude, longitude }: { latitude: number; longitude: number }) {
+  const d = 0.008
+  const bbox = [longitude - d, latitude - d, longitude + d, latitude + d].join("%2C")
+
+  return (
+    <iframe
+      title="Position du livreur"
+      loading="lazy"
+      className="h-64 w-full rounded-lg border sm:h-80"
+      src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${latitude}%2C${longitude}`}
+    />
   )
 }

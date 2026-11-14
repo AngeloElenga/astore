@@ -26,7 +26,7 @@ export function Footer() {
   }
 
   return (
-    <footer className="bg-sidebar text-sidebar-foreground">
+    <footer className="bg-sidebar text-sidebar-foreground mt-4">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Main Footer */}
         <div className="py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">

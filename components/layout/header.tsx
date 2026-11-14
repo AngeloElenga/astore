@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { UserMenu } from "@/components/layout/user-menu"
 import { useAuth } from "@/components/providers/auth-provider"
+import { useCart } from "@/components/providers/cart-provider"
 
 interface HeaderProps {
   cartItemCount?: number
@@ -45,6 +46,8 @@ export function Header({ cartItemCount = 0 }: HeaderProps) {
       ]
     : []
 
+  const { count } = useCart();
+
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -54,8 +57,8 @@ export function Header({ cartItemCount = 0 }: HeaderProps) {
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
               <Truck className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="hidden sm:block text-xl font-bold text-foreground">
-              AStore
+            <span className="sm:block text-xl font-bold text-foreground">
+              {/* AStore */}
             </span>
           </Link>
 
@@ -92,9 +95,9 @@ export function Header({ cartItemCount = 0 }: HeaderProps) {
             <Link href="/panier">
               <Button variant="ghost" size="icon" className="relative">
                 <ShoppingCart className="h-5 w-5" />
-                {cartItemCount > 0 && (
+                {count > 0 && (
                   <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 flex items-center justify-center text-xs bg-primary text-primary-foreground">
-                    {cartItemCount}
+                    {count}
                   </Badge>
                 )}
                 <span className="sr-only">Panier</span>

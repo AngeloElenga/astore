@@ -36,6 +36,27 @@ async function request<T>(method: string, path: string, body?: Body): Promise<T>
       window.dispatchEvent(new Event('astore:unauthenticated'))
     }
 
+      if (!response.ok) {
+      // Session expirée
+      if (response.status === 401 && typeof window !== 'undefined' && !path.startsWith('/session/')) {
+        window.dispatchEvent(new Event('astore:unauthenticated'))
+      }
+
+      // Erreur serveur ou base de données (500, 502, 503...) : jamais afficher du SQL à l'utilisateur
+      const isServerError = response.status >= 500
+      const safeMessage = isServerError
+        ? 'Le serveur est temporairement indisponible. Vérifiez votre connexion ou réessayez.'
+        : (data?.message ?? 'Une erreur est survenue. Réessayez.')
+
+      throw new ApiError(
+        response.status,
+        safeMessage,
+        data?.code,
+        isServerError ? {} : (data?.errors ?? {}),
+        data,
+      )
+    }
+
     throw new ApiError(
       response.status,
       data?.message ?? 'Une erreur est survenue. Réessayez.',
@@ -73,3 +94,4 @@ export function query(params: Record<string, string | number | boolean | null | 
 export function fileUrl(path: string): string {
   return `/bff${path}`
 }
+
