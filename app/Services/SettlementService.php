@@ -18,6 +18,7 @@ class SettlementService
         private ExchangeRateService $fx,
         private Notifier $notifier,
         private PlatformSettings $settings,
+        private EmailNotifier $emails,
     ) {}
 
     /** Répartit l'argent d'une commande livrée. Idempotent : sans effet si déjà fait. */
@@ -80,6 +81,10 @@ class SettlementService
             }
 
             $order->update(['settled_at' => now(), 'payment_status' => OrderPaymentStatus::Paid]);
+
+            if ($isCash) { 
+                $this->emails->receipt($order->refresh()); 
+            }
         });
     }
 

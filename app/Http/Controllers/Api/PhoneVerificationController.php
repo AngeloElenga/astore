@@ -6,14 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Services\PhoneVerificationService;
 use App\Support\Phone;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class PhoneVerificationController extends Controller
 {
     public function send(Request $request, PhoneVerificationService $service)
     {
-        $service->send($request->user());
+        $data = $request->validate(['channel' => ['nullable', Rule::in(['whatsapp', 'sms'])]]);
 
-        return response()->json(['sent' => true]);
+        return response()->json(['sent' => true, 'channel' => $service->send($request->user(), $data['channel'] ?? null)]);
     }
 
     public function verify(Request $request, PhoneVerificationService $service)

@@ -21,7 +21,8 @@ class PaymentService
         private PaymentGateway $gateway,
         private OrderWorkflow $workflow,
         private LedgerService $ledger,
-        private Notifier $notifier
+        private Notifier $notifier,
+        private EmailNotifier $emails,
     ) {}
 
     /** Démarre (ou relance) un paiement mobile money pour un panier. */
@@ -139,6 +140,7 @@ class PaymentService
 
             foreach (Order::with('vendor')->where('checkout_id', $checkout->id)->get() as $order) {
                 $this->notifier->newOrder($order);
+                $this->emails->receipt($order);
             }
 
             $this->notifier->notify(

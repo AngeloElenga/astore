@@ -12,6 +12,7 @@ Schedule::command('payments:expire')->everyMinute()->withoutOverlapping();
 Schedule::command('payouts:process')->everyMinute()->withoutOverlapping();
 Schedule::command('whatsapp:send')->everyMinute()->withoutOverlapping();
 Schedule::command('astore:prune')->dailyAt('03:10');
+Schedule::command('reports:vendor-sales')->dailyAt('07:00');
 
 
 /* 

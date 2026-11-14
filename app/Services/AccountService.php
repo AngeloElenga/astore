@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Models\UserEvent;
 use App\Models\UserNotification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -54,6 +55,7 @@ class AccountService
             'preferredCategories' => $user->preferredCategories()->pluck('name')->all(),
             'browsingHistory'     => UserEvent::where('user_id', $user->id)->latest('id')->limit(1000)
                 ->get(['type', 'product_id', 'query', 'created_at'])->toArray(),
+            'favorites' => $user->favorites()->pluck('name')->all()
         ];
     }
 
@@ -82,6 +84,12 @@ class AccountService
             PasswordResetCode::where('user_id', $user->id)->delete();
             UserEvent::where('user_id', $user->id)->delete();
             DeviceToken::where('user_id', $user->id)->delete();
+
+            DB::table('favorites')->where('user_id', $user->id)->delete();
+
+            if ($user->avatar) {
+                Storage::disk('public')->delete($user->avatar);
+            }
 
             $user->forceFill([
                 'name'               => 'Compte supprimé',

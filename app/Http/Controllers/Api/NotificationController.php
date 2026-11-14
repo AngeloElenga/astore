@@ -8,15 +8,30 @@ use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
-    public function index(Request $request)
-    {
-        $items = UserNotification::where('user_id', $request->user()->id)
-            ->when($request->boolean('unread'), fn ($q) => $q->whereNull('read_at'))
-            ->latest('id')
-            ->paginate(20);
+        public function index(Request $request)
+        {
+            $items = UserNotification::where('user_id', $request->user()->id)
+                ->when($request->boolean('unread'), fn ($q) => $q->whereNull('read_at'))
+                ->latest('id')
+                ->paginate(20);
 
-        return response()->json($items->through(fn (UserNotification $n) => $this->format($n)));
-    }
+            return response()->json([
+                'data'  => $items->getCollection()->map(fn (UserNotification $n) => $this->format($n))->values(),
+                'links' => [
+                    'first' => $items->url(1),
+                    'last'  => $items->url($items->lastPage()),
+                    'prev'  => $items->previousPageUrl(),
+                    'next'  => $items->nextPageUrl(),
+                ],
+                'meta' => [
+                    'current_page' => $items->currentPage(),
+                    'last_page'    => $items->lastPage(),
+                    'per_page'     => $items->perPage(),
+                    'total'        => $items->total(),
+                ],
+            ]);
+        }
+
 
     /** Le frontend interroge cette route toutes les 30 secondes pour la pastille de la cloche. */
     public function unreadCount(Request $request)

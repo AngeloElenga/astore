@@ -8,12 +8,16 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\ImageService;
 use App\Services\LegalService;
+use App\Services\LoginCodeService;
 use App\Services\PhoneVerificationService;
 use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -40,6 +44,12 @@ class AuthController extends Controller
             app(PhoneVerificationService::class)->send($user);
         } catch (\Throwable $e) {
             // volontairement ignoré
+        }
+
+        try {
+            app(LoginCodeService::class)->send($user->phone);
+        } catch (\Throwable $e) {
+            report($e);
         }
 
         return response()->json([
@@ -87,5 +97,48 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Déconnecté.']);
+    }
+
+    public function requestLoginCode(Request $request, LoginCodeService $codes): JsonResponse
+    {
+        $data = $request->validate([
+            'phone'   => ['required', 'string', 'max:20'],
+            'channel' => ['nullable', Rule::in(['whatsapp', 'sms'])],
+        ]);
+
+        $codes->send($data['phone'], $data['channel'] ?? null);
+
+        return response()->json(['sent' => true]);
+    }
+
+    public function loginWithCode(Request $request, LoginCodeService $codes): JsonResponse
+    {
+        $data = $request->validate([
+            'phone' => ['required', 'string', 'max:20'],
+            'code'  => ['required', 'digits:6'],
+        ]);
+
+        $user = $codes->attempt($data['phone'], $data['code']);
+
+        return response()->json([
+            'user'  => new UserResource($user->load(['vendorProfile', 'driverProfile'])),
+            'token' => $user->createToken('auth_token')->plainTextToken,
+        ]);
+    }
+
+    public function updateAvatar(Request $request, ImageService $images): UserResource
+    {
+        $request->validate(['avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']]);
+
+        $user = $request->user();
+        $old  = $user->avatar;
+
+        $user->forceFill(['avatar' => $images->storeAvatar($request->file('avatar'), $user->id)])->save();
+
+        if ($old) {
+            Storage::disk('public')->delete($old);
+        }
+
+        return new UserResource($user->load(['vendorProfile', 'driverProfile']));
     }
 }

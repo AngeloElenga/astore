@@ -65,4 +65,10 @@ return [
         'red_ratio'            => 1.5,          // 50 % plus long : rouge
         'cache_minutes'        => 5,            // un même trajet n'est pas redemandé pendant 5 minutes
     ],
+
+    'otp' => [
+        'channel'       => 'whatsapp',   // canal principal des codes : whatsapp | sms
+        'fallback'      => true,         // si WhatsApp refuse le message, SMS automatique
+        'daily_sms_cap' => 500,          // au-delà, plus aucun SMS ce jour-là (anti-fraude)
+    ],
 ];

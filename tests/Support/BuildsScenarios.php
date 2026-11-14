@@ -15,6 +15,7 @@ use App\Services\PaymentService;
 use App\Whatsapp\WhatsAppGateway;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
+use App\Sms\SmsGateway;
 
 trait BuildsScenarios
 {
@@ -34,6 +35,7 @@ trait BuildsScenarios
         $user->is_active          = true;
         $user->phone_verified_at  = $verified ? now() : null;
         $user->whatsapp_opt_in_at = $optIn ? now() : null;
+        $user->email_verified_at = $verified ? now() : null;
         $user->save();
 
         return $user;
@@ -187,5 +189,13 @@ trait BuildsScenarios
     protected function confirmDelivery(int $deliveryId, Order $order): void
     {
         $this->postJson("/api/driver/deliveries/{$deliveryId}/confirm", ['code' => $order->delivery_code])->assertOk();
+    }
+
+    protected function fakeSms(): RecordingSmsGateway
+    {
+        $gateway = new RecordingSmsGateway();
+        $this->app->instance(SmsGateway::class, $gateway);
+
+        return $gateway;
     }
 }

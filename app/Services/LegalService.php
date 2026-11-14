@@ -12,6 +12,8 @@ class LegalService
 {
     public const TYPES = ['terms', 'privacy'];
 
+    public function __construct(private EmailNotifier $emails) {}
+
     /** Dernière version publiée de chaque document. */
     public function current(): Collection
     {
@@ -40,11 +42,18 @@ class LegalService
 
     public function acceptAll(User $user, ?string $ip): void
     {
+        $new = false;
+
         foreach ($this->current() as $document) {
-            LegalAcceptance::firstOrCreate(
+            $acceptance = LegalAcceptance::firstOrCreate(
                 ['user_id' => $user->id, 'legal_document_id' => $document->id],
                 ['ip' => $ip],
             );
+            $new = $new || $acceptance->wasRecentlyCreated;
+        }
+
+        if ($new) {
+            $this->emails->legalRecord($user);
         }
     }
 

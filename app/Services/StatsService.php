@@ -139,9 +139,10 @@ class StatsService
     {
         $rows = $orders->toBase()
             ->where('status', OrderStatus::Livree->value)
-            ->selectRaw(
-                'currency, COUNT(*) as orders, SUM(subtotal) as sales, SUM(service_fee) as service_fees, SUM(delivery_commission_amount) as delivery_commissions'
-                . 'SUM(delivery_fee) as delivery_fees, SUM(total) as total, SUM(commission_amount) as commissions'
+           ->selectRaw(
+                'currency, COUNT(*) as orders, SUM(subtotal) as sales, SUM(service_fee) as service_fees, '
+                . 'SUM(delivery_commission_amount) as delivery_commissions, SUM(delivery_fee) as delivery_fees, '
+                . 'SUM(total) as total, SUM(commission_amount) as commissions'
             )
             ->groupBy('currency')
             ->get()
@@ -199,5 +200,26 @@ class StatsService
             ->limit(5)
             ->get()
             ->all();
+    }
+
+    public function client(User $client): array
+    {
+        $orders = fn () => Order::query()->where('client_id', $client->id)->settled();
+
+        // Dépenses réelles : commandes livrées, dans la devise payée, remboursements déduits
+        $spent = $orders()->toBase()
+            ->where('status', OrderStatus::Livree->value)
+            ->selectRaw('COALESCE(payment_currency, currency) as paid_in, SUM(COALESCE(charge_amount, total) - refunded_amount) as amount')
+            ->groupBy('paid_in')
+            ->pluck('amount', 'paid_in');
+
+        return [
+            'ordersCount'    => $orders()->count(),
+            'inProgress'     => $orders()->whereNotIn('status', [OrderStatus::Livree->value, OrderStatus::Annulee->value])->count(),
+            'favoritesCount' => $client->favorites()->purchasable()->count(),
+            'spent'          => collect(Currency::cases())
+                ->mapWithKeys(fn (Currency $c) => [$c->value => round((float) $spent->get($c->value, 0), 2)])
+                ->all(),
+        ];
     }
 }

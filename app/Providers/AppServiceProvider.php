@@ -8,6 +8,8 @@ use App\Push\FakePushGateway;
 use App\Push\FcmPushGateway;
 use App\Push\NullPushGateway;
 use App\Push\PushGateway;
+use App\Sms\FakeSmsGateway;
+use App\Sms\SmsGateway;
 use App\Whatsapp\CloudWhatsAppGateway;
 use App\Whatsapp\FakeWhatsAppGateway;
 use App\Whatsapp\WhatsAppGateway;
@@ -54,6 +56,19 @@ class AppServiceProvider extends ServiceProvider
                     : new FakePushGateway(),
             };
         });
+
+        $this->app->bind(SmsGateway::class, function () {
+        $driver = config('services.sms.driver');
+
+        if ($driver === 'fake' && app()->isProduction()) {
+            throw new \RuntimeException('SMS simulé interdit en production : configurez un fournisseur.');
+        }
+
+        return match ($driver) {
+            'fake'  => new FakeSmsGateway(),
+            default => throw new \RuntimeException("Fournisseur SMS inconnu : {$driver}"),
+        };
+});
     }
 
     public function boot(): void

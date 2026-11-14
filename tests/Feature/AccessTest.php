@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\Support\BuildsScenarios;
 use Tests\TestCase;
 
-class CatalogAdminTest extends TestCase
+class AccessTest extends TestCase
 {
     use RefreshDatabase, BuildsScenarios;
 

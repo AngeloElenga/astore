@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Mail\VerificationCodeMail;
 use App\Models\PasswordResetCode;
 use App\Models\User;
 use App\Support\Phone;
-use App\Whatsapp\WhatsAppGateway;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -15,27 +16,24 @@ class PasswordResetService
     private const TTL_MINUTES  = 10;
     private const MAX_ATTEMPTS = 5;
 
-    public function __construct(private WhatsAppGateway $gateway) {}
+    public function __construct(private CodeSender $codes, private EmailNotifier $emails) {}
 
-    /** Envoie un code. Ne révèle jamais si le numéro a un compte. */
-    public function send(string $rawPhone): void
+    /** Code par WhatsApp/SMS (téléphone) ou par email. Ne révèle jamais si le compte existe. */
+    public function send(?string $rawPhone, ?string $email, ?string $channel = null): void
     {
-        $phone = Phone::normalize($rawPhone);
+        $key    = $email ? 'email:' . mb_strtolower($email) : 'phone:' . Phone::normalize((string) $rawPhone);
+        $limits = [["reset:wait:{$key}", 1, 60], ["reset:hour:{$key}", 3, 3600]];
 
-        // Les limites s'appliquent que le compte existe ou non
-        $limits = [["reset:wait:{$phone}", 1, 60], ["reset:hour:{$phone}", 3, 3600]];
-
-        foreach ($limits as [$key, $max]) {
-            abort_if(RateLimiter::tooManyAttempts($key, $max), 429, 'Trop de demandes. Réessayez plus tard.');
+        foreach ($limits as [$limitKey, $max]) {
+            abort_if(RateLimiter::tooManyAttempts($limitKey, $max), 429, 'Trop de demandes. Réessayez plus tard.');
+        }
+        foreach ($limits as [$limitKey, , $seconds]) {
+            RateLimiter::hit($limitKey, $seconds);
         }
 
-        foreach ($limits as [$key, , $seconds]) {
-            RateLimiter::hit($key, $seconds);
-        }
+        $user = $this->findUser($rawPhone, $email);
 
-        $user = User::where('phone', $phone)->whereNotNull('phone_verified_at')->where('is_active', true)->first();
-
-        if (! $user || config('whatsapp.driver') === 'off') {
+        if (! $user || ! $user->is_active) {
             return;
         }
 
@@ -47,16 +45,17 @@ class PasswordResetService
         );
 
         try {
-            $this->gateway->sendOtp($phone, (string) config('whatsapp.templates.verification'), $code);
+            $email
+                ? Mail::to($user->email)->send(new VerificationCodeMail($code, 'reset'))
+                : $this->codes->send($user->phone, $code, $channel);
         } catch (\Throwable $e) {
             report($e);
         }
     }
 
-    public function reset(string $rawPhone, string $code, string $password): void
+    public function reset(?string $rawPhone, ?string $email, string $code, string $password): void
     {
-        $phone  = Phone::normalize($rawPhone);
-        $user   = User::where('phone', $phone)->whereNotNull('phone_verified_at')->first();
+        $user   = $this->findUser($rawPhone, $email);
         $record = $user ? PasswordResetCode::where('user_id', $user->id)->first() : null;
 
         $invalid = fn () => ValidationException::withMessages(['code' => ['Code incorrect ou expiré.']]);
@@ -78,10 +77,22 @@ class PasswordResetService
         }
 
         DB::transaction(function () use ($user, $record, $password) {
-            $user->forceFill(['password' => $password])->save();   // haché automatiquement
-            $user->tokens()->delete();                             // toutes les connexions en cours sont coupées
+            $user->forceFill(['password' => $password])->save();
+            $user->tokens()->delete();
             $record->delete();
         });
+
+        $this->emails->passwordChanged($user);
+    }
+
+    /** Seuls un téléphone ou un email vérifiés permettent de réinitialiser. */
+    private function findUser(?string $rawPhone, ?string $email): ?User
+    {
+        if ($email) {
+            return User::whereRaw('LOWER(email) = ?', [mb_strtolower($email)])->whereNotNull('email_verified_at')->first();
+        }
+
+        return User::where('phone', Phone::normalize((string) $rawPhone))->whereNotNull('phone_verified_at')->first();
     }
 
     private function hash(string $code): string

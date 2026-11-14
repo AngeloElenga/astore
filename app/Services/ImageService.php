@@ -45,4 +45,12 @@ class ImageService
 
         return $path;
     }
+
+    /** Photo de profil : carrée, 400 px, métadonnées retirées. */
+    public function storeAvatar(UploadedFile $file, int $userId): string
+    {
+        $image = (new ImageManager(new Driver()))->read($file->getRealPath())->cover(400, 400);
+
+        return $this->save($image, "avatars/{$userId}/" . Str::random(32));
+    }
 }

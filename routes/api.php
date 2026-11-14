@@ -50,7 +50,9 @@ use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController as DriverDeliveryController;
 use App\Http\Controllers\Api\Driver\OrderController as DriverOrderController;
 use App\Http\Controllers\Api\Driver\ProfileController as DriverProfileController;
+use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\ExchangeRateController;
+use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\Api\LegalController;
 use App\Http\Controllers\Api\NotificationController;
@@ -88,6 +90,8 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,
 Route::post('/auth/social', [SocialAuthController::class, 'login'])->middleware('throttle:10,1,social');
 Route::post('/auth/forgot-password', [PasswordController::class, 'forgot'])->middleware('throttle:10,1,forgot');
 Route::post('/auth/reset-password', [PasswordController::class, 'reset'])->middleware('throttle:10,1,reset');
+Route::post('/auth/otp/request', [AuthController::class, 'requestLoginCode'])->middleware('throttle:10,1,otp-request');
+Route::post('/auth/otp/login', [AuthController::class, 'loginWithCode'])->middleware('throttle:10,1,otp-login');
 
 // --- 1.2 Catalogue (lecture seule) ---
 Route::get('/categories', [CategoryController::class, 'index']);
@@ -131,6 +135,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:10,1,social-link');
     Route::patch('/me/password', [PasswordController::class, 'change']);
     Route::patch('/me/profile', [AuthController::class, 'updateProfile']);
+    Route::post('/me/avatar', [AuthController::class, 'updateAvatar'])->middleware('throttle:10,1,avatar');
 
     // --- 2.2 Suppression / export du compte (RGPD) ---
     Route::get('/me/export', [AccountController::class, 'export'])->middleware('throttle:3,60,export');
@@ -145,6 +150,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/me/phone/verify', [PhoneVerificationController::class, 'verify'])
         ->middleware('throttle:10,1,phone-verify');
     Route::patch('/me/phone', [PhoneVerificationController::class, 'update']);
+
+    Route::post('/me/email/verification', [EmailVerificationController::class, 'send']);
+    Route::post('/me/email/verify', [EmailVerificationController::class, 'verify'])->middleware('throttle:10,1,email-verify');
+    Route::patch('/me/email', [EmailVerificationController::class, 'update'])->middleware('throttle:5,1,email-change');
 
     // --- 2.5 Notifications ---
     Route::get('/notifications', [NotificationController::class, 'index']);
@@ -239,6 +248,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/checkouts/{checkout}/payments', [CheckoutController::class, 'pay']);
         Route::get('/orders/{order}', [OrderController::class, 'show']);
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
+
+        Route::get('/me/stats', [StatsController::class, 'client']);
+        Route::get('/me/favorites', [FavoriteController::class, 'index']);
+        Route::get('/me/favorites/ids', [FavoriteController::class, 'ids']);
+        Route::put('/me/favorites/{product}', [FavoriteController::class, 'store']);
+        Route::delete('/me/favorites/{productId}', [FavoriteController::class, 'destroy'])->whereNumber('productId');
     });
 
     /*

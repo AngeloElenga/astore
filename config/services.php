@@ -44,4 +44,9 @@ return [
         'credentials' => env('FIREBASE_CREDENTIALS'),        // chemin du fichier JSON du compte de service
     ],
 
+    'sms' => [
+        'driver' => env('SMS_DRIVER', 'fake'),
+        'sender' => env('SMS_SENDER', 'AStore'),
+    ],
+
 ];

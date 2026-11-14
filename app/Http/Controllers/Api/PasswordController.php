@@ -3,30 +3,42 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\EmailNotifier;
 use App\Services\PasswordResetService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class PasswordController extends Controller
 {
+
+    public function __construct(
+        private EmailNotifier $emails,
+    ) {}
+
     public function forgot(Request $request, PasswordResetService $service)
     {
-        $data = $request->validate(['phone' => ['required', 'string', 'max:20']]);
+        $data = $request->validate([
+            'phone'   => ['required_without:email', 'nullable', 'string', 'max:20'],
+            'email'   => ['required_without:phone', 'nullable', 'email', 'max:255'],
+            'channel' => ['nullable', Rule::in(['whatsapp', 'sms'])],
+        ]);
 
-        $service->send($data['phone']);
+        $service->send($data['phone'] ?? null, $data['email'] ?? null, $data['channel'] ?? null);
 
-        return response()->json(['sent' => true]);   // même réponse que le numéro existe ou non
+        return response()->json(['sent' => true]);
     }
 
     public function reset(Request $request, PasswordResetService $service)
     {
         $data = $request->validate([
-            'phone'    => ['required', 'string', 'max:20'],
+            'phone'    => ['required_without:email', 'nullable', 'string', 'max:20'],
+            'email'    => ['required_without:phone', 'nullable', 'email', 'max:255'],
             'code'     => ['required', 'digits:6'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $service->reset($data['phone'], $data['code'], $data['password']);
+        $service->reset($data['phone'] ?? null, $data['email'] ?? null, $data['code'], $data['password']);
 
         return response()->json(['reset' => true]);
     }
@@ -47,6 +59,8 @@ class PasswordController extends Controller
         $keep  = $token instanceof PersonalAccessToken ? $token->id : null;
 
         $user->tokens()->when($keep, fn ($q) => $q->where('id', '!=', $keep))->delete();
+
+        $this->emails->passwordChanged($user);
 
         return response()->json(['changed' => true]);
     }

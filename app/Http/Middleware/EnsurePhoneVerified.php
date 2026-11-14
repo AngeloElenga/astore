@@ -13,7 +13,7 @@ class EnsurePhoneVerified
         $user = $request->user();
 
         // Si WhatsApp est désactivé (« off »), aucun code ne peut être envoyé : la vérification n'est pas exigée
-        if (config('whatsapp.driver') !== 'off' && $user && $user->phone_verified_at === null) {
+        if ($user && $user->phone_verified_at === null) {
             return response()->json([
                 'code'    => 'phone_not_verified',
                 'message' => 'Vérifiez votre numéro de téléphone pour continuer.',

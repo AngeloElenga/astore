@@ -58,6 +58,10 @@ class UpdateSettingsRequest extends FormRequest
             'routing.yellow_ratio'         => ['sometimes', 'numeric', 'min:1', 'max:3'],
             'routing.red_ratio'            => ['sometimes', 'numeric', 'gt:routing.yellow_ratio', 'max:5'],
             'routing.cache_minutes'        => ['sometimes', 'integer', 'min:0', 'max:60'],
+            'otp'               => ['sometimes', 'array'],
+            'otp.channel'       => ['sometimes', Rule::in(['whatsapp', 'sms'])],
+            'otp.fallback'      => ['sometimes', 'boolean'],
+            'otp.daily_sms_cap' => ['sometimes', 'integer', 'min:0', 'max:100000'],
         ];
     }
 }

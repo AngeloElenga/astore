@@ -59,11 +59,16 @@ class UserController extends Controller
 
                 // 2. Vérification commune aux vendeurs et livreurs (téléphone vérifié)
                 if (in_array($user->role, [UserRole::Vendeur, UserRole::Livreur], true)
-                    && $user->phone_verified_at === null
-                    && config('whatsapp.driver') !== 'off') {
+                    && $user->phone_verified_at === null) {
                     throw ValidationException::withMessages([
                         'is_validated' => ["Le numéro de téléphone n'est pas vérifié."],
                     ]);
+                }
+
+                if (in_array($user->role, [UserRole::Vendeur, UserRole::Livreur], true)
+                    && $request->boolean('is_validated')
+                    && $user->email_verified_at === null) {
+                    throw ValidationException::withMessages(['is_validated' => ["L'adresse email n'est pas vérifiée."]]);
                 }
             }
 

@@ -96,4 +96,9 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Category::class, 'user_category_preferences');
     }
+
+    public function favorites(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class, 'favorites')->withPivot('created_at');
+    }
 }

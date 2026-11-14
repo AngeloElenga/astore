@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Services\LegalService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 class UserResource extends JsonResource
 {
@@ -33,10 +34,12 @@ class UserResource extends JsonResource
                 ? new DriverProfileResource($this->driverProfile) : null),
             'whatsappOptInAt' => $this->whatsapp_opt_in_at !== null,
             'phoneVerified' => $this->phone_verified_at !== null,
+            'emailVerified' => $this->email_verified_at !== null,
             'legalPending' => $this->when(
                 ! $request->user() || $request->user()->id === $this->id,   // inscription, connexion, ou sa propre fiche
                 fn () => app(LegalService::class)->pending($this->resource)
             ),
+            'avatar' => $this->avatar ? Storage::disk('public')->url($this->avatar) : null,
         ];
     }
 }
