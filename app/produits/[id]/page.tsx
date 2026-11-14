@@ -15,6 +15,8 @@ import { formatMoney } from "@/lib/format"
 import { getProduct, getProducts, getReviews, getVendor } from "@/lib/server/catalog"
 import { getHome } from "@/lib/server/catalog"
 import type { Product } from "@/lib/api-types"
+import { FavoriteButton } from "@/components/products/favorite-button"
+import { ShareButton } from "@/components/products/share-button"
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -99,7 +101,11 @@ export default async function ProductPage({ params }: Props) {
                 {product.stock > 0 && <p className="text-sm text-success">{product.stock} en stock</p>}
               </div>
 
-              <AddToCart product={product} />
+              <div className="flex items-end gap-2">
+                <div className="flex-1"><AddToCart product={product} /></div>
+                <FavoriteButton productId={product.id} variant="button" />
+                <ShareButton title={product.name} />
+              </div>
 
               {/* Engagements réels de la plateforme */}
               <div className="grid grid-cols-1 gap-4 border-y border-border py-6 sm:grid-cols-3">

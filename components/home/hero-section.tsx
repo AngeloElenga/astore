@@ -2,113 +2,155 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { Search, MapPin, Truck, Shield, Clock } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { Search, MapPin, Truck, Shield, Clock, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
+const features = [
+  {
+    icon: Truck,
+    title: "Livraison rapide",
+    description: "Suivi GPS en temps réel",
+  },
+  {
+    icon: Shield,
+    title: "Paiement sécurisé",
+    description: "Espèces ou mobile money",
+  },
+  {
+    icon: Clock,
+    title: "Service 7j/7",
+    description: "Disponible à tout moment",
+  },
+]
+
 export function HeroSection() {
+  const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
 
-  const features = [
-    {
-      icon: Truck,
-      title: "Livraison rapide",
-      description: "Suivi GPS en temps reel",
-    },
-    {
-      icon: Shield,
-      title: "Paiement securise",
-      description: "Especes ou mobile money",
-    },
-    {
-      icon: Clock,
-      title: "Service 7j/7",
-      description: "Disponible a tout moment",
-    },
-  ]
+  function handleSearch(e: React.FormEvent) {
+    e.preventDefault()
+    const q = searchQuery.trim()
+    router.push(q ? `/produits?q=${encodeURIComponent(q)}` : "/produits")
+  }
 
   return (
-    <section className="relative overflow-hidden bg-sidebar text-sidebar-foreground">
+    <section
+      aria-labelledby="hero-title"
+      className="relative overflow-hidden bg-sidebar text-sidebar-foreground"
+    >
       {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute inset-0" style={{
-          backgroundImage: `radial-gradient(circle at 25% 25%, var(--primary) 1px, transparent 1px),
-                           radial-gradient(circle at 75% 75%, var(--primary) 1px, transparent 1px)`,
-          backgroundSize: '60px 60px'
-        }} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-10">
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: `radial-gradient(circle at 25% 25%, var(--primary) 1px, transparent 1px),
+                             radial-gradient(circle at 75% 75%, var(--primary) 1px, transparent 1px)`,
+            backgroundSize: "60px 60px",
+          }}
+        />
       </div>
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="py-20 lg:py-28">
+        <div className="py-16 sm:py-20 lg:py-28">
           <div className="max-w-3xl">
             {/* Badge */}
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-primary/20 px-4 py-2 text-sm text-primary">
-              <MapPin className="h-4 w-4" />
-              <span>Livraison disponible a Abidjan</span>
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-primary/20 px-4 py-2 text-sm text-primary ring-1 ring-primary/30">
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              <span>Livraison disponible partout à Kinshasa</span>
             </div>
 
             {/* Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance">
+            <h1
+              id="hero-title"
+              className="text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl"
+            >
               Achetez facilement,{" "}
               <span className="text-primary">livraison rapide</span>{" "}
               avec suivi GPS
             </h1>
 
             {/* Subheadline */}
-            <p className="mt-6 text-lg sm:text-xl text-sidebar-foreground/70 max-w-2xl text-pretty">
-              Decouvrez des milliers de produits de vendeurs locaux et faites-vous 
-              livrer rapidement. Suivez votre commande en temps reel sur la carte.
+            <p className="mt-6 max-w-2xl text-lg text-pretty text-sidebar-foreground/70 sm:text-xl">
+              Découvrez des milliers de produits de vendeurs locaux et faites-vous
+              livrer rapidement. Suivez votre commande en temps réel sur la carte.
             </p>
 
             {/* Search Bar */}
-            <div className="mt-8 flex flex-col sm:flex-row gap-3 max-w-xl">
+            <form
+              onSubmit={handleSearch}
+              role="search"
+              className="mt-8 flex flex-col gap-3 sm:flex-row max-w-xl"
+            >
               <div className="relative flex-1">
-                <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                <Search
+                  aria-hidden="true"
+                  className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
+                />
                 <Input
                   type="search"
-                  placeholder="Rechercher un produit..."
-                  className="h-12 pl-12 bg-background text-foreground border-0"
+                  placeholder="Rechercher un produit…"
+                  aria-label="Rechercher un produit"
+                  className="h-12 border-0 bg-background pl-12 text-foreground"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
-              <Button size="lg" className="h-12 px-8">
+              <Button type="submit" size="lg" className="h-12 px-8">
                 Rechercher
               </Button>
-            </div>
+            </form>
 
             {/* CTA Buttons */}
-            <div className="mt-8 flex flex-wrap gap-4">
-              <Link href="/produits">
-                <Button size="lg" variant="outline" className="border-sidebar-border text-sidebar-foreground bg-transparent hover:bg-sidebar-accent">
+            <div className="mt-8 flex flex-wrap items-center gap-3 sm:gap-4">
+              <Button asChild size="lg">
+                <Link href="/produits">
                   Voir tous les produits
-                </Button>
-              </Link>
-              <Link href="/comment-ca-marche">
-                <Button size="lg" variant="ghost" className="text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent">
-                  Comment ca marche ?
-                </Button>
-              </Link>
+                  <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="border-sidebar-border bg-transparent text-sidebar-foreground hover:bg-sidebar-accent"
+              >
+                <Link href="/comment-ca-marche">Comment ça marche ?</Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="ghost"
+                className="text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              >
+                <Link href="/a-propos">À propos de nous</Link>
+              </Button>
             </div>
           </div>
 
           {/* Features */}
-          <div className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-3xl">
+          <ul
+            aria-label="Points forts du service"
+            className="mt-12 grid max-w-3xl grid-cols-1 gap-4 sm:mt-16 sm:grid-cols-3 sm:gap-6"
+          >
             {features.map((feature) => (
-              <div
+              <li
                 key={feature.title}
-                className="flex items-center gap-4 rounded-xl bg-sidebar-accent/50 p-4"
+                className="flex items-center gap-4 rounded-xl bg-sidebar-accent/50 p-4 ring-1 ring-sidebar-border/40"
               >
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <feature.icon className="h-6 w-6" />
+                  <feature.icon className="h-6 w-6" aria-hidden="true" />
                 </div>
-                <div>
-                  <h3 className="font-semibold">{feature.title}</h3>
-                  <p className="text-sm text-sidebar-foreground/70">{feature.description}</p>
+                <div className="min-w-0">
+                  <h2 className="truncate font-semibold">{feature.title}</h2>
+                  <p className="truncate text-sm text-sidebar-foreground/70">
+                    {feature.description}
+                  </p>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </div>
     </section>

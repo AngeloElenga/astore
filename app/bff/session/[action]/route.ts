@@ -8,6 +8,7 @@ const ENDPOINTS: Record<string, string> = {
   login: '/login',
   register: '/register',
   social: '/auth/social',
+  otp: '/auth/otp/login',
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ action: string }> }) {

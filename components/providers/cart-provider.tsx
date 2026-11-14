@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useAuth } from '@/components/providers/auth-provider'
@@ -33,6 +33,7 @@ interface CartContextValue {
   remove: (productId: number) => void
   clear: () => void
   refresh: () => Promise<void>
+  addMany: (items: { product: Product; quantity: number }[]) => void
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
@@ -58,11 +59,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([])
   const [ready, setReady] = useState(false)
 
+  // Empêche la boucle "storage event → setLines → save → storage event"
+  const skipNextSave = useRef(false)
+
   // Lecture du panier enregistré dans ce navigateur
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
-      if (saved) setLines(JSON.parse(saved))
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) setLines(parsed)
+      }
     } catch {
       // stockage indisponible (navigation privée) : panier vide
     }
@@ -72,6 +79,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // Enregistrement à chaque changement
   useEffect(() => {
     if (!ready) return
+    if (skipNextSave.current) {
+      skipNextSave.current = false
+      return
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lines))
     } catch {
@@ -84,7 +95,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== STORAGE_KEY) return
       try {
-        setLines(event.newValue ? JSON.parse(event.newValue) : [])
+        const parsed = event.newValue ? JSON.parse(event.newValue) : []
+        skipNextSave.current = true
+        setLines(Array.isArray(parsed) ? parsed : [])
       } catch {
         // ignoré
       }
@@ -96,47 +109,91 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const add = useCallback(
     (product: Product, quantity = 1) => {
-      const existing = lines.find((line) => line.productId === product.id)
+      if (quantity <= 0) return
 
-      if (!existing && lines.length >= MAX_LINES) {
-        toast.error(`Votre panier est plein (${MAX_LINES} produits différents au maximum).`)
-        return
-      }
+      // On calcule sur l'état courant via le setter pour éviter les courses
+      let outcome: 'added' | 'capped' | 'empty' | 'full' = 'added'
+      let allowedQuantity = 0
 
-      const wanted = (existing?.quantity ?? 0) + quantity
-      const allowed = Math.min(wanted, product.stock, MAX_QUANTITY)
+      setLines((current) => {
+        const existing = current.find((line) => line.productId === product.id)
 
-      if (allowed <= 0) {
-        toast.error('Ce produit est épuisé.')
-        return
-      }
+        if (!existing && current.length >= MAX_LINES) {
+          outcome = 'full'
+          return current
+        }
 
-      const line = toLine(product, allowed)
-      setLines((current) =>
-        existing ? current.map((l) => (l.productId === product.id ? line : l)) : [...current, line],
-      )
+        const wanted = (existing?.quantity ?? 0) + quantity
+        const allowed = Math.min(wanted, product.stock, MAX_QUANTITY)
 
-      if (allowed < wanted) {
-        toast.info(`Quantité limitée à ${allowed} (stock disponible).`)
-      } else {
+        if (allowed <= 0) {
+          outcome = 'empty'
+          return current
+        }
+
+        allowedQuantity = allowed
+        if (allowed < wanted) outcome = 'capped'
+
+        const line = toLine(product, allowed)
+        return existing
+          ? current.map((l) => (l.productId === product.id ? line : l))
+          : [...current, line]
+      })
+
+      // Les toasts sont déclenchés en dehors du updater (sinon React peut l'appeler 2x en StrictMode)
+      queueMicrotask(() => {
+        if (outcome === 'full') {
+          toast.error(`Votre panier est plein (${MAX_LINES} produits différents au maximum).`)
+          return
+        }
+        if (outcome === 'empty') {
+          toast.error('Ce produit est épuisé.')
+          return
+        }
+        if (outcome === 'capped') {
+          toast.info(`Quantité limitée à ${allowedQuantity} (stock disponible).`)
+          return
+        }
         toast.success('Ajouté au panier.', {
           action: { label: 'Voir le panier', onClick: () => router.push('/panier') },
         })
+        if (user) api.post('/events', { type: 'cart_add', product_id: product.id }).catch(() => null)
+      })
+    },
+    [user, router],
+  )
+
+  /** Ajoute plusieurs produits d'un coup (commander à nouveau), sans message par produit. */
+  const addMany = useCallback((items: { product: Product; quantity: number }[]) => {
+    if (items.length === 0) return
+    setLines((current) => {
+      const next = [...current]
+
+      for (const { product, quantity } of items) {
+        if (quantity <= 0) continue
+
+        const index = next.findIndex((line) => line.productId === product.id)
+        const wanted = (index >= 0 ? next[index].quantity : 0) + quantity
+        const allowed = Math.min(wanted, product.stock, MAX_QUANTITY)
+
+        if (allowed <= 0) continue
+        if (index < 0 && next.length >= MAX_LINES) continue
+
+        if (index >= 0) next[index] = toLine(product, allowed)
+        else next.push(toLine(product, allowed))
       }
 
-      // Signal pour les suggestions « Pour vous » (sans effet si personne n'est connecté)
-      if (user) api.post('/events', { type: 'cart_add', product_id: product.id }).catch(() => null)
-    },
-    [lines, user, router],
-  )
+      return next
+    })
+  }, [])
 
   const setQuantity = useCallback((productId: number, quantity: number) => {
     setLines((current) =>
-      current.map((line) =>
-        line.productId === productId
-          ? { ...line, quantity: Math.max(1, Math.min(quantity, line.stock || 1, MAX_QUANTITY)) }
-          : line,
-      ),
+      current.map((line) => {
+        if (line.productId !== productId) return line
+        const max = Math.max(1, Math.min(line.stock || 1, MAX_QUANTITY))
+        return { ...line, quantity: Math.max(1, Math.min(quantity, max)) }
+      }),
     )
   }, [])
 
@@ -148,7 +205,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   /** Met à jour prix, stock et disponibilité depuis le serveur (à l'ouverture du panier). */
   const refresh = useCallback(async () => {
-    const ids = lines.map((line) => line.productId)
+    // On lit l'état courant via le setter pour ne pas dépendre de `lines`
+    // (sinon `refresh` change à chaque modification du panier → value change → re-renders).
+    let ids: number[] = []
+    setLines((current) => {
+      ids = current.map((line) => line.productId)
+      return current
+    })
+
     if (ids.length === 0) return
 
     const results = await Promise.allSettled(ids.map((id) => api.get<Product>(`/products/${id}`)))
@@ -167,11 +231,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const product = fresh.get(line.productId)
         if (!product) return { ...line, unavailable: true }
 
+        // Si le produit est en rupture, on marque la ligne indisponible
+        // mais on conserve la quantité choisie par l'utilisateur.
         const quantity = Math.min(line.quantity, product.stock, MAX_QUANTITY)
-        return toLine(product, quantity > 0 ? quantity : line.quantity)
+        const line2 = toLine(product, quantity > 0 ? quantity : line.quantity)
+        return line2
       }),
     )
-  }, [lines])
+  }, [])
 
   const value = useMemo(
     () => ({
@@ -183,8 +250,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       remove,
       clear,
       refresh,
+      addMany,
     }),
-    [lines, ready, add, setQuantity, remove, clear, refresh],
+    [lines, ready, add, setQuantity, remove, clear, refresh, addMany],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

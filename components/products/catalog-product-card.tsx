@@ -5,6 +5,7 @@ import { MapPin, ShoppingCart, Star, Store } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { FavoriteButton } from '@/components/products/favorite-button'
 import { useCart } from '@/components/providers/cart-provider'
 import type { Product } from '@/lib/api-types'
 import { formatMoney } from '@/lib/format'
@@ -15,25 +16,29 @@ export function CatalogProductCard({ product }: { product: Product }) {
 
   return (
     <Card className="group flex h-full flex-col overflow-hidden transition-all hover:shadow-lg">
-      <Link href={`/produits/${product.id}`} className="relative block aspect-square overflow-hidden bg-muted">
-        {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={image}
-            alt={product.name}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Pas d'image</div>
-        )}
-        {product.stock > 0 && product.stock < 10 && (
-          <Badge className="absolute left-2 top-2 bg-warning text-warning-foreground">Stock limité</Badge>
-        )}
-        {product.stock <= 0 && (
-          <Badge className="absolute left-2 top-2 bg-destructive text-destructive-foreground">Rupture de stock</Badge>
-        )}
-      </Link>
+      <div className="relative">
+        <Link href={`/produits/${product.id}`} className="relative block aspect-square overflow-hidden bg-muted">
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={image}
+              alt={product.name}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Pas d'image</div>
+          )}
+          {product.stock > 0 && product.stock < 10 && (
+            <Badge className="absolute left-2 top-2 bg-warning text-warning-foreground">Stock limité</Badge>
+          )}
+          {product.stock <= 0 && (
+            <Badge className="absolute left-2 top-2 bg-destructive text-destructive-foreground">Rupture de stock</Badge>
+          )}
+        </Link>
+
+        <FavoriteButton productId={product.id} className="absolute right-2 top-2" />
+      </div>
 
       <CardContent className="flex flex-1 flex-col p-4">
         {/* Hauteur fixe pour chaque bloc : toutes les cartes ont la même taille */}

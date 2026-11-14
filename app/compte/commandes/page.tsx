@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import {
-  CheckCircle2, ChevronLeft, ChevronRight, Clock, Eye, Loader2, MapPin, Package, Settings, Truck, Wallet, XCircle,
+  CheckCircle2, ChevronLeft, ChevronRight, Clock, Eye, Loader2, MapPin, Package, Settings, ShoppingBagIcon, Truck, Wallet, XCircle,
 } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
@@ -180,6 +180,20 @@ export default function ClientOrdersPage() {
                 </Card>
               )
             })}
+
+            {/* CTA en bas de liste : suggère de continuer les achats */}
+            <div className="rounded-lg border border-dashed border-primary/30 bg-primary/5 p-6 text-center">
+              <p className="font-medium text-foreground">Besoin d'autre chose ?</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Découvrez de nouveaux produits dans notre catalogue.
+              </p>
+              <Button className="mt-4 gap-2" asChild>
+                <Link href="/produits">
+                  <ShoppingBagIcon className="h-4 w-4" />
+                  Continuer mes achats
+                </Link>
+              </Button>
+            </div>
           </div>
 
           {result && result.meta.last_page > 1 && (

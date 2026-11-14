@@ -4,7 +4,7 @@ import { use, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import {
   AlertTriangle, CheckCircle2, ChevronLeft, Clock, Download, KeyRound, Loader2, MapPin, Navigation, Package,
-  Phone, Store, Truck, User, XCircle,
+  Phone, Store, Truck, User, XCircle, RotateCcw
 } from "lucide-react"
 import { toast } from "sonner"
 import { Header } from "@/components/layout/header"
@@ -19,9 +19,12 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { api, ApiError, fileUrl } from "@/lib/api"
-import type { Order, OrderStatus } from "@/lib/api-types"
+import type { Order, OrderStatus, Product } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS, PAYMENT_STATUS, TRAFFIC, formatDateTime, formatTime } from "@/lib/labels"
+import { SupportLink } from "@/components/layout/support-link"
+import { redirect, useRouter } from "next/navigation"
+import { useCart } from "@/components/providers/cart-provider"
 
 const STEPS: { key: OrderStatus; label: string; icon: typeof Clock; hint: string }[] = [
   { key: "en_attente", label: "Commande reçue", icon: Clock, hint: "En attente de la boutique" },
@@ -79,6 +82,39 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
         </div>
       </Page>
     )
+  }
+
+  const router = useRouter()
+  const { addMany } = useCart()
+  const [reordering, setReordering] = useState(false)
+
+  async function reorder() {
+    const items = order?.items ?? []
+    if (items.length === 0) return
+
+    setReordering(true)
+    const results = await Promise.allSettled(items.map((item) => api.get<Product>(`/products/${item.productId}`)))
+    setReordering(false)
+
+    // On ne garde que les produits encore en vente et en stock
+    const available = results.flatMap((result, index) =>
+      result.status === "fulfilled" && result.value.stock > 0
+        ? [{ product: result.value, quantity: items[index].quantity }]
+        : [],
+    )
+
+    if (available.length === 0) {
+      toast.error("Ces produits ne sont plus disponibles pour le moment.")
+      return
+    }
+
+    addMany(available)
+
+    const missing = items.length - available.length
+    toast.success(missing > 0
+      ? `${available.length} produit(s) ajouté(s) au panier, ${missing} indisponible(s).`
+      : "Produits ajoutés au panier.")
+    router.push("/panier")
   }
 
   if (!order) {
@@ -355,6 +391,15 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
               </AlertDialog>
             )}
           </div>
+
+          {(order.status === "livree" || order.status === "annulee") && (
+            <Button className="w-full gap-2" onClick={reorder} disabled={reordering}>
+              <RotateCcw className="h-4 w-4" />
+              {reordering ? "Un instant…" : "Commander à nouveau"}
+            </Button>
+          )}
+
+          <SupportLink message={`Bonjour AStore, j'ai besoin d'aide pour la commande ${order.orderNumber}.`} />
         </div>
       </div>
     </Page>

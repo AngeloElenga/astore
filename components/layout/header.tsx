@@ -1,84 +1,93 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
+import { useRouter } from "next/navigation"
 import {
+  Menu,
   Search,
   ShoppingCart,
-  Menu,
-  X,
-  MapPin,
-  Package,
   Store,
   Truck,
-  Settings,
+  X,
 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { LegalBanner } from "@/components/layout/legal-banner"
+import { NotificationBell } from "@/components/layout/notification-bell"
 import { UserMenu } from "@/components/layout/user-menu"
 import { useAuth } from "@/components/providers/auth-provider"
 import { useCart } from "@/components/providers/cart-provider"
+import { EmailBanner } from "./email-banner"
 
 interface HeaderProps {
+  /** Ancienne propriété, ignorée : le compteur vient du panier. */
   cartItemCount?: number
 }
 
-export function Header({ cartItemCount = 0 }: HeaderProps) {
+const NAVIGATION = [
+  { name: "Accueil", href: "/" },
+  { name: "Produits", href: "/produits" },
+  { name: "Catégories", href: "/categories" },
+  { name: "Comment ça marche", href: "/comment-ca-marche" },
+]
+
+export function Header(_props: HeaderProps) {
+  const router = useRouter()
+  const { user } = useAuth()
+  const { count } = useCart()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
-  const { user } = useAuth()
 
-  const navigation = [
-    { name: "Accueil", href: "/" },
-    { name: "Produits", href: "/produits" },
-    { name: "Categories", href: "/categories" },
-    { name: "Comment ca marche", href: "/comment-ca-marche" },
-  ]
+  function search(event: FormEvent) {
+    event.preventDefault()
+    const q = searchQuery.trim()
+    setMobileMenuOpen(false)
+    router.push(q ? `/produits?search=${encodeURIComponent(q)}` : "/produits")
+  }
 
-  // Liens supplémentaires visibles uniquement quand connecté
-  const accountLinks = user
-    ? [
-        { name: "Mes commandes", href: "/compte/commandes", icon: Package },
-        { name: "Mes adresses", href: "/compte/adresses", icon: MapPin },
-        { name: "Paramètres", href: "/compte/parametres", icon: Settings },
-      ]
-    : []
-
-  const { count } = useCart();
+  const searchField = (placeholder: string) => (
+    <form onSubmit={search} className="relative w-full" role="search">
+      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        type="search"
+        placeholder={placeholder}
+        className="w-full pl-10 pr-4"
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        aria-label="Rechercher des produits"
+      />
+    </form>
+  )
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <LegalBanner />
+      <EmailBanner />
+
+
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-4">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
+          <Link href="/" className="flex shrink-0 items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
               <Truck className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="sm:block text-xl font-bold text-foreground">
-              {/* AStore */}
+            <span className="hidden text-xl font-bold text-foreground min-[380px]:block">
+              AStore
             </span>
           </Link>
 
-          {/* Search Bar - Desktop */}
-          <div className="hidden md:flex flex-1 max-w-xl">
-            <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Rechercher des produits..."
-                className="w-full pl-10 pr-4"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
+          {/* Recherche (ordinateur) */}
+          <div className="hidden max-w-xl flex-1 md:flex">
+            {searchField("Rechercher des produits...")}
           </div>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-6">
-            {navigation.map((item) => (
+          {/* Navigation (ordinateur) */}
+          <nav className="hidden items-center gap-6 lg:flex">
+            {NAVIGATION.map((item) => (
               <Link
                 key={item.name}
                 href={item.href}
@@ -89,25 +98,30 @@ export function Header({ cartItemCount = 0 }: HeaderProps) {
             ))}
           </nav>
 
-          {/* Right Actions */}
-          <div className="flex items-center gap-2">
-            {/* Cart */}
-            <Link href="/panier">
-              <Button variant="ghost" size="icon" className="relative">
-                <ShoppingCart className="h-5 w-5" />
-                {count > 0 && (
-                  <Badge className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 flex items-center justify-center text-xs bg-primary text-primary-foreground">
-                    {count}
-                  </Badge>
-                )}
-                <span className="sr-only">Panier</span>
-              </Button>
-            </Link>
+          {/* Actions */}
+          <div className="flex items-center gap-1 sm:gap-2">
+            <NotificationBell />
 
-            {/* User Menu : se met à jour tout seul via useAuth() */}
-            <UserMenu />
+            {(!user || user.role === "client") && (
+              <Link href="/panier">
+                <Button variant="ghost" size="icon" className="relative">
+                  <ShoppingCart className="h-5 w-5" />
+                  {count > 0 && (
+                    <Badge className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary p-0 px-1 text-xs text-primary-foreground">
+                      {count > 99 ? "99+" : count}
+                    </Badge>
+                  )}
+                  <span className="sr-only">Panier</span>
+                </Button>
+              </Link>
+            )}
 
-            {/* Mobile Menu Button */}
+            {/* UserMenu : seule source de vérité pour l'état du compte */}
+            <div className="hidden sm:block">
+              <UserMenu />
+            </div>
+
+            {/* Bouton menu mobile */}
             <Button
               variant="ghost"
               size="icon"
@@ -120,78 +134,55 @@ export function Header({ cartItemCount = 0 }: HeaderProps) {
           </div>
         </div>
 
-        {/* Mobile Search */}
-        <div className="md:hidden pb-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Rechercher..."
-              className="w-full pl-10"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-        </div>
+        {/* Recherche (téléphone) */}
+        <div className="pb-3 md:hidden">{searchField("Rechercher...")}</div>
       </div>
 
-      {/* Mobile Navigation */}
+      {/* Menu (téléphone) */}
       <div
         className={cn(
-          "lg:hidden border-t border-border bg-background",
-          mobileMenuOpen ? "block" : "hidden"
+          "border-t border-border bg-background lg:hidden",
+          mobileMenuOpen ? "block" : "hidden",
         )}
       >
-        <nav className="mx-auto max-w-7xl px-4 py-4 space-y-2">
-          {navigation.map((item) => (
+        <nav className="mx-auto max-w-7xl space-y-2 px-4 py-4">
+          {NAVIGATION.map((item) => (
             <Link
               key={item.name}
               href={item.href}
-              className="block px-3 py-2 text-base font-medium text-foreground rounded-lg hover:bg-muted"
+              className="block rounded-lg px-3 py-2 text-base font-medium text-foreground hover:bg-muted"
               onClick={() => setMobileMenuOpen(false)}
             >
               {item.name}
             </Link>
           ))}
 
-          {/* Liens compte : visibles uniquement si connecté */}
-          {accountLinks.length > 0 && (
-            <div className="pt-4 border-t border-border space-y-2">
-              {accountLinks.map((link) => {
-                const Icon = link.icon
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className="flex items-center gap-2 px-3 py-2 text-base font-medium text-foreground rounded-lg hover:bg-muted"
-                    onClick={() => setMobileMenuOpen(false)}
-                  >
-                    <Icon className="h-5 w-5" />
-                    {link.name}
-                  </Link>
-                )
-              })}
+          {/* Compte utilisateur sur mobile : un seul bloc */}
+          <div className="border-t border-border pt-4 sm:hidden">
+            <UserMenu />
+          </div>
+
+          {/* Liens publics : devenir vendeur/livreur */}
+          {(!user || user.role === "client") && (
+            <div className="space-y-2 border-t border-border pt-4">
+              <Link
+                href="/devenir-vendeur"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-base font-medium text-foreground hover:bg-muted"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <Store className="h-5 w-5" />
+                Devenir vendeur
+              </Link>
+              <Link
+                href="/devenir-livreur"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-base font-medium text-foreground hover:bg-muted"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <Truck className="h-5 w-5" />
+                Devenir livreur
+              </Link>
             </div>
           )}
-
-          <div className="pt-4 border-t border-border space-y-2">
-            <Link
-              href="/devenir-vendeur"
-              className="flex items-center gap-2 px-3 py-2 text-base font-medium text-foreground rounded-lg hover:bg-muted"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <Store className="h-5 w-5" />
-              Devenir vendeur
-            </Link>
-            <Link
-              href="/devenir-livreur"
-              className="flex items-center gap-2 px-3 py-2 text-base font-medium text-foreground rounded-lg hover:bg-muted"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <Truck className="h-5 w-5" />
-              Devenir livreur
-            </Link>
-          </div>
         </nav>
       </div>
     </header>

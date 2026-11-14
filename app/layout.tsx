@@ -5,6 +5,7 @@ import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import { AuthProvider } from '@/components/providers/auth-provider'
 import { CartProvider } from '@/components/providers/cart-provider'
+import { FavoritesProvider } from '@/components/providers/favorites-provider'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] });
@@ -39,16 +40,18 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
-      <AuthProvider>
-        <CartProvider>
-          <Toaster />
-          <body className={`font-sans antialiased`}>
-            {children}
-            <Analytics />
-          </body>
-        </CartProvider>
-      </AuthProvider>
+    <html lang="fr">
+      <body className={/* tes classes actuelles */ ""}>
+        <AuthProvider>
+          <FavoritesProvider>
+            <CartProvider>
+              {children}
+              <Toaster richColors position="top-center" />
+            </CartProvider>
+          </FavoritesProvider>
+        </AuthProvider>
+        <Analytics />
+      </body>
     </html>
   )
 }

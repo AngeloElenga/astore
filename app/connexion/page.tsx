@@ -17,6 +17,8 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { ApiError } from "@/lib/api";
 import { homeFor, safeRedirect } from "@/lib/auth";
 import { applyFieldErrors } from "@/lib/forms";
+import { CodeLogin } from "@/components/auth/code-login";
+import type { User } from "@/lib/api-types";
 
 // --- Validation : seulement l'email et le mot de passe (les conditions s'acceptent à l'inscription) ---
 const loginSchema = z.object({
@@ -58,12 +60,18 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<RoleKey>("client");
   const [formError, setFormError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"password" | "code">("code");
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
   });
   const { errors, isSubmitting } = form.formState;
+
+  function finish(user: User) {
+    const redirect = user.phoneVerified ? safeRedirect(searchParams.get("redirect")) : null
+    router.replace(redirect ?? homeFor(user))
+  }
 
   async function onSubmit(values: LoginValues) {
     setFormError(null);
@@ -74,7 +82,7 @@ function LoginForm() {
       // Priorité au paramètre ?redirect= (après vérification du numéro), sinon l'espace du rôle
       const redirect = user.phoneVerified ? safeRedirect(searchParams.get("redirect")) : null;
 
-      router.replace(redirect ?? homeFor(user));
+      finish(user);
     } catch (error) {
       // Mauvais identifiants : le message s'affiche sous le champ email
       if (applyFieldErrors(error, form.setError)) return;
@@ -137,71 +145,83 @@ function LoginForm() {
               })}
             </Tabs>
 
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              {/* Erreur du serveur */}
-              {formError && (
-                <p
-                  role="alert"
-                  className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
-                >
-                  {formError}
-                </p>
-              )}
-
-              {/* Email */}
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="votre@email.com"
-                    className="pl-10"
-                    {...form.register("email")}
-                    aria-invalid={!!errors.email}
-                  />
-                </div>
-                {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
-              </div>
-
-              {/* Mot de passe */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password">Mot de passe</Label>
-                  <Link href="/mot-de-passe-oublie" className="text-sm text-primary hover:underline">
-                    Mot de passe oublié ?
-                  </Link>
-                </div>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    placeholder="Votre mot de passe"
-                    className="pl-10 pr-10"
-                    {...form.register("password")}
-                    aria-invalid={!!errors.password}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
-              </div>
-
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Connexion en cours…" : "Se connecter"}
+            <div className="mb-4 grid grid-cols-2 gap-2">
+              <Button type="button" variant={mode === "code" ? "default" : "outline"} className={mode === "code" ? "" : "bg-transparent"} onClick={() => setMode("code")}>
+                Code WhatsApp
               </Button>
-            </form>
+              <Button type="button" variant={mode === "password" ? "default" : "outline"} className={mode === "password" ? "" : "bg-transparent"} onClick={() => setMode("password")}>
+                Mot de passe
+              </Button>
+            </div>
 
+            {mode === "code" ? (
+              <CodeLogin onDone={finish} />
+            ) : (
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+                {/* Erreur du serveur */}
+                {formError && (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+                  >
+                    {formError}
+                  </p>
+                )}
+
+                {/* Email */}
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="votre@email.com"
+                      className="pl-10"
+                      {...form.register("email")}
+                      aria-invalid={!!errors.email}
+                    />
+                  </div>
+                  {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
+                </div>
+
+                {/* Mot de passe */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Mot de passe</Label>
+                    <Link href="/mot-de-passe-oublie" className="text-sm text-primary hover:underline">
+                      Mot de passe oublié ?
+                    </Link>
+                  </div>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      placeholder="Votre mot de passe"
+                      className="pl-10 pr-10"
+                      {...form.register("password")}
+                      aria-invalid={!!errors.password}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
+                </div>
+
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                  {isSubmitting ? "Connexion en cours…" : "Se connecter"}
+                </Button>
+              </form>
+            )}
             <div className="mt-6 text-center">
               <p className="text-sm text-muted-foreground">
                 Vous n'avez pas de compte ?{" "}

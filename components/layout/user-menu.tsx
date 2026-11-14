@@ -2,7 +2,15 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, LogOut, MapPin, Package, Settings, User as UserIcon } from 'lucide-react'
+import {
+  ChevronDown,
+  LayoutDashboard,
+  LogOut,
+  MapPin,
+  Package,
+  Settings,
+  User as UserIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -44,27 +52,28 @@ export function UserMenu() {
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
             <UserIcon className="h-4 w-4 text-primary" />
           </div>
-          <span className="hidden sm:block text-sm max-w-[120px] truncate">
-            {user.name}
-          </span>
+          <p className="truncate text-sm font-medium">{user.name}</p>
           <ChevronDown className="h-4 w-4 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
+
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>
-          <p className="text-sm font-medium truncate">{user.name}</p>
-          <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+          <p className="truncate text-sm font-medium">{user.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
         </DropdownMenuLabel>
+
         <DropdownMenuSeparator />
 
+        {/* Tableau de bord : libellé dépend du rôle */}
         <DropdownMenuItem asChild>
           <Link href={homeFor(user)} className="flex items-center gap-2">
-            <Package className="h-4 w-4" />
-            Mon espace
+            <LayoutDashboard className="h-4 w-4" />
+            {user.role === 'client' ? 'Mon espace' : 'Mon tableau de bord'}
           </Link>
         </DropdownMenuItem>
 
-        {/* Liens spécifiques au rôle client */}
+        {/* Liens spécifiques au client */}
         {user.role === 'client' && (
           <>
             <DropdownMenuItem asChild>
@@ -90,6 +99,7 @@ export function UserMenu() {
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />
+
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"
           onSelect={async () => {
@@ -98,7 +108,7 @@ export function UserMenu() {
             router.refresh()
           }}
         >
-          <LogOut className="h-4 w-4 mr-2" />
+          <LogOut className="mr-2 h-4 w-4" />
           Déconnexion
         </DropdownMenuItem>
       </DropdownMenuContent>

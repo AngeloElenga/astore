@@ -5,6 +5,7 @@ import { Minus, Plus, ShoppingCart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCart } from '@/components/providers/cart-provider'
 import type { Product } from '@/lib/api-types'
+import { StockAlertButton } from './stock-alert-button'
 
 export function AddToCart({ product }: { product: Product }) {
   const { add } = useCart()
@@ -29,6 +30,7 @@ export function AddToCart({ product }: { product: Product }) {
       <Button size="lg" className="w-full gap-2" disabled={product.stock <= 0} onClick={() => add(product, quantity)}>
         <ShoppingCart className="h-5 w-5" />
         {product.stock <= 0 ? 'Rupture de stock' : 'Ajouter au panier'}
+        {product.stock <= 0 && <StockAlertButton productId={product.id} />}
       </Button>
     </div>
   )

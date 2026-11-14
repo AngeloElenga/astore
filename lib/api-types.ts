@@ -43,6 +43,7 @@ export interface User {
   avatar: string | null
   isActive: boolean
   phoneVerified: boolean
+  emailVerified: boolean
   whatsappOptIn: boolean
   pushEnabled: boolean
   legalPending?: string[]
@@ -199,4 +200,11 @@ export interface VendorPublic {
   rating: Rating
   productsCount: number
   reviews: { score: number; comment: string | null; author: string; createdAt: string }[]
+}
+
+export interface ClientStats {
+  ordersCount: number
+  inProgress: number
+  favoritesCount: number
+  spent: Record<Currency, number>
 }
