@@ -127,4 +127,15 @@ class PaymentTest extends TestCase
 
         $this->assertSame('succeeded', $payment->fresh()->status->value);
     }
+
+    public function test_le_client_voit_la_liste_de_ses_commandes(): void
+    {
+        [$response, , , $client] = $this->placeOrder();
+        $this->payCheckout($response->json('id'));
+
+        $this->signIn($client)->getJson('/api/orders')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.vendor.name', 'Boutique Test');
+    }
 }
