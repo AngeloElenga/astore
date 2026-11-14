@@ -7,6 +7,7 @@ use App\Http\Requests\Vendor\StoreProductRequest;
 use App\Http\Requests\Vendor\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Services\StockAlertService;
 use Illuminate\Http\Request;
 
 class ProductController extends Controller
@@ -36,9 +37,13 @@ class ProductController extends Controller
         return new ProductResource($product->load(['category', 'images']));
     }
 
-    public function update(UpdateProductRequest $request, Product $product)
+   public function update(UpdateProductRequest $request, Product $product, StockAlertService $alerts)
     {
+        $previous = $product->stock;
+
         $product->update($request->validated());
+
+        $alerts->restocked($product, $previous);
 
         return new ProductResource($product->load(['category', 'images']));
     }
