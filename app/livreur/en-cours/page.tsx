@@ -186,9 +186,9 @@ export default function ActiveDeliveryPage() {
               <>
                 <p className="text-sm text-muted-foreground">À la boutique, vérifiez le colis puis demandez le <strong>code de remise</strong> au vendeur.</p>
                 <div className="flex gap-2">
-                  <Input inputMode="numeric" maxLength={6} placeholder="Code du vendeur" className="text-center text-xl tracking-[0.4em]"
-                    value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
-                  <Button onClick={async () => { const u = await act("pickup", { code }, "Colis récupéré. En route !"); if (u) setDelivery(u) }}
+                  <Input inputMode="text" autoCapitalize="characters" maxLength={6} placeholder="Code du vendeur" className="text-center text-xl tracking-[0.4em]"
+                    value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+                  <Button onClick={async () => { const u = await act("pickup", { pickup_code: code }, "Colis récupéré. En route !"); if (u) setDelivery(u) }}
                     disabled={busy || code.length < 4}>
                     <KeyRound className="mr-2 h-4 w-4" />Valider
                   </Button>
@@ -240,8 +240,8 @@ export default function ActiveDeliveryPage() {
                     {cash ? "Encaissez d'abord les espèces, puis demandez le code." : "Le client vous donne son code après avoir reçu le colis."}
                   </p>
                   <div className="flex gap-2">
-                    <Input inputMode="numeric" maxLength={6} placeholder="Code du client" className="text-center text-xl tracking-[0.4em]"
-                      value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+                    <Input inputMode="text" autoCapitalize="characters" maxLength={6} placeholder="Code du client" className="text-center text-xl tracking-[0.4em]"
+                      value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
                     <Button onClick={confirm} disabled={busy || code.length < 4}>Terminer</Button>
                   </div>
                 </div>

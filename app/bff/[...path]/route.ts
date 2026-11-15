@@ -15,11 +15,12 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   const token = (await cookies()).get(TOKEN_COOKIE)?.value
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
 
-  const init: RequestInit & { duplex?: 'half' } = {
+    // Le corps est lu en entier avant l'envoi : Laravel reçoit sa taille exacte.
+  // (Un envoi « en flux » n'est pas lu par le serveur de développement de PHP.)
+  const init: RequestInit = {
     method: request.method,
     headers: forwardHeaders(request.headers, token),
-    body: hasBody ? request.body : undefined,
-    duplex: hasBody ? 'half' : undefined,   // obligatoire pour transmettre un corps en flux (fichiers)
+    body: hasBody ? await request.arrayBuffer() : undefined,
     cache: 'no-store',
     redirect: 'manual',
   }
@@ -40,6 +41,8 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     response.cookies.delete(TOKEN_COOKIE)
     response.cookies.delete(ROLE_COOKIE)
   }
+
+
 
   return response
 }
