@@ -63,3 +63,11 @@ export const LEDGER_KIND: Record<string, string> = {
 }
 
 export const operatorLabel = (value: string) => OPERATORS.find((op) => op.value === value)?.label ?? value
+
+export const VEHICLE: Record<string, string> = { moto: 'Moto', voiture: 'Voiture', velo: 'Vélo', tricycle: 'Tricycle', a_pied: 'À pied' }
+
+/** Montant à encaisser en espèces par le livreur (0 si déjà payé en ligne). */
+export function cashToCollect(order: { paymentStatus: string; chargeAmount?: number | null; total: number; paymentCurrency?: string | null; currency: string }) {
+  if (order.paymentStatus !== 'cash_due') return null
+  return { amount: order.chargeAmount ?? order.total, currency: (order.paymentCurrency ?? order.currency) as 'USD' | 'CDF' }
+}

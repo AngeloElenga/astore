@@ -267,3 +267,45 @@ export interface VendorProfileData {
   }
   isValidated: boolean
 }
+
+export interface PickupPoint {
+  businessName: string
+  street: string
+  district: string | null
+  city: string
+  location: { latitude: number; longitude: number } | null
+}
+
+/** Une commande vue par un livreur. */
+export type DriverOrder = Order & { pickup?: PickupPoint; driverEarning?: number }
+
+export type DeliveryStatusValue = 'acceptee' | 'en_cours' | 'arrivee' | 'confirmee' | string
+
+export interface DriverDelivery {
+  id: number
+  status: DeliveryStatusValue
+  acceptedAt: string | null
+  startedAt: string | null
+  arrivedAt: string | null
+  completedAt: string | null
+  hasProofPhoto: boolean
+  driver: { id: number; name: string; phone: string | null; vehicleType: string | null }
+  order: DriverOrder
+}
+
+export interface DriverStats {
+  isAvailable: boolean
+  activeDeliveries: number
+  completedToday: number
+  completed: number
+  deliveredDistanceKm: number
+  revenue: Record<Currency, { orders: number; driverNet: number }>
+}
+
+export interface DriverProfileData {
+  vehicleType: string | null
+  licensePlate: string | null
+  isValidated: boolean
+  isAvailable: boolean
+  currentLocation: { latitude: number; longitude: number } | null
+}

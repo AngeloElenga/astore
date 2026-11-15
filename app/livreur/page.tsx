@@ -1,303 +1,164 @@
 "use client"
 
-import { useState } from "react"
-import { DashboardSidebar } from "@/components/dashboard/sidebar"
-import { deliveries, driverStats } from "@/lib/mock-data"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
+import { AlertTriangle, ArrowRight, CheckCircle2, DollarSign, MapPin, Navigation, Package, Route, Truck } from "lucide-react"
+import { toast } from "sonner"
+import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
-import { Label } from "@/components/ui/label"
-import {
-  Truck,
-  Package,
-  DollarSign,
-  Star,
-  MapPin,
-  Navigation,
-  Phone,
-  Clock,
-  CheckCircle2,
-  Play,
-} from "lucide-react"
+import { useAuth } from "@/components/providers/auth-provider"
+import { useLocationSharing } from "@/hooks/use-location-sharing"
+import { api, ApiError } from "@/lib/api"
+import type { Currency, DriverDelivery, DriverStats, Paginated, Wallet } from "@/lib/api-types"
+import { formatMoney } from "@/lib/format"
+import { currentPosition } from "@/lib/geo"
 
 export default function DriverDashboard() {
-  const [isAvailable, setIsAvailable] = useState(true)
-  const [isGpsActive, setIsGpsActive] = useState(true)
+  const { user } = useAuth()
+  const [stats, setStats] = useState<DriverStats | null>(null)
+  const [active, setActive] = useState<DriverDelivery | null>(null)
+  const [wallet, setWallet] = useState<Wallet | null>(null)
+  const [available, setAvailable] = useState(false)
+  const [switching, setSwitching] = useState(false)
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("fr-FR").format(price) + " FCFA"
+  const load = useCallback(() => {
+    api.get<DriverStats>("/driver/stats").then((s) => { setStats(s); setAvailable(s.isAvailable) }).catch(() => null)
+    api.get<Paginated<DriverDelivery>>("/driver/deliveries?active=1").then((r) => setActive(r.data[0] ?? null)).catch(() => null)
+    api.get<Wallet>("/driver/wallet").then(setWallet).catch(() => null)
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  // Partage de position : quand le livreur est disponible ou en livraison
+  const { error: gpsError } = useLocationSharing(available || active !== null)
+
+  async function toggleAvailability(next: boolean) {
+    setSwitching(true)
+    try {
+      const payload = next ? { is_available: true, ...(await currentPosition()) } : { is_available: false }
+      await api.patch("/driver/availability", payload)
+      setAvailable(next)
+      toast.success(next ? "Vous êtes disponible : les commandes proches s'affichent." : "Vous êtes hors ligne.")
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Activez la localisation du téléphone pour vous mettre disponible.")
+    } finally {
+      setSwitching(false)
+    }
   }
 
-  const activeDelivery = deliveries.find((d) => d.status === "en_cours")
-
-  const stats = [
-    {
-      title: "Livraisons du jour",
-      value: driverStats.todayDeliveries,
-      icon: Truck,
-      description: `${driverStats.completedToday} terminees`,
-    },
-    {
-      title: "Total livraisons",
-      value: driverStats.totalDeliveries,
-      icon: Package,
-      description: "Ce mois",
-    },
-    {
-      title: "Revenus du jour",
-      value: formatPrice(driverStats.earnings),
-      icon: DollarSign,
-      description: "+15% vs hier",
-    },
-    {
-      title: "Note moyenne",
-      value: driverStats.rating,
-      icon: Star,
-      description: "Sur 5 etoiles",
-    },
-  ]
+  const earnings = stats ? (Object.entries(stats.revenue) as [Currency, DriverStats["revenue"][Currency]][]).filter(([, r]) => r.driverNet > 0) : []
+  const cashOwed = wallet ? (Object.entries(wallet.balances) as [Currency, Wallet["balances"][Currency]][]).filter(([, b]) => (b.cashOwed ?? 0) > 0) : []
 
   return (
-    <div className="min-h-screen bg-background">
-      <DashboardSidebar
-        userRole="livreur"
-        userName="Konan Yao"
-      />
-
-      <main className="lg:pl-64 min-h-screen">
-        <div className="p-6 lg:p-8">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-3xl font-bold text-foreground">Tableau de bord</h1>
-              <p className="text-muted-foreground mt-1">
-                Bienvenue, Konan Yao
-              </p>
+    <DashboardShell
+      role="livreur"
+      title="Tableau de bord"
+      description={`Bonjour, ${user?.name ?? ""}`}
+      actions={
+        <Card className="p-4">
+          <div className="flex items-center gap-3">
+            <div className={`flex h-10 w-10 items-center justify-center rounded-full ${available ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}`}>
+              <Navigation className="h-5 w-5" />
             </div>
-            <div className="flex flex-col sm:flex-row gap-4">
-              {/* GPS Toggle */}
-              <Card className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-full ${isGpsActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
-                    <Navigation className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1">
-                    <Label htmlFor="gps-toggle" className="text-sm font-medium">
-                      GPS
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      {isGpsActive ? "Actif" : "Inactif"}
-                    </p>
-                  </div>
-                  <Switch
-                    id="gps-toggle"
-                    checked={isGpsActive}
-                    onCheckedChange={setIsGpsActive}
-                  />
-                </div>
-              </Card>
-
-              {/* Availability Toggle */}
-              <Card className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-full ${isAvailable ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
-                    <Truck className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1">
-                    <Label htmlFor="availability-toggle" className="text-sm font-medium">
-                      Disponibilite
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      {isAvailable ? "Disponible" : "Indisponible"}
-                    </p>
-                  </div>
-                  <Switch
-                    id="availability-toggle"
-                    checked={isAvailable}
-                    onCheckedChange={setIsAvailable}
-                  />
-                </div>
-              </Card>
+            <div className="flex-1">
+              <p className="text-sm font-medium">{available ? "Disponible" : "Hors ligne"}</p>
+              <p className="text-xs text-muted-foreground">{available ? "Position partagée" : "Vous ne recevez pas de commandes"}</p>
             </div>
+            <Switch checked={available} disabled={switching} onCheckedChange={toggleAvailability} aria-label="Disponibilité" />
           </div>
+        </Card>
+      }
+    >
+      {gpsError && (available || active) && (
+        <p role="alert" className="mb-6 flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" />{gpsError}
+        </p>
+      )}
 
-          {/* Stats Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            {stats.map((stat) => (
-              <Card key={stat.title}>
-                <CardContent className="p-6">
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <stat.icon className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold text-foreground">{stat.value}</p>
-                      <p className="text-sm text-muted-foreground">{stat.title}</p>
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-3">{stat.description}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+      {/* Espèces à reverser */}
+      {cashOwed.length > 0 && (
+        <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-medium">Espèces à reverser à AStore : {cashOwed.map(([c, b]) => formatMoney(b.cashOwed ?? 0, c)).join(" et ")}</p>
+          <p className="mt-1">Au-delà de 100 USD d'espèces non reversées, vous ne pourrez plus prendre de commande payée en espèces.</p>
+        </div>
+      )}
 
-          {/* Active Delivery */}
-          {activeDelivery && (
-            <Card className="mb-8 border-primary/50 bg-primary/5">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground animate-pulse">
-                      <Truck className="h-4 w-4" />
-                    </div>
-                    Livraison en cours
-                  </CardTitle>
-                  <Badge className="bg-primary text-primary-foreground">
-                    Active
-                  </Badge>
+      {/* Livraison en cours */}
+      {active && (
+        <Link href="/livreur/en-cours" className="mb-8 block">
+          <Card className="border-primary/50 bg-primary/5 transition-colors hover:bg-primary/10">
+            <CardContent className="flex items-center justify-between gap-4 p-6">
+              <div className="flex items-center gap-4">
+                <div className="flex h-12 w-12 animate-pulse items-center justify-center rounded-full bg-primary text-primary-foreground"><Truck className="h-6 w-6" /></div>
+                <div>
+                  <p className="font-semibold">Livraison en cours · {active.order.orderNumber}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {active.status === "acceptee" ? `Récupérez le colis chez ${active.order.pickup?.businessName ?? "le vendeur"}` : `Livrez à ${active.order.client?.name ?? "le client"}`}
+                  </p>
                 </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Delivery Info */}
-                  <div className="space-y-4">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Commande</p>
-                      <p className="font-semibold text-foreground">
-                        {activeDelivery.order.orderNumber}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Client</p>
-                      <p className="font-semibold text-foreground">
-                        {activeDelivery.order.client.name}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {activeDelivery.order.client.phone}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Adresse de livraison</p>
-                      <div className="flex items-start gap-2">
-                        <MapPin className="h-4 w-4 text-primary mt-0.5" />
-                        <div>
-                          <p className="font-medium text-foreground">
-                            {activeDelivery.order.deliveryAddress.street}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {activeDelivery.order.deliveryAddress.city}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Total commande</p>
-                      <p className="text-xl font-bold text-primary">
-                        {formatPrice(activeDelivery.order.total)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Map Placeholder */}
-                  <div className="relative aspect-video md:aspect-auto md:min-h-[200px] bg-muted rounded-lg overflow-hidden">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="text-center">
-                        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-                          <Navigation className="h-8 w-8" />
-                        </div>
-                        <p className="text-sm font-medium text-foreground">
-                          Navigation GPS active
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Position en cours d&apos;envoi
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex flex-wrap gap-3 mt-6">
-                  <Button variant="outline" className="gap-2 bg-transparent">
-                    <Phone className="h-4 w-4" />
-                    Appeler le client
-                  </Button>
-                  <Button variant="outline" className="gap-2 bg-transparent">
-                    <Navigation className="h-4 w-4" />
-                    Ouvrir dans Maps
-                  </Button>
-                  <Button className="gap-2 ml-auto">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Marquer comme arrive
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Pending Deliveries */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Livraisons assignees</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {deliveries.filter((d) => d.status !== "en_cours").length === 0 ? (
-                  <div className="text-center py-8">
-                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-                      <Package className="h-8 w-8 text-muted-foreground" />
-                    </div>
-                    <p className="text-muted-foreground">
-                      Aucune livraison en attente
-                    </p>
-                  </div>
-                ) : (
-                  deliveries.map((delivery) => (
-                    <div
-                      key={delivery.id}
-                      className="flex items-center justify-between p-4 rounded-lg border border-border"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                          <Package className="h-6 w-6" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-foreground">
-                            {delivery.order.orderNumber}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {delivery.order.client.name}
-                          </p>
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                            <MapPin className="h-3 w-3" />
-                            {delivery.order.deliveryAddress.city}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-right">
-                          <p className="font-semibold text-primary">
-                            {formatPrice(delivery.order.total)}
-                          </p>
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Clock className="h-3 w-3" />
-                            En attente
-                          </div>
-                        </div>
-                        <Button size="sm" className="gap-2">
-                          <Play className="h-4 w-4" />
-                          Demarrer
-                        </Button>
-                      </div>
-                    </div>
-                  ))
-                )}
               </div>
+              <ArrowRight className="h-5 w-5 text-primary" />
             </CardContent>
           </Card>
-        </div>
-      </main>
-    </div>
+        </Link>
+      )}
+
+      {/* Chiffres */}
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { label: "Livrées aujourd'hui", value: stats?.completedToday, icon: CheckCircle2 },
+          { label: "Livraisons au total", value: stats?.completed, icon: Package },
+          { label: "Km parcourus en livraison", value: stats ? stats.deliveredDistanceKm.toLocaleString("fr-FR") : undefined, icon: Route },
+        ].map((card) => (
+          <Card key={card.label}>
+            <CardContent className="p-6">
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary"><card.icon className="h-6 w-6" /></div>
+              <p className="mt-4 text-2xl font-bold">{card.value ?? "—"}</p>
+              <p className="text-sm text-muted-foreground">{card.label}</p>
+            </CardContent>
+          </Card>
+        ))}
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary"><DollarSign className="h-6 w-6" /></div>
+            <div className="mt-4 text-2xl font-bold">
+              {!stats ? "—" : earnings.length === 0 ? "0" : (
+                <span className="flex flex-col text-xl leading-tight">{earnings.map(([c, r]) => <span key={c}>{formatMoney(r.driverNet, c)}</span>)}</span>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">Gains nets</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Raccourcis */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="h-5 w-5 text-primary" />Commandes à prendre</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {available ? "Voyez les commandes prêtes près de vous et choisissez celles qui vous arrangent." : "Mettez-vous disponible pour voir les commandes près de vous."}
+            </p>
+            <Button asChild className="w-full" disabled={!available}>
+              <Link href="/livreur/livraisons">Voir les commandes disponibles</Link>
+            </Button>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2"><DollarSign className="h-5 w-5 text-primary" />Mes revenus</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">Votre solde, vos retraits vers mobile money et les espèces à reverser.</p>
+            <Button asChild variant="outline" className="w-full bg-transparent"><Link href="/livreur/revenus">Ouvrir mes revenus</Link></Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {stats && stats.completed >= 20 && (
+        <p className="mt-6 text-center text-sm"><Badge variant="secondary">Livreur confirmé</Badge> Vous pouvez prendre les grosses commandes.</p>
+      )}
+    </DashboardShell>
   )
 }

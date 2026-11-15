@@ -30,7 +30,7 @@ const MENU: Record<UserRole, Item[]> = {
     { name: "Ma boutique", href: "/vendeur/boutique", icon: Store },
     { name: "Mon compte", href: "/compte/parametres", icon: Settings },
   ],
-    livreur: [
+  livreur: [
     { name: "Tableau de bord", href: "/livreur", icon: LayoutDashboard },
     { name: "Commandes disponibles", href: "/livreur/livraisons", icon: Package },
     { name: "En cours", href: "/livreur/en-cours", icon: MapPin },
