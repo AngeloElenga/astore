@@ -42,3 +42,24 @@ export const VENDOR_NEXT_STEP: Partial<Record<OrderStatus, { action: 'accept' | 
   acceptee: { action: 'prepare', label: 'Commencer la préparation' },
   en_preparation: { action: 'ready', label: 'Colis prêt pour le livreur' },
 }
+
+export const PAYOUT_STATUS: Record<string, { label: string; className: string }> = {
+  pending: { label: 'En attente', className: 'bg-yellow-100 text-yellow-800' },
+  processing: { label: 'En cours', className: 'bg-blue-100 text-blue-800' },
+  completed: { label: 'Versé', className: 'bg-green-100 text-green-800' },
+  succeeded: { label: 'Versé', className: 'bg-green-100 text-green-800' },
+  failed: { label: 'Échoué', className: 'bg-red-100 text-red-800' },
+  cancelled: { label: 'Annulé', className: 'bg-muted text-muted-foreground' },
+}
+
+export const LEDGER_KIND: Record<string, string> = {
+  order_sale: 'Vente',
+  delivery_earning: 'Livraison',
+  commission: 'Commission AStore',
+  payout: 'Retrait',
+  payout_reversal: 'Retrait annulé (recrédité)',
+  refund: 'Remboursement client',
+  adjustment: 'Ajustement',
+}
+
+export const operatorLabel = (value: string) => OPERATORS.find((op) => op.value === value)?.label ?? value

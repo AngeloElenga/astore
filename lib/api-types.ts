@@ -227,3 +227,43 @@ export type VendorProduct = Product & {
   gallery?: { id: number; url: string }[]
 }
 
+export interface WalletBalance { available: number; pending: number; cashOwed?: number }
+
+export interface WalletEntry {
+  id: number
+  currency: Currency
+  amount: number
+  kind: string
+  orderId: number | null
+  availableAt: string | null
+  createdAt: string
+}
+
+export interface Wallet { balances: Record<Currency, WalletBalance>; entries: WalletEntry[] }
+
+export interface Payout {
+  id: number
+  type: string
+  status: string
+  currency: Currency
+  amount: number
+  operator: MobileOperator
+  failureReason: string | null
+  createdAt: string
+  completedAt: string | null
+}
+
+/** Pagination brute de Laravel (sans Resource), comme /vendor/payouts. */
+export interface LaravelPage<T> { data: T[]; current_page: number; last_page: number; total: number }
+
+export interface VendorProfileData {
+  businessName: string
+  businessDescription: string | null
+  businessAddress: {
+    street: string
+    district: string | null
+    city: string
+    location: { latitude: number; longitude: number } | null
+  }
+  isValidated: boolean
+}

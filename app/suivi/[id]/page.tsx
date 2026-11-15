@@ -25,6 +25,7 @@ import { ORDER_STATUS, PAYMENT_STATUS, TRAFFIC, formatDateTime, formatTime } fro
 import { SupportLink } from "@/components/layout/support-link"
 import { redirect, useRouter } from "next/navigation"
 import { useCart } from "@/components/providers/cart-provider"
+import { MapEmbed } from "@/components/maps/map-embed"
 
 const STEPS: { key: OrderStatus; label: string; icon: typeof Clock; hint: string }[] = [
   { key: "en_attente", label: "Commande reçue", icon: Clock, hint: "En attente de la boutique" },
@@ -415,20 +416,5 @@ function Page({ children }: { children: React.ReactNode }) {
       </main>
       <Footer />
     </div>
-  )
-}
-
-/** Carte OpenStreetMap centrée sur une position, sans librairie. */
-function MapEmbed({ latitude, longitude }: { latitude: number; longitude: number }) {
-  const d = 0.008
-  const bbox = [longitude - d, latitude - d, longitude + d, latitude + d].join("%2C")
-
-  return (
-    <iframe
-      title="Position du livreur"
-      loading="lazy"
-      className="h-64 w-full rounded-lg border sm:h-80"
-      src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${latitude}%2C${longitude}`}
-    />
   )
 }
