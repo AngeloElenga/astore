@@ -71,6 +71,7 @@ use App\Http\Controllers\Api\Vendor\OrderController as VendorOrderController;
 use App\Http\Controllers\Api\Vendor\ProductController as VendorProductController;
 use App\Http\Controllers\Api\Vendor\ProductImageController;
 use App\Http\Controllers\Api\Vendor\ProfileController;
+use App\Http\Controllers\Api\Vendor\ReportController;
 use App\Http\Controllers\Api\VendorPublicController;
 use App\Http\Controllers\Api\WalletController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
@@ -226,6 +227,9 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/payouts', [WalletController::class, 'requestPayout'])
                 ->middleware('throttle:10,1,payouts');
         });
+
+        Route::get('/vendor/reports/sales', [ReportController::class, 'sales'])
+            ->middleware('throttle:10,1,sales-report');
     });
 
     /*

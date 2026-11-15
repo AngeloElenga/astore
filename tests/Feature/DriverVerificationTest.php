@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\BuildsScenarios;
 use Tests\TestCase;
 
@@ -89,5 +91,41 @@ class DriverVerificationTest extends TestCase
 
         $this->postJson("/api/admin/drivers/{$driver->id}/deposit/deduct", ['currency' => 'USD', 'amount' => 100])
             ->assertStatus(422); // plus que la caution restante (30 USD)
+    }
+
+    public function test_le_profil_livreur_garde_la_photo_et_verrouille_l_identite_apres_validation(): void
+    {
+        Storage::fake('local');
+        $driver = $this->makeUser(UserRole::Livreur);
+        $driver->driverProfile()->delete();
+
+        $profile = [
+            'vehicle_type' => 'moto', 'license_plate' => 'KIN-123',
+            'id_document_type' => 'carte_electeur', 'id_document_number' => 'A123',
+            'guarantor_name' => 'Papa Mukendi', 'guarantor_phone' => '+243 89 000 1111',
+            'mobile_money_provider' => 'mpesa', 'mobile_money_number' => '+243 81 000 2222',
+        ];
+
+        // Première fois : la photo est obligatoire
+        $this->signIn($driver)->postJson('/api/driver/profile', $profile + ['_method' => 'PUT'])->assertStatus(422);
+
+        $this->post('/api/driver/profile', $profile + ['_method' => 'PUT', 'id_document_photo' => UploadedFile::fake()->image('carte.jpg')], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $path = $driver->fresh()->driverProfile->id_document_photo_path;
+        $this->assertNotNull($path);
+        Storage::disk('local')->assertExists($path);
+
+        // Ensuite : on change la plaque sans renvoyer la photo
+        $this->putJson('/api/driver/profile', array_merge($profile, ['license_plate' => 'KIN-999']))->assertOk();
+
+        // Une fois validé : l'identité est verrouillée, le véhicule reste modifiable
+        $driver->driverProfile->forceFill(['is_validated' => true])->save();
+
+        $this->putJson('/api/driver/profile', array_merge($profile, ['id_document_number' => 'B999']))->assertStatus(422);
+        $this->putJson('/api/driver/profile', [
+            'vehicle_type' => 'moto', 'license_plate' => 'KIN-777',
+            'mobile_money_provider' => 'mpesa', 'mobile_money_number' => '+243 81 000 2222',
+        ])->assertOk();
     }
 }

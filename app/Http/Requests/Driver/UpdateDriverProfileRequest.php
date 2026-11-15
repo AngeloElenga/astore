@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Driver;
 
+use App\Enums\MobileOperator;
 use App\Enums\VehicleType;
 use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
@@ -16,29 +17,45 @@ class UpdateDriverProfileRequest extends FormRequest
 
     public function rules(): array
     {
+        $profile  = $this->user()?->driverProfile;
+        $locked   = (bool) $profile?->is_validated;                 // validé : l'identité ne change plus
+        $hasPhoto = filled($profile?->id_document_photo_path);
+
+        // Les champs d'identité sont interdits une fois le profil validé
+        $identity = fn (array $rules) => $locked ? ['prohibited'] : $rules;
+
         return [
-            // Véhicule & Plaque (plaque obligatoire uniquement si moto ou voiture)
-            'vehicle_type'          => ['required', Rule::enum(VehicleType::class)],
-            'license_plate'         => ['nullable', 'required_if:vehicle_type,moto,car', 'string', 'max:20'],
+            'vehicle_type'  => ['required', Rule::enum(VehicleType::class)],
+            'license_plate' => ['nullable', 'required_if:vehicle_type,moto,car', 'string', 'max:20'],
 
-            // Identité du livreur
-            'id_document_type'      => ['required', Rule::in(['carte_electeur', 'passeport', 'permis_conduire'])],
-            'id_document_number'    => ['required', 'string', 'max:50'],
-            // Correction : accepte une image jusqu'à 5 Mo (5120 Ko) au lieu de 50 Ko
-            'id_document_photo'     => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'id_document_type'   => $identity(['required', Rule::in(['carte_electeur', 'passeport', 'permis_conduire'])]),
+            'id_document_number' => $identity(['required', 'string', 'max:50']),
+            'id_document_photo'  => $identity([Rule::requiredIf(! $hasPhoto), 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']),
+            'guarantor_name'     => $identity(['required', 'string', 'max:100']),
+            'guarantor_phone'    => $identity(['required', 'regex:/^243[0-9]{9}$/', Rule::notIn([$this->user()?->phone])]),
 
-            // Informations du Garant (Sécurité)
-            'guarantor_name'        => ['required', 'string', 'max:100'],
-            'guarantor_phone'       => [
-                'required',
-                'regex:/^243[0-9]{9}$/',
-                // Empêche le livreur de mettre son propre numéro comme garant
-                Rule::notIn([$this->user()?->phone]),
-            ],
-
-            // Paiement Mobile Money du livreur
-            'mobile_money_provider' => ['required', Rule::in(['mpesa', 'orange', 'airtel', 'afrimoney'])],
+            // Mêmes opérateurs que pour les paiements et les retraits
+            'mobile_money_provider' => ['required', Rule::enum(MobileOperator::class)],
             'mobile_money_number'   => ['required', 'regex:/^243[0-9]{9}$/'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        $locked = 'Votre profil est validé : pour modifier votre identité ou votre garant, contactez le support.';
+
+        return [
+            'id_document_type.prohibited'   => $locked,
+            'id_document_number.prohibited' => $locked,
+            'id_document_photo.prohibited'  => $locked,
+            'guarantor_name.prohibited'     => $locked,
+            'guarantor_phone.prohibited'    => $locked,
+            'id_document_photo.required'    => "Ajoutez une photo lisible de votre pièce d'identité.",
+            'guarantor_phone.not_in'        => 'Le numéro du garant doit être différent du vôtre.',
+            'guarantor_phone.regex'         => 'Numéro du garant invalide (ex. : +243 81 234 5678).',
+            'mobile_money_number.regex'     => 'Numéro mobile money invalide (ex. : +243 81 234 5678).',
+            'id_document_photo.max'         => "La photo de la pièce d'identité ne doit pas dépasser 5 Mo.",
+            'license_plate.required_if'     => "La plaque est obligatoire pour une moto ou une voiture.",
         ];
     }
 
@@ -57,16 +74,5 @@ class UpdateDriverProfileRequest extends FormRequest
         if (! empty($data)) {
             $this->merge($data);
         }
-    }
-
-    public function messages(): array
-    {
-        return [
-            'guarantor_phone.not_in'      => 'Le numéro du garant doit être différent de votre propre numéro.',
-            'guarantor_phone.regex'       => 'Le numéro du garant doit être au format valide (ex: 24381XXXXXXX).',
-            'mobile_money_number.regex'   => 'Le numéro Mobile Money doit être au format valide (ex: 24381XXXXXXX).',
-            'id_document_photo.max'       => 'La photo de la pièce d\'identité ne doit pas dépasser 5 Mo.',
-            'license_plate.required_if'   => 'La plaque d\'immatriculation est obligatoire pour une moto ou une voiture.',
-        ];
     }
 }

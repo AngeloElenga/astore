@@ -99,4 +99,17 @@ class CatalogAdminTest extends TestCase
         $this->assertSame(800, $height);   // les proportions sont gardées
         $this->assertLessThanOrEqual(400, $thumbWidth);
     }
+
+    public function test_le_vendeur_exporte_ses_ventes(): void
+    {
+        [$order, $vendor] = $this->readyOrder();
+
+        $response = $this->signIn($vendor)->get('/api/vendor/reports/sales?from=' . now()->subDay()->toDateString() . '&to=' . now()->toDateString());
+
+        $response->assertOk();
+        $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString($order->order_number, $response->streamedContent());
+
+        $this->getJson('/api/vendor/reports/sales?from=2026-01-10&to=2026-01-01')->assertStatus(422);
+    }
 }
