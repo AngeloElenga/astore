@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\BuildsScenarios;
 use Tests\TestCase;
+use Illuminate\Http\UploadedFile;
 
 class DriverVerificationTest extends TestCase
 {
