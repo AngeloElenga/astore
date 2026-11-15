@@ -26,11 +26,11 @@ class UserResource extends JsonResource
             'phone'     => $this->phone,
             'role'      => $this->role->value,
             'avatar'    => $this->avatar,
-            'isActive'  => $this->is_active,
+            'isActive'  => (bool)$this->is_active,
             'createdAt' => $this->created_at?->toIso8601String(),
-            'vendorProfile' => $this->whenLoaded('vendorProfile', fn () => $this->vendorProfile
+            'vendorProfile' => (bool)$this->whenLoaded('vendorProfile', fn () => $this->vendorProfile
                 ? new VendorProfileResource($this->vendorProfile) : null),
-            'driverProfile' => $this->whenLoaded('driverProfile', fn () => $this->driverProfile
+            'driverProfile' => (bool)$this->whenLoaded('driverProfile', fn () => $this->driverProfile
                 ? new DriverProfileResource($this->driverProfile) : null),
             'whatsappOptInAt' => $this->whatsapp_opt_in_at !== null,
             'phoneVerified' => $this->phone_verified_at !== null,
@@ -40,6 +40,7 @@ class UserResource extends JsonResource
                 fn () => app(LegalService::class)->pending($this->resource)
             ),
             'avatar' => $this->avatar ? Storage::disk('public')->url($this->avatar) : null,
+            'isValidated' => (bool)$this->is_validated,
         ];
     }
 }

@@ -26,7 +26,7 @@ class VendorProfileResource extends JsonResource
                     'longitude' => $this->longitude,
                 ],
             ],
-            'isValidated' => $this->is_validated,
+            'isValidated' => (bool) $this->is_validated,
         ];
     }
 }
