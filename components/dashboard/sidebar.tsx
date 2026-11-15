@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 import {
-  BarChart3, CheckCircle, ChevronLeft, Clock, ExternalLink, LayoutDashboard, LogOut, MapPin, Menu, Package,
+  BarChart3, UserCircle, CheckCircle, ChevronLeft, Clock, ExternalLink, LayoutDashboard, LogOut, MapPin, Menu, Package,
   Settings, Shield, ShoppingCart, Store, Truck, Users, Wallet,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -30,14 +30,15 @@ const MENU: Record<UserRole, Item[]> = {
     { name: "Ma boutique", href: "/vendeur/boutique", icon: Store },
     { name: "Mon compte", href: "/compte/parametres", icon: Settings },
   ],
-  livreur: [
+    livreur: [
     { name: "Tableau de bord", href: "/livreur", icon: LayoutDashboard },
-    { name: "Livraisons", href: "/livreur/livraisons", icon: Truck },
+    { name: "Commandes disponibles", href: "/livreur/livraisons", icon: Package },
     { name: "En cours", href: "/livreur/en-cours", icon: MapPin },
     { name: "Historique", href: "/livreur/historique", icon: CheckCircle },
-    { name: "Mes revenus", href: "/livreur/revenus", icon: BarChart3 },
-    { name: "Mon compte", href: "/compte/parametres", icon: Settings },
-  ],
+    { name: "Mes revenus", href: "/livreur/revenus", icon: Wallet },
+    { name: "Mon profil livreur", href: "/livreur/profil", icon: Truck },
+    { name: "Mon compte", href: "/compte/parametres", icon: UserCircle },
+  ],    
   admin: [
     { name: "Tableau de bord", href: "/admin", icon: LayoutDashboard },
     { name: "Utilisateurs", href: "/admin/utilisateurs", icon: Users },

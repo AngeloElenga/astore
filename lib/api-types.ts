@@ -217,7 +217,7 @@ export interface VendorStats {
   }
   revenue: Record<Currency, { orders: number; sales: number; commissions: number; net: number }>
   products: { total: number; active: number; outOfStock: number; lowStock: number }
-  topProducts: { productId: number; name: string; currency: Currency; quantity: number }[]
+  topProducts: { productId: number; name: string; currency: Currency; quantity: number; total_sold: string }[]
 }
 
 export type VendorProduct = Product & {

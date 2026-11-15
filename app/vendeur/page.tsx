@@ -16,6 +16,8 @@ import { api } from "@/lib/api"
 import type { Currency, Order, Paginated, VendorProduct, VendorStats } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS, formatDateTime } from "@/lib/labels"
+import { SalesExport } from "@/components/vendor/sales-export"
+
 
 export default function VendorDashboard() {
   const { user } = useAuth()
@@ -221,6 +223,8 @@ export default function VendorDashboard() {
         </Card>
       </div>
 
+      <div className="mt-6 max-w-md"><SalesExport /></div>
+
       {/* Top produits */}
       {stats && stats.topProducts.length > 0 && (
         <Card className="mt-6">
@@ -233,7 +237,7 @@ export default function VendorDashboard() {
           <CardContent>
             <ul className="space-y-3">
               {stats.topProducts.map((p) => (
-                <li key={p.product_id} className="flex items-center justify-between text-sm">
+                <li key={p.productId} className="flex items-center justify-between text-sm">
                   <span className="truncate text-foreground">{p.name}</span>
                   <span className="ml-4 shrink-0 font-medium text-primary">
                     {parseInt(p.total_sold, 10)} vendu{parseInt(p.total_sold, 10) > 1 ? "s" : ""}
