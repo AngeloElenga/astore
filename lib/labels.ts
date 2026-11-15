@@ -64,10 +64,23 @@ export const LEDGER_KIND: Record<string, string> = {
 
 export const operatorLabel = (value: string) => OPERATORS.find((op) => op.value === value)?.label ?? value
 
-export const VEHICLE: Record<string, string> = { moto: 'Moto', voiture: 'Voiture', velo: 'Vélo', tricycle: 'Tricycle', a_pied: 'À pied' }
-
 /** Montant à encaisser en espèces par le livreur (0 si déjà payé en ligne). */
 export function cashToCollect(order: { paymentStatus: string; chargeAmount?: number | null; total: number; paymentCurrency?: string | null; currency: string }) {
   if (order.paymentStatus !== 'cash_due') return null
   return { amount: order.chargeAmount ?? order.total, currency: (order.paymentCurrency ?? order.currency) as 'USD' | 'CDF' }
 }
+
+export const VEHICLE_TYPES = [
+  { value: 'moto', label: 'Moto', needsPlate: true },
+  { value: 'car', label: 'Voiture', needsPlate: true },
+  { value: 'bicycle', label: 'Vélo', needsPlate: false },
+  { value: 'foot', label: 'À pied', needsPlate: false },
+]
+
+export const VEHICLE: Record<string, string> = Object.fromEntries(VEHICLE_TYPES.map((v) => [v.value, v.label]))
+
+export const ID_DOCUMENTS = [
+  { value: 'carte_electeur', label: "Carte d'électeur" },
+  { value: 'passeport', label: 'Passeport' },
+  { value: 'permis_conduire', label: 'Permis de conduire' },
+]

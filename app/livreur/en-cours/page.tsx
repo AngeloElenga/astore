@@ -20,6 +20,7 @@ import type { DriverDelivery, Paginated } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { directionsUrl } from "@/lib/geo"
 import { TRAFFIC, cashToCollect, formatTime } from "@/lib/labels"
+import { compressImage } from "@/lib/image"
 
 const STEPS = [
   { key: "acceptee", label: "Boutique", icon: Store },
@@ -55,7 +56,7 @@ export default function ActiveDeliveryPage() {
     if (!delivery) return
     setBusy(true)
     try {
-      const updated = await api.post<DriverDelivery>(`/driver/deliveries/${delivery.id}/${path}`, body)
+      const updated = await api.post<DriverDelivery>(`/driver/deliveries/${delivery.id}/${path}`)
       setCode("")
       if (success) toast.success(success)
       return updated
@@ -72,7 +73,7 @@ export default function ActiveDeliveryPage() {
     if (!file || !delivery) return
 
     const body = new FormData()
-    body.append("photo", file)
+    body.append("photo", await compressImage(file))
     const updated = await act("proof", body, "Photo enregistrée.")
     if (updated) setDelivery(updated)
   }

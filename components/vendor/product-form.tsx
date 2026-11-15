@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError } from '@/lib/api'
 import type { Category, Currency, VendorProduct } from '@/lib/api-types'
+import { compressImage } from '@/lib/image'
 
 const MAX_IMAGES = 5
 
@@ -69,7 +70,7 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
   async function uploadImages(productId: number) {
     if (newFiles.length === 0) return
     const body = new FormData()
-    newFiles.forEach((file) => body.append('images[]', file))
+    for (const file of newFiles) body.append('images[]', await compressImage(file))
     await api.post(`/vendor/products/${productId}/images`, body)
   }
 

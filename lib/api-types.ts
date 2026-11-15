@@ -149,7 +149,6 @@ export interface Order {
   createdAt: string
   updatedAt: string
 }
-
 export interface Checkout {
   id: string
   status: CheckoutStatus
@@ -308,4 +307,19 @@ export interface DriverProfileData {
   isValidated: boolean
   isAvailable: boolean
   currentLocation: { latitude: number; longitude: number } | null
+}
+
+export interface DriverProfileData {
+  vehicleType: string | null
+  licensePlate: string | null
+  isValidated: boolean
+  isAvailable: boolean
+  currentLocation: { latitude: number; longitude: number } | null
+  idDocumentType: string | null
+  idDocumentNumber: string | null
+  idDocumentPhotoUrl: string | null
+  guarantorName: string | null
+  guarantorPhone: string | null
+  mobileMoneyProvider: string | null
+  mobileMoneyNumber: string | null
 }

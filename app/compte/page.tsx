@@ -25,6 +25,7 @@ import { api, ApiError } from "@/lib/api"
 import type { ClientStats, Currency, Order, OrderStatus, Paginated, Product } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS } from "@/lib/labels"
+import { compressImage } from "@/lib/image"
 
 const TABS = ["profil", "commandes", "favoris", "securite"]
 
@@ -103,8 +104,7 @@ function AccountContent() {
     if (!file) return
 
     const body = new FormData()
-    body.append("avatar", file)
-
+    body.append("avatar", await compressImage(file, 800))
     setUploading(true)
     try {
       await api.post("/me/avatar", body)
