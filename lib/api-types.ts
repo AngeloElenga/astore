@@ -125,7 +125,7 @@ export interface Order {
   deliveryAddress: {
     street: string; district: string | null; city: string; postalCode: string | null; country: string; location: Location | null
   }
-  distanceKm: number | null
+  distanceKm: number
   subtotal: number
   deliveryFee: number
   serviceFee: number
