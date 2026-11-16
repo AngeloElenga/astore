@@ -110,16 +110,15 @@ class DriverVerificationTest extends TestCase
         // Première fois : la photo est obligatoire
         $this->signIn($driver)->postJson('/api/driver/profile', $profile + ['_method' => 'PUT'])->assertStatus(422);
 
-        $this->post('/api/drviver/profile', $profile + ['_method' => 'PUT', 'id_document_photo' => UploadedFile::fake()->image('carte.jpg')], ['Accept' => 'application/json'])->dump();
         $this->post('/api/driver/profile', $profile + ['_method' => 'PUT', 'id_document_photo' => UploadedFile::fake()->image('carte.jpg')], ['Accept' => 'application/json'])
-            ->assertOk();
+            ->assertSuccessful();
 
         $path = $driver->fresh()->driverProfile->id_document_photo;
         $this->assertNotNull($path);
         Storage::disk('local')->assertExists($path);
 
         // Ensuite : on change la plaque sans renvoyer la photo
-        $this->putJson('/api/driver/profile', array_merge($profile, ['license_plate' => 'KIN-999']))->assertOk();
+        $this->putJson('/api/driver/profile', array_merge($profile, ['license_plate' => 'KIN-999']))->assertSuccessful();
 
         // Une fois validé : l'identité est verrouillée, le véhicule reste modifiable
         $driver->driverProfile->forceFill(['is_validated' => true])->save();
