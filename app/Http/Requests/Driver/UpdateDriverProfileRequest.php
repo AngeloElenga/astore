@@ -19,7 +19,7 @@ class UpdateDriverProfileRequest extends FormRequest
     {
         $profile  = $this->user()?->driverProfile;
         $locked   = (bool) $profile?->is_validated;                 // validé : l'identité ne change plus
-        $hasPhoto = filled($profile?->id_document_photo_path);
+        $hasPhoto = filled($profile?->id_document_photo);
 
         // Les champs d'identité sont interdits une fois le profil validé
         $identity = fn (array $rules) => $locked ? ['prohibited'] : $rules;

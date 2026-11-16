@@ -178,4 +178,40 @@ class FinanceController extends Controller
 
         return response()->json(['deposit' => $balance / 100]);
     }
+
+    /** Caution et espèces d'un livreur, avec les derniers mouvements. */
+    public function driverMoney(User $user, DepositService $deposits, LedgerService $ledger, PlatformSettings $settings)
+    {
+        abort_unless($user->role === UserRole::Livreur, 422, "Ce compte n'est pas un livreur.");
+
+        $config = $settings->all();
+
+        $balances = collect(Currency::cases())->mapWithKeys(fn (Currency $c) => [$c->value => [
+            'deposit'  => $deposits->balance($user, $c) / 100,
+            'cashOwed' => $ledger->balance(LedgerAccount::DriverCash, $user->id, $c) / 100,
+        ]]);
+
+        $history = LedgerEntry::query()
+            ->where('user_id', $user->id)
+            ->whereIn('account', [LedgerAccount::DriverDeposit->value, LedgerAccount::DriverCash->value])
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (LedgerEntry $e) => [
+                'id'        => $e->id,
+                'account'   => $e->account->value,
+                'kind'      => $e->kind,
+                'currency'  => $e->currency->value,
+                'amount'    => (float) $e->amount,
+                'note'      => $e->note,
+                'createdAt' => $e->created_at->toIso8601String(),
+            ]);
+
+        return response()->json([
+            'balances'   => $balances,
+            'depositMin' => $config['driver']['deposit_min'],
+            'cashLimit'  => $config['cash']['driver_max_holding'] ?? null,
+            'history'    => $history,
+        ]);
+    }
 }

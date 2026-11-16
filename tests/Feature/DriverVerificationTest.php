@@ -110,10 +110,11 @@ class DriverVerificationTest extends TestCase
         // Première fois : la photo est obligatoire
         $this->signIn($driver)->postJson('/api/driver/profile', $profile + ['_method' => 'PUT'])->assertStatus(422);
 
+        $this->post('/api/drviver/profile', $profile + ['_method' => 'PUT', 'id_document_photo' => UploadedFile::fake()->image('carte.jpg')], ['Accept' => 'application/json'])->dump();
         $this->post('/api/driver/profile', $profile + ['_method' => 'PUT', 'id_document_photo' => UploadedFile::fake()->image('carte.jpg')], ['Accept' => 'application/json'])
             ->assertOk();
 
-        $path = $driver->fresh()->driverProfile->id_document_photo_path;
+        $path = $driver->fresh()->driverProfile->id_document_photo;
         $this->assertNotNull($path);
         Storage::disk('local')->assertExists($path);
 

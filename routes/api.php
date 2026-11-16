@@ -229,7 +229,7 @@ Route::middleware('auth:sanctum')->group(function () {
                 ->middleware('throttle:10,1,payouts');
         });
 
-        Route::get('/vendor/reports/sales', [ReportController::class, 'sales'])
+        Route::get('/reports/sales', [ReportController::class, 'sales'])
             ->middleware('throttle:10,1,sales-report');
     });
 
@@ -283,7 +283,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/users', [AdminUserController::class, 'index']);
         Route::get('/users/{user}', [AdminUserController::class, 'show']);
         Route::patch('/users/{user}', [AdminUserController::class, 'update']);
-        Route::get('/admin/users/{user}/id-document', [UserController::class, 'idDocument']);
+        Route::get('/users/{user}/id-document', [UserController::class, 'idDocument']);
 
         // --- 5.3 Statistiques ---
         Route::get('/stats', [StatsController::class, 'admin']);
@@ -310,6 +310,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/drivers/{user}/deposit', [FinanceController::class, 'receiveDeposit']);
         Route::post('/drivers/{user}/deposit/deduct', [FinanceController::class, 'deductDeposit']);
         Route::post('/drivers/{user}/deposit/return', [FinanceController::class, 'returnDeposit']);
+        Route::get('/drivers/{user}/money', [FinanceController::class, 'driverMoney']);
 
         // --- 5.8 Ajustements et remboursements ---
         Route::get('/adjustments', [AdjustmentController::class, 'index']);

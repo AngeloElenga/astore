@@ -38,34 +38,41 @@ class OrderResource extends JsonResource
             'serviceFee'   => (float) $this->service_fee,
             'total'        => (float) $this->total,
             'notes'        => $this->notes,
+
             'vendor' => $this->whenLoaded('vendor', fn () => [
                 'id'   => $this->vendor->id,
                 'name' => $this->vendor->vendorProfile?->business_name ?? $this->vendor->name,
             ]),
+
             'client' => $this->whenLoaded('client', fn () => [
                 'id'    => $this->client->id,
                 'name'  => $this->client->name,
                 'phone' => $this->client->phone,
                 'rating' => [
-                    'average' => $this->client->rating_average !== null ? (float) $this->vendor->rating_average : null,
+                    // ⚠️ On lit la note du CLIENT, pas celle du vendeur
+                    'average' => $this->client->rating_average !== null ? (float) $this->client->rating_average : null,
                     'count'   => (int) $this->client->rating_count,
                 ],
             ]),
+
             'statusHistory' => $this->whenLoaded('statusHistory', fn () => $this->statusHistory
                 ->map(fn ($h) => [
                     'status' => $h->status->value,
                     'note'   => $h->note,
                     'at'     => $h->created_at?->toIso8601String(),
                 ])->values()),
-            'driver'       => $this->whenLoaded('driver', fn () => $this->driver ? [
+
+            'driver' => $this->whenLoaded('driver', fn () => $this->driver ? [
                 'id'    => $this->driver->id,
                 'name'  => $this->driver->name,
                 'phone' => $this->driver->phone,
                 'rating' => [
-                    'average' => $this->driver->rating_average !== null ? (float) $this->vendor->rating_average : null,
+                    // ⚠️ On lit la note du LIVREUR, pas celle du vendeur
+                    'average' => $this->driver->rating_average !== null ? (float) $this->driver->rating_average : null,
                     'count'   => (int) $this->driver->rating_count,
                 ],
             ] : null),
+
             'createdAt'    => $this->created_at?->toIso8601String(),
             'updatedAt'    => $this->updated_at?->toIso8601String(),
             'estimatedDelivery' => $this->estimated_delivery_at?->toIso8601String(),
@@ -113,13 +120,16 @@ class OrderResource extends JsonResource
 
             'refundedAmount' => (float) $this->refunded_amount,
 
+            // ✅ Une seule déclaration de driverEarning, avec arrondi à 2 décimales
             'driverEarning' => $this->when(
                 $request->user() && ($request->user()->isAdmin() || $request->user()->hasRole(UserRole::Livreur)),
-                (float) $this->delivery_fee - (float) $this->delivery_commission_amount
+                fn () => round((float) $this->delivery_fee - (float) $this->delivery_commission_amount, 2)
             ),
 
-            'traffic' => ['level' => $this->traffic_level, 
-            'source' => $this->eta_source],
+            'traffic' => [
+                'level'  => $this->traffic_level,
+                'source' => $this->eta_source,
+            ],
         ];
     }
 

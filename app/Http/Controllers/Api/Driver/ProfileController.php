@@ -29,7 +29,7 @@ class ProfileController extends Controller
         // La pièce d'identité est enregistrée en privé (jamais accessible par une adresse publique)
         if ($request->hasFile('id_document_photo')) {
             $old = $user->driverProfile?->id_document_photo_path;
-            $data['id_document_photo_path'] = $images->storePrivate($request->file('id_document_photo'), "id-documents/{$user->id}");
+            $data['id_document_photo'] = $images->storePrivate($request->file('id_document_photo'), "id-documents/{$user->id}");
         }
 
         $profile = $user->driverProfile()->updateOrCreate([], $data);

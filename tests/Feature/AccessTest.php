@@ -43,4 +43,25 @@ class AccessTest extends TestCase
 
         $this->signIn($driver)->getJson("/api/admin/users/{$driver->id}/id-document")->assertForbidden();
     }
+
+    public function test_l_admin_enregistre_la_caution_puis_valide_le_livreur(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $admin  = $this->makeAdmin();
+        $driver = $this->makeDriver(validated: false);
+        $driver->driverProfile->forceFill([
+            'id_document_type' => 'passeport', 'id_document_number' => 'P1',
+            'id_document_photo' => 'id-documents/x.jpg', 'guarantor_name' => 'Garant', 'guarantor_phone' => '243890001111',
+            'mobile_money_provider' => 'mpesa', 'mobile_money_number' => '243810002222',
+        ])->save();
+
+        $this->signIn($admin)->patchJson("/api/admin/users/{$driver->id}", ['is_validated' => true])->assertStatus(422);
+
+        $this->postJson("/api/admin/drivers/{$driver->id}/deposit", ['currency' => 'USD', 'amount' => 50, 'note' => 'Espèces au bureau'])
+            ->assertOk()->assertJsonPath('deposit', 50);
+
+        $this->getJson("/api/admin/drivers/{$driver->id}/money")->assertOk()->assertJsonPath('balances.USD.deposit', 50);
+
+        $this->patchJson("/api/admin/users/{$driver->id}", ['is_validated' => true])->assertOk();
+    }
 }
