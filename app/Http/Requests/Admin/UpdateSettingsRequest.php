@@ -74,7 +74,3 @@ class UpdateSettingsRequest extends FormRequest
         ];
     }
 }
-
-php artisan test
-git add . 
-git commit -m "Réglages : frais de livraison modifiables, tunnel HTTPS accepté"
