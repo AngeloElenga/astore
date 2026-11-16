@@ -41,7 +41,10 @@ export function isForeignOrigin(request: Request): boolean {
   const origin = request.headers.get('origin')
   if (!origin) return false
 
-  return new URL(origin).host !== request.headers.get('host')
+  // Derrière un tunnel ou un hébergeur, l'adresse publique arrive dans x-forwarded-host
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+
+  return new URL(origin).host !== host
 }
 
 /** Pour les composants serveur : appel direct à Laravel avec le token du cookie. */

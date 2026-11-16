@@ -14,6 +14,7 @@ import { api, ApiError, fileUrl } from "@/lib/api"
 import type { User } from "@/lib/api-types"
 import { ID_DOCUMENTS, ROLE, VEHICLE, formatDateTime, operatorLabel } from "@/lib/labels"
 import { DriverMoneyCard } from "@/components/admin/driver-money-card"
+import { WalletAdjustment } from "@/components/admin/wallet-adjustment"
 
 export default function AdminUserPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -191,6 +192,7 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
                   </Button>
                 )}
               </CardContent>
+              {partner && <WalletAdjustment userId={user.id} />}
             </Card>
           )}
         </div>

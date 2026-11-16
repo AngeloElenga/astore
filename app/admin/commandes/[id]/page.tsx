@@ -23,6 +23,8 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
+  const [refunding, setRefunding] = useState(false)
+  const [refund, setRefund] = useState({ vendor_amount: "", driver_amount: "0", platform_amount: "0", reason: "", phone: "" })
 
   const load = useCallback(() => {
     api.get<Order>(`/admin/orders/${id}`).then(setOrder).catch(() => setMissing(true))
@@ -138,6 +140,11 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
                   <UserMinus className="h-4 w-4" />Retirer le livreur
                 </Button>
               )}
+              {order.status === "livree" && (
+                <Button variant="outline" className="w-full bg-transparent" onClick={() => { setRefunding(true); setRefund((r) => ({ ...r, phone: order.client?.phone ? `+${order.client.phone}` : "" })) }}>
+                  Rembourser le client (litige)
+                </Button>
+              )}
               {canCancel && (
                 <Button variant="destructive" className="w-full gap-2" onClick={() => setCancelling(true)}><XCircle className="h-4 w-4" />Annuler la commande</Button>
               )}
@@ -157,6 +164,48 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCancelling(false)}>Retour</Button>
             <Button variant="destructive" disabled={busy || reason.trim().length < 3} onClick={() => action("cancel", { reason: reason.trim() }, "Commande annulée.")}>Annuler la commande</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={refunding} onOpenChange={setRefunding}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rembourser après livraison</DialogTitle>
+            <DialogDescription>Indiquez combien est retiré à chacun (en {order.currency === "USD" ? "dollars" : "francs"}). Le total est envoyé au client sur son mobile money.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {([["vendor_amount", "Boutique"], ["driver_amount", "Livreur"], ["platform_amount", "AStore"]] as const).map(([key, label]) => (
+              <div key={key} className="space-y-1">
+                <p className="text-sm">{label}</p>
+                <input className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" inputMode="decimal"
+                  value={refund[key]} onChange={(e) => setRefund({ ...refund, [key]: e.target.value })} />
+              </div>
+            ))}
+          </div>
+          <p className="text-sm">Total remboursé : <strong>{formatMoney(["vendor_amount", "driver_amount", "platform_amount"].reduce((s, k) => s + (Number(refund[k as keyof typeof refund]) || 0), 0), order.currency)}</strong></p>
+          <Textarea rows={2} placeholder="Motif (visible dans l'historique)" value={refund.reason} onChange={(e) => setRefund({ ...refund, reason: e.target.value })} />
+          <input className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" placeholder="Numéro mobile money du client" value={refund.phone} onChange={(e) => setRefund({ ...refund, phone: e.target.value })} />
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRefunding(false)}>Annuler</Button>
+            <Button disabled={busy || refund.reason.trim().length < 5}
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  await api.post(`/admin/orders/${id}/refund-after-delivery`, {
+                    vendor_amount: Number(refund.vendor_amount) || 0, driver_amount: Number(refund.driver_amount) || 0,
+                    platform_amount: Number(refund.platform_amount) || 0, reason: refund.reason.trim(), operator: "mpesa", phone: refund.phone || null,
+                  })
+                  toast.success("Remboursement lancé.")
+                  setRefunding(false)
+                  load()
+                } catch (error) {
+                  toast.error(error instanceof ApiError ? (Object.values(error.errors).flat()[0] ?? error.message) : "Remboursement impossible.")
+                } finally {
+                  setBusy(false)
+                }
+              }}>
+              Rembourser
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

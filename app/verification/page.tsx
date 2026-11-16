@@ -19,7 +19,7 @@ export default function VerificationPage() {
   const [code, setCode] = useState("")
   const [error, setError] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
-  const [wait, setWait] = useState(WAIT_SECONDS)   // un code vient d'être envoyé à l'inscription
+  const [wait, setWait] = useState(WAIT_SECONDS)
 
   useEffect(() => {
     if (loading) return
@@ -64,12 +64,13 @@ export default function VerificationPage() {
   if (loading || !user) return null
 
   return (
-    <main className="container flex min-h-[70vh] items-center py-12">
-      <Card className="mx-auto w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Vérifiez votre numéro</CardTitle>
-          <CardDescription>
-            Entrez le code à 6 chiffres envoyé sur WhatsApp au +{user.phone}. Sans WhatsApp, demandez-le par SMS.
+    <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-8 sm:py-12">
+      <Card className="w-full max-w-md">
+        <CardHeader className="space-y-2 text-center sm:text-left">
+          <CardTitle className="text-xl sm:text-2xl">Vérifiez votre numéro</CardTitle>
+          <CardDescription className="break-words">
+            Entrez le code à 6 chiffres envoyé sur WhatsApp au{" "}
+            <strong className="break-all">+{user.phone}</strong>. Sans WhatsApp, demandez-le par SMS.
           </CardDescription>
         </CardHeader>
 
@@ -77,19 +78,38 @@ export default function VerificationPage() {
           <CardContent>
             <FormField id="code" label="Code de vérification" error={error}>
               <Input
-                id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-                value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                className="text-center text-2xl tracking-[0.5em]"
+                id="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                className="text-center text-2xl tracking-[0.4em] sm:tracking-[0.5em]"
               />
             </FormField>
           </CardContent>
 
-          <CardFooter className="flex flex-col gap-2">
-            <Button type="submit" className="w-full" disabled={submitting}>{submitting ? "Vérification…" : "Vérifier"}</Button>
-            <Button type="button" variant="ghost" disabled={wait > 0} onClick={() => resend("whatsapp")}>
+          <CardFooter className="mt-4 flex flex-col gap-2">
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "Vérification…" : "Vérifier"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full"
+              disabled={wait > 0}
+              onClick={() => resend("whatsapp")}
+            >
               {wait > 0 ? `Renvoyer dans ${wait} s` : "Renvoyer sur WhatsApp"}
             </Button>
-            <Button type="button" variant="ghost" size="sm" disabled={wait > 0} onClick={() => resend("sms")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="w-full"
+              disabled={wait > 0}
+              onClick={() => resend("sms")}
+            >
               Pas de WhatsApp ou pas d'internet ? Recevoir par SMS
             </Button>
           </CardFooter>

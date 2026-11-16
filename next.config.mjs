@@ -14,7 +14,12 @@ const nextConfig = {
   },
 
   // Autorise les requêtes venant d'une IP LAN en développement (Next 15.3+)
-  allowedDevOrigins: ["192.168.1.167", "localhost", "127.0.0.1"],
+  allowedDevOrigins: [
+    "192.168.1.167",
+    "localhost",
+    "127.0.0.1",
+    "principles-moment-illinois-contributing.trycloudflare.com",
+  ],
 
   async rewrites() {
     const apiBase = process.env.API_URL ?? "http://127.0.0.1:8000/api"
