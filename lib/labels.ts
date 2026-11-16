@@ -4,6 +4,7 @@ export const OPERATORS: { value: MobileOperator; label: string }[] = [
   { value: 'mpesa', label: 'M-Pesa (Vodacom)' },
   { value: 'orange_money', label: 'Orange Money' },
   { value: 'airtel_money', label: 'Airtel Money' },
+  { value: 'afrimoney', label: 'Afrimoney (Africell)' },
 ]
 
 export const ORDER_STATUS: Record<OrderStatus, string> = {

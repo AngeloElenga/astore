@@ -165,7 +165,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
                   Vérifiez votre solde ou essayez un autre numéro. Il vous reste {countdown} avant l'annulation de la commande.
                 </p>
                 <div className="space-y-3 text-left">
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     {OPERATORS.map((op) => (
                       <button
                         key={op.value}

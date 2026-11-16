@@ -18,7 +18,7 @@ const nextConfig = {
     "192.168.1.167",
     "localhost",
     "127.0.0.1",
-    "principles-moment-illinois-contributing.trycloudflare.com",
+    "violin-postposted-touched-forgotten.trycloudflare.com",
   ],
 
   async rewrites() {

@@ -83,7 +83,7 @@ export default function AdminSettingsPage() {
 
   async function saveRate() {
     try {
-      await api.post("/admin/exchange-rates", { usd_to_cdf: Number(newRate.replace(/\s/g, "").replace(",", ".")) })
+      await api.post("/admin/exchange-rates", { rate: Number(newRate.replace(/\s/g, "").replace(",", ".")) })
       toast.success("Nouveau taux enregistré.")
       setNewRate("")
       loadRates()

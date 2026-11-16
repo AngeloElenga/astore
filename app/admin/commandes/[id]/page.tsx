@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { api, ApiError } from "@/lib/api"
 import type { Order } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
-import { ORDER_STATUS, PAYMENT_STATUS, formatDateTime } from "@/lib/labels"
+import { ORDER_STATUS, PAYMENT_STATUS, formatDateTime, OPERATORS } from "@/lib/labels"
 
 export default function AdminOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -24,7 +24,7 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
   const [refunding, setRefunding] = useState(false)
-  const [refund, setRefund] = useState({ vendor_amount: "", driver_amount: "0", platform_amount: "0", reason: "", phone: "" })
+    const [refund, setRefund] = useState({ vendor_amount: "", driver_amount: "0", platform_amount: "0", reason: "", phone: "", operator: "" })
 
   const load = useCallback(() => {
     api.get<Order>(`/admin/orders/${id}`).then(setOrder).catch(() => setMissing(true))
@@ -70,19 +70,18 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
           </Card>
 
           {/* Personnes */}
-          <div className="grid gap-4 sm:grid-cols-3">
-            {[
-              { title: "Client", person: order.client, href: order.client ? `/admin/utilisateurs/${order.client.id}` : null },
-              { title: "Boutique", person: order.vendor, href: order.vendor ? `/admin/utilisateurs/${order.vendor.id}` : null },
-              { title: "Livreur", person: order.driver, href: order.driver ? `/admin/utilisateurs/${order.driver.id}` : null },
-            ].map(({ title, person, href }) => (
-              <Card key={title}>
-                <CardContent className="space-y-1 p-4 text-sm">
-                  <p className="text-muted-foreground">{title}</p>
-                  {person && href ? <Link href={href} className="font-medium text-primary hover:underline">{person.name}</Link> : <p className="font-medium">Non affecté</p>}
-                  {person && "phone" in person && person.phone && <a href={`tel:+${person.phone}`} className="block text-muted-foreground">+{person.phone}</a>}
-                </CardContent>
-              </Card>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {([
+              ["vendor_amount", "Boutique", order.vendorNet],
+              ["driver_amount", "Livreur", order.driverEarning],
+              ["platform_amount", "AStore", platform],
+            ] as const).map(([key, label, max]) => (
+              <div key={key} className="space-y-1">
+                <p className="text-sm">{label}</p>
+                <input className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" inputMode="decimal"
+                  value={refund[key]} onChange={(e) => setRefund({ ...refund, [key]: e.target.value })} />
+                {max !== undefined && <p className="text-xs text-muted-foreground">Maximum : {formatMoney(max, order.currency)}</p>}
+              </div>
             ))}
           </div>
 
@@ -184,16 +183,21 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
           </div>
           <p className="text-sm">Total remboursé : <strong>{formatMoney(["vendor_amount", "driver_amount", "platform_amount"].reduce((s, k) => s + (Number(refund[k as keyof typeof refund]) || 0), 0), order.currency)}</strong></p>
           <Textarea rows={2} placeholder="Motif (visible dans l'historique)" value={refund.reason} onChange={(e) => setRefund({ ...refund, reason: e.target.value })} />
+          <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={refund.operator}
+            onChange={(e) => setRefund({ ...refund, operator: e.target.value })}>
+            <option value="">Opérateur du client…</option>
+            {OPERATORS.map((op) => <option key={op.value} value={op.value}>{op.label}</option>)}
+          </select>
           <input className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" placeholder="Numéro mobile money du client" value={refund.phone} onChange={(e) => setRefund({ ...refund, phone: e.target.value })} />
           <DialogFooter>
             <Button variant="ghost" onClick={() => setRefunding(false)}>Annuler</Button>
-            <Button disabled={busy || refund.reason.trim().length < 5}
+            <Button disabled={busy || refund.reason.trim().length < 5 || !refund.operator}
               onClick={async () => {
                 setBusy(true)
                 try {
                   await api.post(`/admin/orders/${id}/refund-after-delivery`, {
                     vendor_amount: Number(refund.vendor_amount) || 0, driver_amount: Number(refund.driver_amount) || 0,
-                    platform_amount: Number(refund.platform_amount) || 0, reason: refund.reason.trim(), operator: "mpesa", phone: refund.phone || null,
+                    platform_amount: Number(refund.platform_amount) || 0, reason: refund.reason.trim(), operator: refund.operator, phone: refund.phone || null,
                   })
                   toast.success("Remboursement lancé.")
                   setRefunding(false)

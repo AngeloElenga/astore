@@ -6,7 +6,7 @@ export type CheckoutStatus = 'pending_payment' | 'paid' | 'cash_due' | 'expired'
 export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'expired' | 'review' | 'refunded'
 export type DeliveryStatus = 'assignee' | 'acceptee' | 'en_cours' | 'arrivee' | 'confirmee' | 'annulee'
 export type PaymentMethod = 'mobile_money' | 'cash'
-export type MobileOperator = 'orange_money' | 'mpesa' | 'airtel_money'
+export type MobileOperator = 'orange_money' | 'mpesa' | 'airtel_money' | 'afrimoney'
 export type VehicleType = 'velo' | 'moto' | 'voiture' | 'camionnette'
 export type TrafficLevel = 'green' | 'yellow' | 'red'
 
