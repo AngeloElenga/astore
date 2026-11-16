@@ -28,11 +28,9 @@ class UserResource extends JsonResource
             'avatar'    => $this->avatar,
             'isActive'  => (bool)$this->is_active,
             'createdAt' => $this->created_at?->toIso8601String(),
-            'vendorProfile' => (bool)$this->whenLoaded('vendorProfile', fn () => $this->vendorProfile
-                ? new VendorProfileResource($this->vendorProfile) : null),
-            'driverProfile' => (bool)$this->whenLoaded('driverProfile', fn () => $this->driverProfile
-                ? new DriverProfileResource($this->driverProfile) : null),
-            'whatsappOptInAt' => $this->whatsapp_opt_in_at !== null,
+            'vendorProfile' => $this->whenLoaded('vendorProfile', fn () => $this->vendorProfile ? new VendorProfileResource($this->vendorProfile) : null),
+            'driverProfile' => $this->whenLoaded('driverProfile', fn () => $this->driverProfile ? new DriverProfileResource($this->driverProfile) : null),
+            'whatsappOptIn' => $this->whatsapp_opt_in_at !== null,
             'phoneVerified' => $this->phone_verified_at !== null,
             'emailVerified' => $this->email_verified_at !== null,
             'legalPending' => $this->when(
@@ -40,7 +38,7 @@ class UserResource extends JsonResource
                 fn () => app(LegalService::class)->pending($this->resource)
             ),
             'avatar' => $this->avatar ? Storage::disk('public')->url($this->avatar) : null,
-            'isValidated' => (bool)$this->is_validated,
+            'isValidated'   => (bool) ($this->vendorProfile?->is_validated ?? $this->driverProfile?->is_validated ?? false),
         ];
     }
 }

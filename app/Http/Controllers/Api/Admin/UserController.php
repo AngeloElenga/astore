@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\DepositService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Storage;
 
 class UserController extends Controller
 {
@@ -93,6 +94,18 @@ class UserController extends Controller
         }
 
         return new UserResource($user->load(self::RELATIONS));
+    }
+
+    /** Photo de la pièce d'identité d'un livreur : visible uniquement par l'admin. */
+    public function idDocument(User $user)
+    {
+        $this->authorize('view', $user);
+
+        $path = $user->driverProfile?->id_document_photo;
+
+        abort_unless($path && Storage::disk('local')->exists($path), 404, 'Aucune pièce envoyée.');
+
+        return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, no-store']);
     }
 
 }

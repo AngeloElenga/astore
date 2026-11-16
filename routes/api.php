@@ -77,6 +77,7 @@ use App\Http\Controllers\Api\WalletController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Admin\UserController;
 
 /*
 |==========================================================================
@@ -282,6 +283,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/users', [AdminUserController::class, 'index']);
         Route::get('/users/{user}', [AdminUserController::class, 'show']);
         Route::patch('/users/{user}', [AdminUserController::class, 'update']);
+        Route::get('/admin/users/{user}/id-document', [UserController::class, 'idDocument']);
 
         // --- 5.3 Statistiques ---
         Route::get('/stats', [StatsController::class, 'admin']);

@@ -30,9 +30,12 @@ class DriverProfileResource extends JsonResource
             // Informations de vérification (KYC) et paiement
             'idDocumentType'      => $this->id_document_type,
             'idDocumentNumber'    => $this->id_document_number,
-            'idDocumentPhotoUrl'  => $this->id_document_photo
-                ? Storage::url($this->id_document_photo)
-                : null,
+            'hasIdDocumentPhoto' => filled($this->id_document_photo),
+            // Adresse de consultation réservée à l'admin (le fichier n'est jamais public)
+            'idDocumentPhotoUrl' => $this->when(
+                $request->user()?->isAdmin() && filled($this->id_document_photo),
+                fn () => "/admin/users/{$this->user_id}/id-document",
+            ),
             'guarantorName'       => $this->guarantor_name,
             'guarantorPhone'      => $this->guarantor_phone,
             'mobileMoneyProvider' => $this->mobile_money_provider,
