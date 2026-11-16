@@ -4,6 +4,7 @@ import { ROLE_COOKIE, TOKEN_COOKIE, forwardHeaders, isForeignOrigin, laravelUrl 
 
 export const dynamic = 'force-dynamic'
 
+/** En-têtes de la réponse de Laravel renvoyés au navigateur (fichiers, PDF, exports compris). */
 const PASS_HEADERS = ['content-type', 'content-disposition', 'cache-control']
 
 async function handle(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
@@ -15,18 +16,15 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   const token = (await cookies()).get(TOKEN_COOKIE)?.value
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
 
-    // Le corps est lu en entier avant l'envoi : Laravel reçoit sa taille exacte.
+  // Le corps est lu en entier avant l'envoi : Laravel reçoit sa taille exacte.
   // (Un envoi « en flux » n'est pas lu par le serveur de développement de PHP.)
-  const init: RequestInit = {
+  const upstream = await fetch(laravelUrl('/' + path.map(encodeURIComponent).join('/')) + request.nextUrl.search, {
     method: request.method,
     headers: forwardHeaders(request.headers, token),
     body: hasBody ? await request.arrayBuffer() : undefined,
     cache: 'no-store',
     redirect: 'manual',
-  }
-
-  const url = laravelUrl('/' + path.map(encodeURIComponent).join('/')) + request.nextUrl.search
-  const upstream = await fetch(url, init)
+  })
 
   const headers = new Headers()
   for (const name of PASS_HEADERS) {
@@ -41,8 +39,6 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
     response.cookies.delete(TOKEN_COOKIE)
     response.cookies.delete(ROLE_COOKIE)
   }
-
-
 
   return response
 }

@@ -1,455 +1,204 @@
-"use client";
+"use client"
 
-import React from "react"
+import { Suspense, useCallback, useEffect, useState } from "react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { Ban, Bike, CheckCircle, ChevronLeft, ChevronRight, Clock, Eye, Loader2, MoreVertical, Search, Store, Users } from "lucide-react"
+import { toast } from "sonner"
+import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { api, ApiError, query } from "@/lib/api"
+import type { AdminStats, Paginated, User } from "@/lib/api-types"
+import { ROLE } from "@/lib/labels"
 
-import { useState } from "react";
-import { DashboardSidebar } from "@/components/dashboard/sidebar";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Search,
-  MoreVertical,
-  Eye,
-  Ban,
-  CheckCircle,
-  Trash2,
-  Users,
-  Store,
-  Bike,
-  UserCircle,
-  Filter,
-} from "lucide-react";
+export function UsersContent({ pendingOnly = false }: { pendingOnly?: boolean }) {
+  const searchParams = useSearchParams()
+  const [role, setRole] = useState(searchParams.get("role") ?? "all")
+  const [status, setStatus] = useState("all")
+  const [search, setSearch] = useState("")
+  const [term, setTerm] = useState("")
+  const [page, setPage] = useState(1)
+  const [result, setResult] = useState<Paginated<User> | null>(null)
+  const [stats, setStats] = useState<AdminStats | null>(null)
 
-const users = [
-  {
-    id: 1,
-    nom: "Marie Dupont",
-    email: "marie.dupont@email.com",
-    telephone: "+225 07 12 34 56 78",
-    role: "client",
-    statut: "actif",
-    dateInscription: "15/01/2024",
-    commandes: 12,
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 2,
-    nom: "Boutique Elegance",
-    email: "elegance@email.com",
-    telephone: "+225 05 98 76 54 32",
-    role: "vendeur",
-    statut: "actif",
-    dateInscription: "10/01/2024",
-    commandes: 245,
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 3,
-    nom: "Jean Kouadio",
-    email: "jean.k@email.com",
-    telephone: "+225 01 23 45 67 89",
-    role: "livreur",
-    statut: "en_attente",
-    dateInscription: "20/01/2024",
-    commandes: 0,
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 4,
-    nom: "Tech Store CI",
-    email: "techstore@email.com",
-    telephone: "+225 07 11 22 33 44",
-    role: "vendeur",
-    statut: "suspendu",
-    dateInscription: "05/01/2024",
-    commandes: 89,
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 5,
-    nom: "Amara Diallo",
-    email: "amara.d@email.com",
-    telephone: "+225 05 55 66 77 88",
-    role: "livreur",
-    statut: "actif",
-    dateInscription: "12/01/2024",
-    commandes: 156,
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 6,
-    nom: "Sophie Bernard",
-    email: "sophie.b@email.com",
-    telephone: "+225 01 99 88 77 66",
-    role: "client",
-    statut: "actif",
-    dateInscription: "18/01/2024",
-    commandes: 8,
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-];
+  useEffect(() => {
+    const timer = setTimeout(() => { setTerm(search.trim()); setPage(1) }, 400)
+    return () => clearTimeout(timer)
+  }, [search])
 
-const roleIcons: Record<string, React.ReactNode> = {
-  client: <UserCircle className="h-4 w-4" />,
-  vendeur: <Store className="h-4 w-4" />,
-  livreur: <Bike className="h-4 w-4" />,
-};
+  const load = useCallback(() => {
+    api.get<Paginated<User>>(`/admin/users${query({
+      role: role === "all" ? undefined : role,
+      status: status === "all" ? undefined : status,
+      validation: pendingOnly ? "pending" : undefined,
+      search: term || undefined,
+      page,
+    })}`).then(setResult).catch(() => setResult(null))
+  }, [role, status, term, page, pendingOnly])
 
-const roleColors: Record<string, string> = {
-  client: "bg-blue-100 text-blue-700",
-  vendeur: "bg-green-100 text-green-700",
-  livreur: "bg-orange-100 text-orange-700",
-};
+  useEffect(() => { load() }, [load])
+  useEffect(() => { api.get<AdminStats>("/admin/stats").then(setStats).catch(() => null) }, [])
 
-const statusColors: Record<string, string> = {
-  actif: "bg-green-100 text-green-700",
-  en_attente: "bg-yellow-100 text-yellow-700",
-  suspendu: "bg-red-100 text-red-700",
-};
+  async function setActive(user: User, active: boolean) {
+    try {
+      await api.patch(`/admin/users/${user.id}`, { is_active: active })
+      toast.success(active ? "Compte réactivé." : "Compte suspendu : toutes ses connexions sont fermées.")
+      load()
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Action impossible.")
+    }
+  }
 
-const statusLabels: Record<string, string> = {
-  actif: "Actif",
-  en_attente: "En attente",
-  suspendu: "Suspendu",
-};
-
-export default function AdminUsersPage() {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState("tous");
-  const [statusFilter, setStatusFilter] = useState("tous");
-  const [selectedUser, setSelectedUser] = useState<(typeof users)[0] | null>(
-    null
-  );
-  const [dialogOpen, setDialogOpen] = useState(false);
-
-  const filteredUsers = users.filter((user) => {
-    const matchesSearch =
-      user.nom.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesRole = roleFilter === "tous" || user.role === roleFilter;
-    const matchesStatus =
-      statusFilter === "tous" || user.statut === statusFilter;
-    return matchesSearch && matchesRole && matchesStatus;
-  });
-
-  const stats = [
-    {
-      title: "Total clients",
-      value: users.filter((u) => u.role === "client").length,
-      icon: Users,
-      color: "text-blue-600 bg-blue-100",
-    },
-    {
-      title: "Total vendeurs",
-      value: users.filter((u) => u.role === "vendeur").length,
-      icon: Store,
-      color: "text-green-600 bg-green-100",
-    },
-    {
-      title: "Total livreurs",
-      value: users.filter((u) => u.role === "livreur").length,
-      icon: Bike,
-      color: "text-orange-600 bg-orange-100",
-    },
-    {
-      title: "En attente",
-      value: users.filter((u) => u.statut === "en_attente").length,
-      icon: CheckCircle,
-      color: "text-yellow-600 bg-yellow-100",
-    },
-  ];
+  const users = result?.data ?? []
 
   return (
-    <div className="min-h-screen bg-background">
-      <DashboardSidebar
-        role="admin"
-        isOpen={sidebarOpen}
-        onToggle={() => setSidebarOpen(!sidebarOpen)}
-      />
-
-      <main
-        className={`transition-all duration-300 ${sidebarOpen ? "lg:ml-64" : "lg:ml-20"}`}
-      >
-        <div className="p-4 lg:p-8">
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold text-foreground lg:text-3xl">
-              Gestion des utilisateurs
-            </h1>
-            <p className="mt-1 text-muted-foreground">
-              Gerez tous les utilisateurs de la plateforme
-            </p>
-          </div>
-
-          {/* Stats */}
-          <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {stats.map((stat) => (
-              <Card key={stat.title}>
-                <CardContent className="flex items-center gap-4 p-6">
-                  <div
-                    className={`flex h-12 w-12 items-center justify-center rounded-xl ${stat.color}`}
-                  >
-                    <stat.icon className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-foreground">
-                      {stat.value}
-                    </p>
-                    <p className="text-sm text-muted-foreground">{stat.title}</p>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          {/* Filters */}
-          <Card className="mb-6">
-            <CardContent className="p-4">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="relative flex-1 lg:max-w-md">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Rechercher par nom ou email..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-10"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  <Select value={roleFilter} onValueChange={setRoleFilter}>
-                    <SelectTrigger className="w-40">
-                      <Filter className="mr-2 h-4 w-4" />
-                      <SelectValue placeholder="Role" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="tous">Tous les roles</SelectItem>
-                      <SelectItem value="client">Clients</SelectItem>
-                      <SelectItem value="vendeur">Vendeurs</SelectItem>
-                      <SelectItem value="livreur">Livreurs</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-40">
-                      <SelectValue placeholder="Statut" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="tous">Tous les statuts</SelectItem>
-                      <SelectItem value="actif">Actif</SelectItem>
-                      <SelectItem value="en_attente">En attente</SelectItem>
-                      <SelectItem value="suspendu">Suspendu</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Users Table */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Liste des utilisateurs ({filteredUsers.length})</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Utilisateur</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Telephone</TableHead>
-                      <TableHead>Inscription</TableHead>
-                      <TableHead>Commandes</TableHead>
-                      <TableHead>Statut</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredUsers.map((user) => (
-                      <TableRow key={user.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={user.avatar || "/placeholder.svg"} alt={user.nom} />
-                              <AvatarFallback>
-                                {user.nom.charAt(0)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="font-medium text-foreground">
-                                {user.nom}
-                              </p>
-                              <p className="text-sm text-muted-foreground">
-                                {user.email}
-                              </p>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            className={`${roleColors[user.role]} flex w-fit items-center gap-1`}
-                          >
-                            {roleIcons[user.role]}
-                            <span className="capitalize">{user.role}</span>
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {user.telephone}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {user.dateInscription}
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {user.commandes}
-                        </TableCell>
-                        <TableCell>
-                          <Badge className={statusColors[user.statut]}>
-                            {statusLabels[user.statut]}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
-                                <MoreVertical className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  setSelectedUser(user);
-                                  setDialogOpen(true);
-                                }}
-                              >
-                                <Eye className="mr-2 h-4 w-4" />
-                                Voir details
-                              </DropdownMenuItem>
-                              {user.statut === "en_attente" && (
-                                <DropdownMenuItem className="text-green-600">
-                                  <CheckCircle className="mr-2 h-4 w-4" />
-                                  Valider
-                                </DropdownMenuItem>
-                              )}
-                              {user.statut === "actif" && (
-                                <DropdownMenuItem className="text-yellow-600">
-                                  <Ban className="mr-2 h-4 w-4" />
-                                  Suspendre
-                                </DropdownMenuItem>
-                              )}
-                              {user.statut === "suspendu" && (
-                                <DropdownMenuItem className="text-green-600">
-                                  <CheckCircle className="mr-2 h-4 w-4" />
-                                  Reactiver
-                                </DropdownMenuItem>
-                              )}
-                              <DropdownMenuItem className="text-destructive">
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Supprimer
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-
-      {/* User Details Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Details de l'utilisateur</DialogTitle>
-            <DialogDescription>
-              Informations completes sur l'utilisateur
-            </DialogDescription>
-          </DialogHeader>
-          {selectedUser && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-4">
-                <Avatar className="h-16 w-16">
-                  <AvatarImage src={selectedUser.avatar || "/placeholder.svg"} alt={selectedUser.nom} />
-                  <AvatarFallback className="text-xl">
-                    {selectedUser.nom.charAt(0)}
-                  </AvatarFallback>
-                </Avatar>
+    <>
+      {!pendingOnly && (
+        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { title: "Clients", value: stats?.users.clients, icon: Users, color: "text-blue-600 bg-blue-100" },
+            { title: "Vendeurs", value: stats?.users.vendors, icon: Store, color: "text-green-600 bg-green-100" },
+            { title: "Livreurs", value: stats?.users.drivers, icon: Bike, color: "text-orange-600 bg-orange-100" },
+            { title: "À valider", value: stats?.users.pendingValidation, icon: Clock, color: "text-yellow-600 bg-yellow-100", href: "/admin/validations" },
+          ].map((stat) => (
+            <Card key={stat.title}>
+              <CardContent className="flex items-center gap-4 p-6">
+                <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${stat.color}`}><stat.icon className="h-6 w-6" /></div>
                 <div>
-                  <h3 className="text-lg font-semibold">{selectedUser.nom}</h3>
-                  <Badge className={roleColors[selectedUser.role]}>
-                    {selectedUser.role}
-                  </Badge>
+                  <p className="text-2xl font-bold">{stat.value ?? "—"}</p>
+                  {stat.href ? <Link href={stat.href} className="text-sm text-primary hover:underline">{stat.title}</Link> : <p className="text-sm text-muted-foreground">{stat.title}</p>}
                 </div>
-              </div>
-              <div className="space-y-2 rounded-lg bg-muted p-4">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Email</span>
-                  <span className="font-medium">{selectedUser.email}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Telephone</span>
-                  <span className="font-medium">{selectedUser.telephone}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Inscription</span>
-                  <span className="font-medium">
-                    {selectedUser.dateInscription}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Commandes</span>
-                  <span className="font-medium">{selectedUser.commandes}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Statut</span>
-                  <Badge className={statusColors[selectedUser.statut]}>
-                    {statusLabels[selectedUser.statut]}
-                  </Badge>
-                </div>
-              </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Card className="mb-6">
+        <CardContent className="p-4">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative flex-1 lg:max-w-md">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input placeholder="Nom ou email..." className="pl-10" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Fermer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
+            <div className="flex flex-wrap gap-3">
+              <Select value={role} onValueChange={(v) => { setRole(v); setPage(1) }}>
+                <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tous les rôles</SelectItem>
+                  {!pendingOnly && <SelectItem value="client">Clients</SelectItem>}
+                  <SelectItem value="vendeur">Vendeurs</SelectItem>
+                  <SelectItem value="livreur">Livreurs</SelectItem>
+                </SelectContent>
+              </Select>
+              {!pendingOnly && (
+                <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1) }}>
+                  <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tous les états</SelectItem>
+                    <SelectItem value="active">Actifs</SelectItem>
+                    <SelectItem value="inactive">Suspendus</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {!result && <Loader2 className="mx-auto my-12 h-8 w-8 animate-spin text-muted-foreground" />}
+
+      {result && users.length === 0 && (
+        <Card><CardContent className="py-12 text-center text-muted-foreground">
+          {pendingOnly ? <><CheckCircle className="mx-auto mb-3 h-10 w-10 text-green-600" />Aucune demande en attente.</> : "Aucun utilisateur trouvé."}
+        </CardContent></Card>
+      )}
+
+      {users.length > 0 && (
+        <Card>
+          <CardContent className="overflow-x-auto p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Utilisateur</TableHead>
+                  <TableHead>Rôle</TableHead>
+                  <TableHead>Téléphone</TableHead>
+                  <TableHead>Vérifications</TableHead>
+                  <TableHead>État</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {users.map((user) => {
+                  const partner = user.role === "vendeur" || user.role === "livreur"
+                  return (
+                    <TableRow key={user.id}>
+                      <TableCell>
+                        <Link href={`/admin/utilisateurs/${user.id}`} className="flex items-center gap-3">
+                          <Avatar className="h-10 w-10">
+                            {user.avatar && <AvatarImage src={user.avatar} alt="" />}
+                            <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className="truncate font-medium hover:text-primary">{user.vendorProfile?.businessName ?? user.name}</p>
+                            <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                          </div>
+                        </Link>
+                      </TableCell>
+                      <TableCell><Badge className={ROLE[user.role].className}>{ROLE[user.role].label}</Badge></TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">{user.phone ?? "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">
+                        <span className={user.phoneVerified ? "text-green-700" : "text-muted-foreground"}>{user.phoneVerified ? "✓" : "✗"} tél.</span>{" "}
+                        <span className={user.emailVerified ? "text-green-700" : "text-muted-foreground"}>{user.emailVerified ? "✓" : "✗"} email</span>
+                        {user.role === "livreur" && <> <span className={user.driverProfile?.hasIdDocumentPhoto ? "text-green-700" : "text-muted-foreground"}>{user.driverProfile?.hasIdDocumentPhoto ? "✓" : "✗"} dossier</span></>}
+                      </TableCell>
+                      <TableCell>
+                        {!user.isActive ? <Badge className="bg-red-100 text-red-700">Suspendu</Badge>
+                          : partner && !user.isValidated ? <Badge className="bg-yellow-100 text-yellow-700">À valider</Badge>
+                          : <Badge className="bg-green-100 text-green-700">Actif</Badge>}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Actions"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem asChild><Link href={`/admin/utilisateurs/${user.id}`}><Eye className="mr-2 h-4 w-4" />{partner && !user.isValidated ? "Examiner le dossier" : "Voir la fiche"}</Link></DropdownMenuItem>
+                            {user.role !== "admin" && (user.isActive
+                              ? <DropdownMenuItem className="text-destructive" onClick={() => setActive(user, false)}><Ban className="mr-2 h-4 w-4" />Suspendre</DropdownMenuItem>
+                              : <DropdownMenuItem className="text-green-600" onClick={() => setActive(user, true)}><CheckCircle className="mr-2 h-4 w-4" />Réactiver</DropdownMenuItem>)}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {result && result.meta.last_page > 1 && (
+        <nav className="mt-8 flex items-center justify-center gap-4">
+          <Button variant="outline" size="sm" className="bg-transparent" disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft className="h-4 w-4" /></Button>
+          <span className="text-sm text-muted-foreground">Page {result.meta.current_page} sur {result.meta.last_page} · {result.meta.total} compte(s)</span>
+          <Button variant="outline" size="sm" className="bg-transparent" disabled={page >= result.meta.last_page} onClick={() => setPage(page + 1)}><ChevronRight className="h-4 w-4" /></Button>
+        </nav>
+      )}
+    </>
+  )
+}
+
+export default function AdminUsersPage() {
+  return (
+    <DashboardShell role="admin" title="Utilisateurs" description="Tous les comptes de la plateforme">
+      <Suspense fallback={null}><UsersContent /></Suspense>
+    </DashboardShell>
+  )
 }

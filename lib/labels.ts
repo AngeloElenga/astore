@@ -84,3 +84,24 @@ export const ID_DOCUMENTS = [
   { value: 'passeport', label: 'Passeport' },
   { value: 'permis_conduire', label: 'Permis de conduire' },
 ]
+
+export const ROLE: Record<string, { label: string; className: string }> = {
+  client: { label: 'Client', className: 'bg-blue-100 text-blue-700' },
+  vendeur: { label: 'Vendeur', className: 'bg-green-100 text-green-700' },
+  livreur: { label: 'Livreur', className: 'bg-orange-100 text-orange-700' },
+  admin: { label: 'Admin', className: 'bg-purple-100 text-purple-700' },
+}
+
+/** Revenus d'AStore sur une devise : commissions vendeurs, frais de service et part sur la livraison. */
+export const platformRevenue = (r: { commissions: number; serviceFees: number; deliveryCommissions: number }) =>
+  r.commissions + r.serviceFees + r.deliveryCommissions
+
+export const PAYOUT_TYPE: Record<string, string> = { vendor: 'Vendeur', driver: 'Livreur', refund: 'Remboursement client' }
+
+export const MONEY_KIND: Record<string, string> = {
+  deposit_received: 'Caution reçue',
+  deposit_deduction: 'Retenue sur caution',
+  deposit_returned: 'Caution rendue',
+  cash_collected: 'Espèces encaissées',
+  cash_remitted: 'Espèces reversées',
+}

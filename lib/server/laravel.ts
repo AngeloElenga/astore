@@ -18,15 +18,16 @@ export function laravelUrl(path: string): string {
   return `${API_URL}${path}`
 }
 
-/** En-têtes transmis à Laravel : jamais les cookies du navigateur, seulement le token. */
-export function forwardHeaders(source: Headers, token?: string): Headers {
+/** En-têtes transmis du navigateur à Laravel. Jamais les cookies, l'hôte ni la taille (recalculée par fetch). */
+const FORWARDED = ['content-type', 'accept-language', 'user-agent', 'x-forwarded-for', 'x-real-ip']
+
+export function forwardHeaders(incoming: Headers, token?: string): Headers {
   const headers = new Headers({ Accept: 'application/json' })
 
-  const contentType = source.get('content-type')
-  if (contentType) headers.set('Content-Type', contentType)
-
-  const forwardedFor = source.get('x-forwarded-for')
-  if (forwardedFor) headers.set('X-Forwarded-For', forwardedFor)
+  for (const name of FORWARDED) {
+    const value = incoming.get(name)
+    if (value) headers.set(name, value)
+  }
 
   if (token) headers.set('Authorization', `Bearer ${token}`)
 

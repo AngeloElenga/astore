@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 import {
-  BarChart3, UserCircle, CheckCircle, ChevronLeft, Clock, ExternalLink, LayoutDashboard, LogOut, MapPin, Menu, Package,
+  BarChart3, Tag,  UserCircle, CheckCircle, ChevronLeft, Clock, ExternalLink, LayoutDashboard, LogOut, MapPin, Menu, Package,
   Settings, Shield, ShoppingCart, Store, Truck, Users, Wallet,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -41,9 +41,11 @@ const MENU: Record<UserRole, Item[]> = {
   ],    
   admin: [
     { name: "Tableau de bord", href: "/admin", icon: LayoutDashboard },
+    { name: "Validations", href: "/admin/validations", icon: Clock },
     { name: "Utilisateurs", href: "/admin/utilisateurs", icon: Users },
     { name: "Commandes", href: "/admin/commandes", icon: ShoppingCart },
-    { name: "Validations", href: "/admin/validations", icon: Clock },
+    { name: "Finances", href: "/admin/finances", icon: Wallet },
+    { name: "Catalogue", href: "/admin/catalogue", icon: Tag },
     { name: "Paramètres", href: "/admin/parametres", icon: Settings },
   ],
   client: [],

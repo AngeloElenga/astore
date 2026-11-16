@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { Banknote, Camera, CheckCircle2, KeyRound, Loader2, MapPin, Navigation, Phone, Store, Truck, User } from "lucide-react"
+import { AlertTriangle, Banknote, Camera, CheckCircle2, KeyRound, Loader2, MapPin, Navigation, Phone, Store, Truck, User } from "lucide-react"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { MapEmbed } from "@/components/maps/map-embed"
@@ -19,8 +19,8 @@ import { api, ApiError } from "@/lib/api"
 import type { DriverDelivery, Paginated } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { directionsUrl } from "@/lib/geo"
-import { TRAFFIC, cashToCollect, formatTime } from "@/lib/labels"
 import { compressImage } from "@/lib/image"
+import { TRAFFIC, cashToCollect, formatTime } from "@/lib/labels"
 
 const STEPS = [
   { key: "acceptee", label: "Boutique", icon: Store },
@@ -28,40 +28,60 @@ const STEPS = [
   { key: "arrivee", label: "Remise", icon: CheckCircle2 },
 ]
 
+const STEP_LABEL: Record<string, string> = { acceptee: "À récupérer", en_cours: "En route", arrivee: "Arrivé" }
+
+/** Lettres et chiffres seulement, en majuscules (le code peut contenir les deux). */
+const cleanCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "")
+
 function apiMessage(error: unknown, fallback: string) {
   if (error instanceof ApiError) return Object.values(error.errors).flat()[0] ?? error.message
   return fallback
 }
 
 export default function ActiveDeliveryPage() {
-  const [delivery, setDelivery] = useState<DriverDelivery | null>(null)
+  const [deliveries, setDeliveries] = useState<DriverDelivery[]>([])
+  const [selectedId, setSelectedId] = useState<number | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [done, setDone] = useState<DriverDelivery | null>(null)
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
+  const [lastError, setLastError] = useState<string | null>(null)
   const photoInput = useRef<HTMLInputElement>(null)
 
   const load = useCallback(() => {
     api.get<Paginated<DriverDelivery>>("/driver/deliveries?active=1")
-      .then((r) => setDelivery(r.data[0] ?? null))
+      .then((r) => setDeliveries(r.data))
       .catch(() => null)
       .finally(() => setLoaded(true))
   }, [])
 
   useEffect(() => { load() }, [load])
 
-  const { error: gpsError } = useLocationSharing(delivery !== null)
+  // La livraison affichée : celle choisie, sinon la première
+  const delivery = deliveries.find((d) => d.id === selectedId) ?? deliveries[0] ?? null
 
-  async function act(path: string, body?: unknown, success?: string) {
-    if (!delivery) return
+  // Changer de livraison efface le code et l'erreur précédents
+  useEffect(() => { setCode(""); setLastError(null) }, [delivery?.id])
+
+  const { error: gpsError } = useLocationSharing(deliveries.length > 0)
+
+  /** Met à jour une livraison dans la liste après une action. */
+  const replace = (updated: DriverDelivery) => setDeliveries((list) => list.map((d) => (d.id === updated.id ? updated : d)))
+
+  async function act(path: string, body?: Record<string, unknown> | FormData, success?: string) {
+    if (!delivery) return null
     setBusy(true)
+    setLastError(null)
     try {
-      const updated = await api.post<DriverDelivery>(`/driver/deliveries/${delivery.id}/${path}`)
+      const updated = await api.post<DriverDelivery>(`/driver/deliveries/${delivery.id}/${path}`, body)
       setCode("")
       if (success) toast.success(success)
       return updated
     } catch (error) {
-      toast.error(apiMessage(error, "Action impossible. Réessayez."))
+      const message = apiMessage(error, "Action impossible. Vérifiez votre connexion et réessayez.")
+      setLastError(message)   // visible dans la page, pas seulement dans une notification
+      toast.error(message)
+      return null
     } finally {
       setBusy(false)
     }
@@ -70,19 +90,29 @@ export default function ActiveDeliveryPage() {
   async function uploadPhoto(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ""
-    if (!file || !delivery) return
+    if (!file) return
 
     const body = new FormData()
     body.append("photo", await compressImage(file))
     const updated = await act("proof", body, "Photo enregistrée.")
-    if (updated) setDelivery(updated)
+    if (updated) replace(updated)
+  }
+
+  async function pickup() {
+    const updated = await act("pickup", { code }, "Colis récupéré. En route !")
+    if (updated) replace(updated)
+  }
+
+  async function arrived() {
+    const updated = await act("arrived", undefined, "Le client est prévenu de votre arrivée.")
+    if (updated) replace(updated)
   }
 
   async function confirm() {
     const updated = await act("confirm", { code })
     if (updated) {
       setDone(updated)
-      setDelivery(null)
+      setDeliveries((list) => list.filter((d) => d.id !== updated.id))
     }
   }
 
@@ -92,9 +122,9 @@ export default function ActiveDeliveryPage() {
     try {
       await api.post(`/driver/deliveries/${delivery.id}/release`)
       toast.success("Commande libérée : un autre livreur peut la prendre.")
-      setDelivery(null)
+      setDeliveries((list) => list.filter((d) => d.id !== delivery.id))
     } catch (error) {
-      toast.error(apiMessage(error, "Impossible de libérer la commande."))
+      setLastError(apiMessage(error, "Impossible de libérer la commande."))
     } finally {
       setBusy(false)
     }
@@ -112,7 +142,10 @@ export default function ActiveDeliveryPage() {
               <p>Vous gagnez <strong className="text-primary">{formatMoney(done.order.driverEarning, done.order.currency)}</strong>.</p>
             )}
             <div className="flex flex-col gap-2">
-              <Button asChild><Link href="/livreur/livraisons">Prendre une autre commande</Link></Button>
+              {deliveries.length > 0 && (
+                <Button onClick={() => setDone(null)}>Livraison suivante ({deliveries.length} en cours)</Button>
+              )}
+              <Button asChild variant={deliveries.length > 0 ? "outline" : "default"}><Link href="/livreur/livraisons">Prendre une autre commande</Link></Button>
               <Button asChild variant="ghost"><Link href="/livreur">Tableau de bord</Link></Button>
             </div>
           </CardContent>
@@ -144,8 +177,32 @@ export default function ActiveDeliveryPage() {
   const target = delivery.status === "acceptee" ? shop?.location : client.location
 
   return (
-    <DashboardShell role="livreur" title="Livraison en cours" description={`Commande ${order.orderNumber}`}>
+    <DashboardShell role="livreur" title="Livraison en cours" description={`${deliveries.length} livraison${deliveries.length > 1 ? "s" : ""} en cours`}>
+      {/* Plusieurs livraisons : un onglet par commande */}
+      {deliveries.length > 1 && (
+        <div className="mb-6 flex flex-wrap gap-2">
+          {deliveries.map((d) => (
+            <Button key={d.id} variant={d.id === delivery.id ? "default" : "outline"} className={d.id === delivery.id ? "" : "bg-transparent"} onClick={() => setSelectedId(d.id)}>
+              {d.order.orderNumber} · {STEP_LABEL[d.status] ?? d.status}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {/* Le numéro de commande, bien visible : c'est lui qui correspond au code du vendeur */}
+      <div className="mb-6 rounded-lg border bg-muted/40 p-4">
+        <p className="text-sm text-muted-foreground">Commande affichée</p>
+        <p className="text-2xl font-bold tracking-wide">{order.orderNumber}</p>
+        <p className="text-sm text-muted-foreground">{shop?.businessName ?? order.vendor?.name} → {client.district ?? client.city}</p>
+      </div>
+
       {gpsError && <p role="alert" className="mb-6 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{gpsError} Le client ne peut pas vous suivre.</p>}
+
+      {lastError && (
+        <p role="alert" className="mb-6 flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{lastError}
+        </p>
+      )}
 
       {/* Étapes */}
       <Card className="mb-6">
@@ -163,7 +220,6 @@ export default function ActiveDeliveryPage() {
         </CardContent>
       </Card>
 
-      {/* Espèces : rappel visible à chaque étape */}
       {cash && (
         <div className="mb-6 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
           <Banknote className="h-6 w-6 shrink-0" />
@@ -172,7 +228,6 @@ export default function ActiveDeliveryPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Action de l'étape */}
         <Card className="border-primary/40">
           <CardHeader>
             <CardTitle>
@@ -184,14 +239,13 @@ export default function ActiveDeliveryPage() {
           <CardContent className="space-y-4">
             {delivery.status === "acceptee" && (
               <>
-                <p className="text-sm text-muted-foreground">À la boutique, vérifiez le colis puis demandez le <strong>code de remise</strong> au vendeur.</p>
+                <p className="text-sm text-muted-foreground">
+                  Demandez au vendeur le <strong>code de remise de la commande {order.orderNumber}</strong>.
+                </p>
                 <div className="flex gap-2">
-                  <Input inputMode="text" autoCapitalize="characters" maxLength={6} placeholder="Code du vendeur" className="text-center text-xl tracking-[0.4em]"
-                    value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
-                  <Button onClick={async () => { const u = await act("pickup", { pickup_code: code }, "Colis récupéré. En route !"); if (u) setDelivery(u) }}
-                    disabled={busy || code.length < 4}>
-                    <KeyRound className="mr-2 h-4 w-4" />Valider
-                  </Button>
+                  <Input inputMode="text" autoCapitalize="characters" autoComplete="off" maxLength={12} placeholder="Code du vendeur"
+                    className="text-center text-xl tracking-[0.3em]" value={code} onChange={(e) => setCode(cleanCode(e.target.value))} />
+                  <Button onClick={pickup} disabled={busy || code.length < 4}><KeyRound className="mr-2 h-4 w-4" />Valider</Button>
                 </div>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -199,7 +253,7 @@ export default function ActiveDeliveryPage() {
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Libérer cette commande ?</AlertDialogTitle>
+                      <AlertDialogTitle>Libérer la commande {order.orderNumber} ?</AlertDialogTitle>
                       <AlertDialogDescription>Elle redevient disponible pour les autres livreurs. Des abandons répétés peuvent faire suspendre votre compte.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -216,8 +270,7 @@ export default function ActiveDeliveryPage() {
                 <p className="text-sm text-muted-foreground">Le client suit votre position. Prévenez-le en arrivant.</p>
                 {order.estimatedDelivery && <p className="text-sm">Arrivée prévue : <strong>{formatTime(order.estimatedDelivery)}</strong></p>}
                 {order.traffic?.level && <Badge className={TRAFFIC[order.traffic.level].className}>{TRAFFIC[order.traffic.level].label}</Badge>}
-                <Button size="lg" className="w-full gap-2" disabled={busy}
-                  onClick={async () => { const u = await act("arrived", undefined, "Le client est prévenu de votre arrivée."); if (u) setDelivery(u) }}>
+                <Button size="lg" className="w-full gap-2" disabled={busy} onClick={arrived}>
                   <MapPin className="h-5 w-5" />Je suis arrivé chez le client
                 </Button>
               </>
@@ -230,7 +283,7 @@ export default function ActiveDeliveryPage() {
                   <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={uploadPhoto} />
                   <Button variant={delivery.hasProofPhoto ? "outline" : "default"} className={`w-full gap-2 ${delivery.hasProofPhoto ? "bg-transparent" : ""}`}
                     onClick={() => photoInput.current?.click()} disabled={busy}>
-                    <Camera className="h-4 w-4" />{delivery.hasProofPhoto ? "Photo enregistrée (refaire)" : "Prendre la photo du colis remis"}
+                    <Camera className="h-4 w-4" />{busy ? "Envoi…" : delivery.hasProofPhoto ? "Photo enregistrée (refaire)" : "Prendre la photo du colis remis"}
                   </Button>
                   <p className="text-xs text-muted-foreground">Elle vous protège en cas de litige. Elle n'est visible que du client et de l'équipe AStore.</p>
                 </div>
@@ -240,8 +293,8 @@ export default function ActiveDeliveryPage() {
                     {cash ? "Encaissez d'abord les espèces, puis demandez le code." : "Le client vous donne son code après avoir reçu le colis."}
                   </p>
                   <div className="flex gap-2">
-                    <Input inputMode="text" autoCapitalize="characters" maxLength={6} placeholder="Code du client" className="text-center text-xl tracking-[0.4em]"
-                      value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+                    <Input inputMode="text" autoCapitalize="characters" autoComplete="off" maxLength={12} placeholder="Code du client"
+                      className="text-center text-xl tracking-[0.3em]" value={code} onChange={(e) => setCode(cleanCode(e.target.value))} />
                     <Button onClick={confirm} disabled={busy || code.length < 4}>Terminer</Button>
                   </div>
                 </div>
@@ -250,7 +303,6 @@ export default function ActiveDeliveryPage() {
           </CardContent>
         </Card>
 
-        {/* Carte de la destination */}
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Navigation className="h-5 w-5 text-primary" />{delivery.status === "acceptee" ? "Vers la boutique" : "Vers le client"}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
@@ -267,7 +319,6 @@ export default function ActiveDeliveryPage() {
           </CardContent>
         </Card>
 
-        {/* Boutique */}
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Store className="h-5 w-5" />Boutique</CardTitle></CardHeader>
           <CardContent className="space-y-1 text-sm">
@@ -276,7 +327,6 @@ export default function ActiveDeliveryPage() {
           </CardContent>
         </Card>
 
-        {/* Client */}
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><User className="h-5 w-5" />Client</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
@@ -291,7 +341,6 @@ export default function ActiveDeliveryPage() {
           </CardContent>
         </Card>
 
-        {/* Articles */}
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Articles à vérifier</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">

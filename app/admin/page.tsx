@@ -1,500 +1,200 @@
-"use client";
+"use client"
 
-import { useState } from "react";
-import { DashboardSidebar } from "@/components/dashboard/sidebar";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  Users,
-  Store,
-  Bike,
-  Package,
-  TrendingUp,
-  DollarSign,
-  AlertTriangle,
-  CheckCircle,
-  Clock,
-  ArrowUpRight,
-  ArrowDownRight,
-  BarChart3,
-  ShoppingCart,
-} from "lucide-react";
-
-const stats = [
-  {
-    title: "Utilisateurs actifs",
-    value: "12,847",
-    change: "+12.5%",
-    trend: "up",
-    icon: Users,
-    color: "text-blue-600 bg-blue-100",
-  },
-  {
-    title: "Vendeurs actifs",
-    value: "1,284",
-    change: "+8.2%",
-    trend: "up",
-    icon: Store,
-    color: "text-green-600 bg-green-100",
-  },
-  {
-    title: "Livreurs actifs",
-    value: "456",
-    change: "+15.3%",
-    trend: "up",
-    icon: Bike,
-    color: "text-orange-600 bg-orange-100",
-  },
-  {
-    title: "Commandes du jour",
-    value: "2,847",
-    change: "-3.2%",
-    trend: "down",
-    icon: Package,
-    color: "text-purple-600 bg-purple-100",
-  },
-];
-
-const revenueStats = [
-  {
-    title: "Chiffre d'affaires (jour)",
-    value: "2,450,000 FCFA",
-    change: "+18.5%",
-    trend: "up",
-  },
-  {
-    title: "Chiffre d'affaires (semaine)",
-    value: "15,780,000 FCFA",
-    change: "+12.3%",
-    trend: "up",
-  },
-  {
-    title: "Chiffre d'affaires (mois)",
-    value: "67,890,000 FCFA",
-    change: "+22.1%",
-    trend: "up",
-  },
-  {
-    title: "Commission totale",
-    value: "6,789,000 FCFA",
-    change: "+19.8%",
-    trend: "up",
-  },
-];
-
-const pendingValidations = [
-  {
-    id: 1,
-    type: "vendeur",
-    name: "Boutique Mode Plus",
-    email: "modeplus@email.com",
-    date: "Il y a 2h",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 2,
-    type: "livreur",
-    name: "Jean Kouadio",
-    email: "jean.k@email.com",
-    date: "Il y a 3h",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 3,
-    type: "vendeur",
-    name: "Tech Store CI",
-    email: "techstore@email.com",
-    date: "Il y a 5h",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-  {
-    id: 4,
-    type: "livreur",
-    name: "Amara Diallo",
-    email: "amara.d@email.com",
-    date: "Il y a 6h",
-    avatar: "/placeholder.svg?height=40&width=40",
-  },
-];
-
-const recentOrders = [
-  {
-    id: "CMD-2024-001",
-    client: "Marie Dupont",
-    vendeur: "Boutique Elegance",
-    montant: "45,000 FCFA",
-    statut: "en_livraison",
-    date: "Il y a 15 min",
-  },
-  {
-    id: "CMD-2024-002",
-    client: "Paul Martin",
-    vendeur: "Tech Store",
-    montant: "125,000 FCFA",
-    statut: "en_preparation",
-    date: "Il y a 30 min",
-  },
-  {
-    id: "CMD-2024-003",
-    client: "Sophie Bernard",
-    vendeur: "Fashion Hub",
-    montant: "32,500 FCFA",
-    statut: "livree",
-    date: "Il y a 45 min",
-  },
-  {
-    id: "CMD-2024-004",
-    client: "Luc Diallo",
-    vendeur: "Home Decor",
-    montant: "78,000 FCFA",
-    statut: "en_attente",
-    date: "Il y a 1h",
-  },
-];
-
-const alerts = [
-  {
-    id: 1,
-    type: "warning",
-    message: "5 commandes en attente de validation depuis plus de 24h",
-    time: "Il y a 1h",
-  },
-  {
-    id: 2,
-    type: "error",
-    message: "Livreur ID-456 signale un probleme de livraison",
-    time: "Il y a 2h",
-  },
-  {
-    id: 3,
-    type: "info",
-    message: "Nouveau pic de commandes detecte dans la zone Cocody",
-    time: "Il y a 3h",
-  },
-];
-
-const statusLabels: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
-  en_attente: { label: "En attente", variant: "secondary" },
-  en_preparation: { label: "En preparation", variant: "outline" },
-  en_livraison: { label: "En livraison", variant: "default" },
-  livree: { label: "Livree", variant: "default" },
-};
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { AlertTriangle, ArrowRight, Bike, CheckCircle, Clock, DollarSign, Package, ShoppingCart, Store, Truck, Users } from "lucide-react"
+import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { api } from "@/lib/api"
+import type { AdminStats, Currency, Order, Paginated, User } from "@/lib/api-types"
+import { formatMoney } from "@/lib/format"
+import { ORDER_STATUS, ROLE, formatDateTime, platformRevenue } from "@/lib/labels"
+import { timeAgo } from "@/lib/notifications"
 
 export default function AdminDashboard() {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [stats, setStats] = useState<AdminStats | null>(null)
+  const [pending, setPending] = useState<User[] | null>(null)
+  const [orders, setOrders] = useState<Order[] | null>(null)
+
+  useEffect(() => {
+    api.get<AdminStats>("/admin/stats").then(setStats).catch(() => null)
+    api.get<Paginated<User>>("/admin/users?validation=pending").then((r) => setPending(r.data.slice(0, 5))).catch(() => setPending([]))
+    api.get<Paginated<Order>>("/admin/orders").then((r) => setOrders(r.data.slice(0, 6))).catch(() => setOrders([]))
+  }, [])
+
+  const currencies = stats ? (Object.keys(stats.revenue) as Currency[]) : []
+  const byStatus = stats?.orders.byStatus
+  const maxDaily = Math.max(1, ...(stats?.daily.map((d) => d.orders) ?? [1]))
+
+  // Alertes : uniquement ce qui demande une action
+  const alerts = stats ? [
+    byStatus && byStatus.prete > 0 && stats.availableDrivers === 0 && {
+      tone: "error", text: `${byStatus.prete} commande(s) prête(s) et aucun livreur disponible.`, href: "/admin/commandes?status=prete",
+    },
+    stats.users.pendingValidation > 0 && {
+      tone: "warning", text: `${stats.users.pendingValidation} vendeur(s) ou livreur(s) attendent une validation.`, href: "/admin/validations",
+    },
+    byStatus && byStatus.en_attente > 0 && {
+      tone: "info", text: `${byStatus.en_attente} commande(s) attendent la réponse d'un vendeur.`, href: "/admin/commandes?status=en_attente",
+    },
+  ].filter(Boolean) as { tone: string; text: string; href: string }[] : []
+
+  const tone: Record<string, string> = {
+    error: "border-red-200 bg-red-50 text-red-800",
+    warning: "border-yellow-200 bg-yellow-50 text-yellow-800",
+    info: "border-blue-200 bg-blue-50 text-blue-800",
+  }
 
   return (
-    <div className="min-h-screen bg-background">
-      <DashboardSidebar
-        userRole="admin"
-        userName="Admin"
-        businessName="RapidLiv"
-      />
-
-      <main
-        className={`transition-all duration-300 ${sidebarOpen ? "lg:ml-64" : "lg:ml-20"}`}
-      >
-        <div className="p-4 lg:p-8">
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold text-foreground lg:text-3xl">
-              Tableau de bord Administration
-            </h1>
-            <p className="mt-1 text-muted-foreground">
-              Vue d'ensemble de la plateforme RapidLiv
-            </p>
-          </div>
-
-          {/* Stats principales */}
-          <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {stats.map((stat) => (
-              <Card key={stat.title}>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-xl ${stat.color}`}
-                    >
-                      <stat.icon className="h-6 w-6" />
-                    </div>
-                    <div
-                      className={`flex items-center gap-1 text-sm font-medium ${stat.trend === "up" ? "text-green-600" : "text-red-600"}`}
-                    >
-                      {stat.change}
-                      {stat.trend === "up" ? (
-                        <ArrowUpRight className="h-4 w-4" />
-                      ) : (
-                        <ArrowDownRight className="h-4 w-4" />
-                      )}
-                    </div>
-                  </div>
-                  <div className="mt-4">
-                    <p className="text-2xl font-bold text-foreground">
-                      {stat.value}
-                    </p>
-                    <p className="text-sm text-muted-foreground">{stat.title}</p>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          {/* Revenue Stats */}
-          <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {revenueStats.map((stat) => (
-              <Card key={stat.title} className="bg-primary/5 border-primary/20">
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <DollarSign className="h-5 w-5 text-primary" />
-                    <div
-                      className={`flex items-center gap-1 text-sm font-medium ${stat.trend === "up" ? "text-green-600" : "text-red-600"}`}
-                    >
-                      {stat.change}
-                      <TrendingUp className="h-4 w-4" />
-                    </div>
-                  </div>
-                  <div className="mt-3">
-                    <p className="text-xl font-bold text-foreground">
-                      {stat.value}
-                    </p>
-                    <p className="text-sm text-muted-foreground">{stat.title}</p>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-3">
-            {/* Validations en attente */}
-            <Card className="lg:col-span-1">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-lg">Validations en attente</CardTitle>
-                <Badge variant="destructive">{pendingValidations.length}</Badge>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {pendingValidations.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between rounded-lg border p-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10">
-                          <AvatarImage src={item.avatar || "/placeholder.svg"} alt={item.name} />
-                          <AvatarFallback>
-                            {item.name.charAt(0)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-medium text-foreground">
-                            {item.name}
-                          </p>
-                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <Badge
-                              variant="outline"
-                              className="text-xs capitalize"
-                            >
-                              {item.type}
-                            </Badge>
-                            <span>{item.date}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" className="h-8 w-8 p-0 bg-transparent">
-                          <CheckCircle className="h-4 w-4 text-green-600" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <Button variant="outline" className="mt-4 w-full bg-transparent">
-                  Voir toutes les demandes
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Commandes recentes */}
-            <Card className="lg:col-span-2">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-lg">Commandes recentes</CardTitle>
-                <Button variant="outline" size="sm">
-                  <ShoppingCart className="mr-2 h-4 w-4" />
-                  Voir tout
-                </Button>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {recentOrders.map((order) => (
-                    <div
-                      key={order.id}
-                      className="flex items-center justify-between rounded-lg border p-4"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-                          <Package className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-foreground">
-                            {order.id}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {order.client} - {order.vendeur}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-foreground">
-                          {order.montant}
-                        </p>
-                        <div className="flex items-center gap-2">
-                          <Badge
-                            variant={statusLabels[order.statut]?.variant || "secondary"}
-                            className={
-                              order.statut === "livree"
-                                ? "bg-green-100 text-green-700"
-                                : order.statut === "en_livraison"
-                                  ? "bg-blue-100 text-blue-700"
-                                  : ""
-                            }
-                          >
-                            {statusLabels[order.statut]?.label || order.statut}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {order.date}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Alertes et Statistiques */}
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            {/* Alertes */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <AlertTriangle className="h-5 w-5 text-yellow-600" />
-                  Alertes systeme
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {alerts.map((alert) => (
-                    <div
-                      key={alert.id}
-                      className={`flex items-start gap-3 rounded-lg p-3 ${
-                        alert.type === "warning"
-                          ? "bg-yellow-50 border border-yellow-200"
-                          : alert.type === "error"
-                            ? "bg-red-50 border border-red-200"
-                            : "bg-blue-50 border border-blue-200"
-                      }`}
-                    >
-                      <div
-                        className={`mt-0.5 h-2 w-2 rounded-full ${
-                          alert.type === "warning"
-                            ? "bg-yellow-500"
-                            : alert.type === "error"
-                              ? "bg-red-500"
-                              : "bg-blue-500"
-                        }`}
-                      />
-                      <div className="flex-1">
-                        <p
-                          className={`text-sm font-medium ${
-                            alert.type === "warning"
-                              ? "text-yellow-800"
-                              : alert.type === "error"
-                                ? "text-red-800"
-                                : "text-blue-800"
-                          }`}
-                        >
-                          {alert.message}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {alert.time}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Quick Stats */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <BarChart3 className="h-5 w-5 text-primary" />
-                  Performances du jour
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">
-                      Taux de livraison reussie
-                    </span>
-                    <span className="font-semibold text-green-600">96.8%</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-muted">
-                    <div
-                      className="h-2 rounded-full bg-green-500"
-                      style={{ width: "96.8%" }}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">
-                      Temps moyen de livraison
-                    </span>
-                    <span className="font-semibold text-foreground">
-                      42 min
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-muted">
-                    <div
-                      className="h-2 rounded-full bg-blue-500"
-                      style={{ width: "75%" }}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">
-                      Satisfaction client
-                    </span>
-                    <span className="font-semibold text-primary">4.7/5</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-muted">
-                    <div
-                      className="h-2 rounded-full bg-primary"
-                      style={{ width: "94%" }}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">
-                      Commandes annulees
-                    </span>
-                    <span className="font-semibold text-red-600">2.1%</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-muted">
-                    <div
-                      className="h-2 rounded-full bg-red-500"
-                      style={{ width: "2.1%" }}
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+    <DashboardShell role="admin" title="Tableau de bord" description="Vue d'ensemble d'AStore">
+      {/* Alertes */}
+      {alerts.length > 0 && (
+        <div className="mb-8 space-y-2">
+          {alerts.map((alert) => (
+            <Link key={alert.text} href={alert.href} className={`flex items-center justify-between gap-3 rounded-lg border p-3 text-sm font-medium ${tone[alert.tone]}`}>
+              <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" />{alert.text}</span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </Link>
+          ))}
         </div>
-      </main>
-    </div>
-  );
+      )}
+
+      {/* Chiffres */}
+      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { title: "Clients", value: stats?.users.clients, icon: Users, color: "text-blue-600 bg-blue-100" },
+          { title: "Vendeurs", value: stats?.users.vendors, icon: Store, color: "text-green-600 bg-green-100" },
+          { title: "Livreurs disponibles", value: stats ? `${stats.availableDrivers} / ${stats.users.drivers}` : undefined, icon: Bike, color: "text-orange-600 bg-orange-100" },
+          { title: "Commandes aujourd'hui", value: stats?.orders.today, icon: Package, color: "text-purple-600 bg-purple-100" },
+        ].map((stat) => (
+          <Card key={stat.title}>
+            <CardContent className="p-6">
+              <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${stat.color}`}><stat.icon className="h-6 w-6" /></div>
+              <p className="mt-4 text-2xl font-bold text-foreground">{stat.value ?? "—"}</p>
+              <p className="text-sm text-muted-foreground">{stat.title}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Argent, par devise */}
+      <div className="mb-8 grid gap-4 sm:grid-cols-2">
+        {currencies.map((currency) => {
+          const r = stats!.revenue[currency]
+          return (
+            <Card key={currency} className="border-primary/20 bg-primary/5">
+              <CardContent className="space-y-3 p-6">
+                <p className="flex items-center gap-2 font-medium"><DollarSign className="h-5 w-5 text-primary" />{currency === "USD" ? "Dollars" : "Francs congolais"} · {r.orders} commande(s) livrée(s)</p>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div><p className="text-muted-foreground">Volume payé par les clients</p><p className="text-lg font-bold">{formatMoney(r.total, currency)}</p></div>
+                  <div><p className="text-muted-foreground">Revenus AStore</p><p className="text-lg font-bold text-primary">{formatMoney(platformRevenue(r), currency)}</p></div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Commissions {formatMoney(r.commissions, currency)} · frais de service {formatMoney(r.serviceFees, currency)} · part livraison {formatMoney(r.deliveryCommissions, currency)}
+                </p>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+
+      <div className="mb-8 grid gap-6 lg:grid-cols-3">
+        {/* Commandes des 14 derniers jours */}
+        <Card className="lg:col-span-2">
+          <CardHeader><CardTitle className="text-lg">Commandes des 14 derniers jours</CardTitle></CardHeader>
+          <CardContent>
+            <div className="flex h-40 items-end gap-1">
+              {stats?.daily.map((day) => (
+                <div key={day.date} className="group flex flex-1 flex-col items-center gap-1">
+                  <span className="text-xs text-muted-foreground opacity-0 group-hover:opacity-100">{day.orders}</span>
+                  <div className="w-full rounded-t bg-primary/70" style={{ height: `${(day.orders / maxDaily) * 100}%`, minHeight: day.orders ? 4 : 1 }} />
+                  <span className="text-[10px] text-muted-foreground">{new Date(day.date).getDate()}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Où en sont les commandes */}
+        <Card>
+          <CardHeader><CardTitle className="text-lg">Commandes en cours</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {byStatus && (["en_attente", "acceptee", "en_preparation", "prete", "en_livraison"] as const).map((status) => (
+              <Link key={status} href={`/admin/commandes?status=${status}`} className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-muted">
+                <span>{ORDER_STATUS[status]}</span><Badge variant="secondary">{byStatus[status]}</Badge>
+              </Link>
+            ))}
+            {stats && (
+              <p className="border-t pt-3 text-muted-foreground">
+                {stats.orders.completed} livrée(s), {stats.orders.cancelled} annulée(s) au total
+                {stats.orders.completed + stats.orders.cancelled > 0 &&
+                  ` · taux d'annulation ${Math.round((stats.orders.cancelled / (stats.orders.completed + stats.orders.cancelled)) * 100)} %`}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Validations */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-lg">Validations en attente</CardTitle>
+            {stats && <Badge variant={stats.users.pendingValidation ? "destructive" : "secondary"}>{stats.users.pendingValidation}</Badge>}
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {pending?.length === 0 && <p className="flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle className="h-4 w-4 text-green-600" />Rien à valider.</p>}
+            {pending?.map((user) => (
+              <Link key={user.id} href={`/admin/utilisateurs/${user.id}`} className="flex items-center gap-3 rounded-lg border p-3 hover:bg-muted">
+                <Avatar className="h-10 w-10">
+                  {user.avatar && <AvatarImage src={user.avatar} alt="" />}
+                  <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{user.vendorProfile?.businessName ?? user.name}</p>
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Badge className={ROLE[user.role].className}>{ROLE[user.role].label}</Badge>{timeAgo(user.createdAt)}
+                  </p>
+                </div>
+              </Link>
+            ))}
+            <Button variant="outline" className="w-full bg-transparent" asChild><Link href="/admin/validations">Voir toutes les demandes</Link></Button>
+          </CardContent>
+        </Card>
+
+        {/* Commandes récentes */}
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-lg">Commandes récentes</CardTitle>
+            <Button variant="outline" size="sm" className="bg-transparent" asChild>
+              <Link href="/admin/commandes"><ShoppingCart className="mr-2 h-4 w-4" />Voir tout</Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {orders?.length === 0 && <p className="text-sm text-muted-foreground">Aucune commande.</p>}
+            {orders?.map((order) => (
+              <Link key={order.id} href={`/admin/commandes/${order.id}`} className="flex items-center justify-between gap-3 rounded-lg border p-3 hover:bg-muted">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                    {order.status === "en_livraison" ? <Truck className="h-5 w-5 text-primary" /> : order.status === "en_attente" ? <Clock className="h-5 w-5 text-primary" /> : <Package className="h-5 w-5 text-primary" />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{order.orderNumber}</p>
+                    <p className="truncate text-sm text-muted-foreground">{order.client?.name ?? "Client"} → {order.vendor?.name ?? "Boutique"}</p>
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-semibold">{formatMoney(order.chargeAmount ?? order.total, order.paymentCurrency ?? order.currency)}</p>
+                  <p className="text-xs text-muted-foreground">{ORDER_STATUS[order.status]} · {formatDateTime(order.createdAt)}</p>
+                </div>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    </DashboardShell>
+  )
 }

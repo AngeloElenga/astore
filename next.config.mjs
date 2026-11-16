@@ -9,13 +9,12 @@ const nextConfig = {
     remotePatterns: [
       { protocol: "http", hostname: "127.0.0.1", port: "8000" },
       { protocol: "http", hostname: "localhost", port: "8000" },
-      { protocol: "http", hostname: "172.20.10.5", port: "8000" },
-      // { protocol: "http", hostname: "192.168.1.167", port: "3000" },
+      { protocol: "http", hostname: "192.168.1.167", port: "3000" },
     ],
   },
 
   // Autorise les requêtes venant d'une IP LAN en développement (Next 15.3+)
-  allowedDevOrigins: ["192.168.1.167", "localhost", "127.0.0.1", "172.20.10.5"],
+  allowedDevOrigins: ["192.168.1.167", "localhost", "127.0.0.1"],
 
   async rewrites() {
     const apiBase = process.env.API_URL ?? "http://127.0.0.1:8000/api"

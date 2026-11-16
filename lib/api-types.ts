@@ -41,14 +41,15 @@ export interface User {
   phone: string | null
   role: UserRole
   avatar: string | null
-  isActive: boolean
   phoneVerified: boolean
   emailVerified: boolean
   whatsappOptIn: boolean
   pushEnabled: boolean
   legalPending?: string[]
-  vendorProfile?: VendorProfile | null
-  driverProfile?: DriverProfile | null
+  vendorProfile?: VendorProfileData | null
+  driverProfile?: (DriverProfileData & { hasIdDocumentPhoto?: boolean; idDocumentPhotoUrl?: string }) | null
+  isValidated?: boolean
+  isActive?: boolean
   createdAt: string
 }
 
@@ -121,6 +122,7 @@ export interface Order {
   currency: Currency
   paymentCurrency: Currency | null
   chargeAmount: number | null
+  commissionAmount: number
   items?: OrderItem[]
   deliveryAddress: {
     street: string; district: string | null; city: string; postalCode: string | null; country: string; location: Location | null
@@ -141,7 +143,6 @@ export interface Order {
   traffic: { level: TrafficLevel | null; source: 'estimate' | 'google' | null }
   deliveryCode?: string
   pickupCode?: string
-  commissionAmount?: number
   vendorNet?: number
   driverEarning?: number
   pickupDistanceKm?: number
@@ -322,4 +323,41 @@ export interface DriverProfileData {
   guarantorPhone: string | null
   mobileMoneyProvider: string | null
   mobileMoneyNumber: string | null
+  hasIdDocumentPhoto?: boolean
 }
+
+export interface AdminStats {
+  users: { clients: number; vendors: number; drivers: number; pendingValidation: number }
+  orders: { total: number; today: number; pending: number; inProgress: number; completed: number; cancelled: number; byStatus: Record<OrderStatus, number> }
+  activeDeliveries: number
+  availableDrivers: number
+  revenue: Record<Currency, {
+    orders: number; sales: number; commissions: number; serviceFees: number
+    deliveryFees: number; total: number; deliveryCommissions: number
+  }>
+  daily: { date: string; orders: number }[]
+}
+
+export interface DriverMoney {
+  balances: Record<Currency, { deposit: number; cashOwed: number }>
+  depositMin: Record<Currency, number>
+  cashLimit: Record<Currency, number> | null
+  history: { id: number; account: string; kind: string; currency: Currency; amount: number; note: string | null; createdAt: string }[]
+}
+
+export interface AdminFinance {
+  currencies: Record<Currency, {
+    escrowHeld: number; platformRevenue: number; owedToVendors: number
+    owedToDrivers: number; driverCashOwed: number; driverDeposits: number
+  }>
+  driversOwingCash: {
+    driverId: number; name: string | null; phone: string | null; currency: Currency
+    owed: number; limit: number; percentUsed: number; isWarning: boolean; isBlocked: boolean
+  }[]
+  payoutsByStatus: Record<string, number>
+  paymentsToReview: number
+}
+
+export type AdminPayout = Payout & { recipient: string | null; orderId: number | null }
+
+export interface PaymentToReview { id: string; reason: string | null; amount: number; currency: Currency; clientId: number | null; createdAt: string }

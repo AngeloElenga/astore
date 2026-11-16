@@ -11,7 +11,6 @@ export class ApiError extends Error {
 }
 
 type Body = Record<string, unknown> | unknown[] | FormData | undefined
-
 async function request<T>(method: string, path: string, body?: Body): Promise<T> {
   const isForm = body instanceof FormData
 
@@ -36,32 +35,16 @@ async function request<T>(method: string, path: string, body?: Body): Promise<T>
       window.dispatchEvent(new Event('astore:unauthenticated'))
     }
 
-      if (!response.ok) {
-      // Session expirée
-      if (response.status === 401 && typeof window !== 'undefined' && !path.startsWith('/session/')) {
-        window.dispatchEvent(new Event('astore:unauthenticated'))
-      }
-
-      // Erreur serveur ou base de données (500, 502, 503...) : jamais afficher du SQL à l'utilisateur
-      const isServerError = response.status >= 500
-      const safeMessage = isServerError
-        ? 'Le serveur est temporairement indisponible. Vérifiez votre connexion ou réessayez.'
-        : (data?.message ?? 'Une erreur est survenue. Réessayez.')
-
-      throw new ApiError(
-        response.status,
-        safeMessage,
-        data?.code,
-        isServerError ? {} : (data?.errors ?? {}),
-        data,
-      )
-    }
+    // Erreur du serveur : jamais de détail technique (SQL) affiché à l'utilisateur
+    const isServerError = response.status >= 500
 
     throw new ApiError(
       response.status,
-      data?.message ?? 'Une erreur est survenue. Réessayez.',
+      isServerError
+        ? 'Le serveur est temporairement indisponible. Vérifiez votre connexion ou réessayez.'
+        : (data?.message ?? 'Une erreur est survenue. Réessayez.'),
       data?.code,
-      data?.errors ?? {},
+      isServerError ? {} : (data?.errors ?? {}),
       data,
     )
   }

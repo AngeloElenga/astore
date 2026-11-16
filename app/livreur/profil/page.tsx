@@ -196,14 +196,14 @@ export default function DriverProfilePage() {
                 {preview
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={preview} alt="Aperçu" className="h-24 w-36 rounded-md object-cover" />
-                  : profile?.idDocumentPhotoUrl
+                  : profile?.hasIdDocumentPhoto
                     ? <p className="flex items-center gap-2 text-sm text-green-700"><CheckCircle2 className="h-4 w-4" />Photo déjà envoyée</p>
                     : <p className="text-sm text-muted-foreground">Aucune photo pour l'instant.</p>}
                 {!locked && (
                   <>
                     <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={pickPhoto} />
                     <Button type="button" variant="outline" className="gap-2 bg-transparent" onClick={() => photoInput.current?.click()}>
-                      <FileImage className="h-4 w-4" />{profile?.idDocumentPhotoUrl || photo ? "Changer la photo" : "Photographier la pièce"}
+                      <FileImage className="h-4 w-4" />{profile?.hasIdDocumentPhoto || photo ? "Changer la photo" : "Photographier la pièce"}
                     </Button>
                   </>
                 )}
