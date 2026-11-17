@@ -1,13 +1,16 @@
 'use client'
 
 import { useEffect, type ReactNode } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { useRouter, usePathname } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { DashboardSidebar } from '@/components/dashboard/sidebar'
 import { LegalBanner } from '@/components/layout/legal-banner'
 import { NotificationBell } from '@/components/layout/notification-bell'
 import { VendorStatusBanner } from '@/components/vendor/vendor-status-banner'
 import { useAuth } from '@/components/providers/auth-provider'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import type { UserRole } from '@/lib/api-types'
 import { homeFor } from '@/lib/auth'
 
@@ -19,6 +22,7 @@ export function DashboardShell(props: {
   children: ReactNode
 }) {
   const router = useRouter()
+  const pathname = usePathname()
   const { user, loading } = useAuth()
 
   // Garde-fou dev : si le rôle n'est pas fourni, on le voit tout de suite.
@@ -42,7 +46,6 @@ export function DashboardShell(props: {
     }
   }, [loading, user, props.role, router])
 
-  // ⚠️ On vérifie explicitement que `props.role` est défini.
   const unauthorized = !props.role || (user != null && user.role !== props.role)
 
   if (loading || !user || unauthorized) {
@@ -52,6 +55,12 @@ export function DashboardShell(props: {
       </div>
     )
   }
+
+  // La 2FA est obligatoire uniquement pour l'admin, et pas sur la page de sécurité elle-même
+  const needsTwoFactor =
+    user.role === 'admin' &&
+    !user.twoFactorEnabled &&
+    pathname !== '/admin/securite'
 
   return (
     <div className="min-h-screen bg-background">
@@ -77,7 +86,21 @@ export function DashboardShell(props: {
 
           {props.role === 'vendeur' && <VendorStatusBanner />}
 
-          {props.children}
+          {needsTwoFactor ? (
+            <Card className="max-w-xl border-amber-300">
+              <CardContent className="space-y-3 p-6">
+                <p className="font-medium">Activez la double authentification</p>
+                <p className="text-sm text-muted-foreground">
+                  Elle est obligatoire pour accéder à l'administration. Cela prend deux minutes.
+                </p>
+                <Button asChild>
+                  <Link href="/admin/securite">Activer maintenant</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            props.children
+          )}
         </div>
       </main>
     </div>

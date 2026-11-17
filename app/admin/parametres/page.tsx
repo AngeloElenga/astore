@@ -154,7 +154,7 @@ export default function AdminSettingsPage() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="frais" className="space-y-6">
+      <Tabs defaultValue="fonctionnalites" className="space-y-6">
         <TabsList className="flex h-auto flex-wrap gap-2 bg-transparent p-0">
           {SETTINGS_SECTIONS.map((s) => (
             <TabsTrigger key={s.id} value={s.id} className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">{s.title}</TabsTrigger>

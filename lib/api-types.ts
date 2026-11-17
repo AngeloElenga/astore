@@ -51,6 +51,7 @@ export interface User {
   isValidated?: boolean
   isActive?: boolean
   createdAt: string
+  twoFactorEnabled?: boolean
 }
 
 export interface Category {

@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { TwoFactorRequired } from '@/lib/auth'
 import { api, ApiError } from '@/lib/api'
 import type { User } from '@/lib/api-types'
 
@@ -23,6 +24,7 @@ interface AuthContextValue {
   logout: () => Promise<void>
   refresh: () => Promise<User | null>
   loginWithCode: (phone: string, code: string) => Promise<User>
+  completeTwoFactor: (challenge: string, code: string) => Promise<User>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -57,7 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const login = useCallback(async (email: string, password: string) => {
-    const { user } = await api.post<{ user: User }>('/session/login', { email, password })
+    const data = await api.post<{ user?: User; twoFactorRequired?: boolean; challenge?: string }>('/session/login', { email, password })
+    if (data.twoFactorRequired && data.challenge) throw new TwoFactorRequired(data.challenge)
+    setUser(data.user!)
+    return data.user!
+  }, [])
+
+  const completeTwoFactor = useCallback(async (challenge: string, code: string) => {
+    const { user } = await api.post<{ user: User }>('/session/twofa', { challenge, code })
     setUser(user)
     return user
   }, [])
@@ -80,8 +89,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, loading, login, loginWithCode, register, logout, refresh }),
-    [user, loading, login, loginWithCode, register, logout, refresh],
+    () => ({ user, loading, login, loginWithCode, register, logout, refresh, completeTwoFactor }),
+    [user, loading, login, loginWithCode, register, logout, refresh, completeTwoFactor],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

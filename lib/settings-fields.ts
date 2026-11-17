@@ -9,6 +9,21 @@ export type SettingField = {
 
 export const SETTINGS_SECTIONS: { id: string; title: string; fields: SettingField[] }[] = [
   {
+    id: 'fonctionnalites', title: 'Fonctionnalités', fields: [
+      { path: 'features.claims', label: 'Signaler un problème (réclamations)', type: 'boolean' },
+      { path: 'features.promo_codes', label: 'Codes promo', type: 'boolean' },
+      { path: 'features.map_picker', label: 'Adresse placée sur une carte', type: 'boolean' },
+      { path: 'features.storefront', label: 'Vitrine enrichie des boutiques', type: 'boolean' },
+      { path: 'features.realtime', label: 'Temps réel', type: 'boolean', hint: 'Nécessite le serveur Reverb' },
+      { path: 'features.sound', label: 'Son des nouvelles commandes', type: 'boolean' },
+      { path: 'features.login_google', label: 'Connexion avec Google', type: 'boolean', hint: 'Nécessite la clé Google' },
+      { path: 'features.login_apple', label: 'Connexion avec Apple', type: 'boolean', hint: 'Nécessite le compte développeur Apple' },
+      { path: 'features.ai_product_assistant', label: 'IA : rédaction des fiches produit', type: 'boolean', hint: 'Nécessite la clé du fournisseur d’IA' },
+      { path: 'features.ai_search', label: 'IA : recherche tolérante aux fautes', type: 'boolean' },
+      { path: 'features.ai_moderation', label: 'IA : aide à la modération', type: 'boolean' },
+    ],
+  },
+  {
     id: 'frais', title: 'Frais et commissions', fields: [
       { path: 'fees.client_percent', label: 'Frais de service client', unit: '%', type: 'number', hint: 'Ajoutés au panier du client' },
       { path: 'fees.client_minimum.USD', label: 'Frais client minimum (dollars)', unit: 'USD', type: 'number' },

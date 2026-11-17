@@ -7,6 +7,7 @@ import { AuthProvider } from '@/components/providers/auth-provider'
 import { CartProvider } from '@/components/providers/cart-provider'
 import { FavoritesProvider } from '@/components/providers/favorites-provider'
 import './globals.css'
+import { FeaturesProvider } from "@/components/providers/features-provider"
 
 const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
@@ -42,6 +43,7 @@ export default function RootLayout({
   return (
     <html lang="fr">
       <body className={/* tes classes actuelles */ ""}>
+      <FeaturesProvider>
         <AuthProvider>
           <FavoritesProvider>
             <CartProvider>
@@ -51,6 +53,8 @@ export default function RootLayout({
           </FavoritesProvider>
         </AuthProvider>
         <Analytics />
+      </FeaturesProvider>
+        
       </body>
     </html>
   )

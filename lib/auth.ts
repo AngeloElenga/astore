@@ -17,3 +17,10 @@ export function homeFor(user: User): string {
 export function safeRedirect(value: string | null): string | null {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : null
 }
+
+/** Levée quand le mot de passe est bon mais qu'un code de double authentification est attendu. */
+export class TwoFactorRequired extends Error {
+  constructor(public challenge: string) {
+    super('two_factor_required')
+  }
+}

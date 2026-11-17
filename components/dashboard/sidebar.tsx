@@ -46,7 +46,10 @@ const MENU: Record<UserRole, Item[]> = {
     { name: "Commandes", href: "/admin/commandes", icon: ShoppingCart },
     { name: "Finances", href: "/admin/finances", icon: Wallet },
     { name: "Catalogue", href: "/admin/catalogue", icon: Tag },
+    { name: "Sécurité", href: "/admin/securite", icon: Shield },
     { name: "Paramètres", href: "/admin/parametres", icon: Settings },
+    
+    
   ],
   client: [],
 }
