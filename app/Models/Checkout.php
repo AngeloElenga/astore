@@ -30,6 +30,8 @@ class Checkout extends Model
             'total'             => 'decimal:2',
             'expires_at'        => 'datetime',
             'paid_at'           => 'datetime',
+            'promo_code_id'     => 'integer',
+            'discount_amount'   => 'decimal:2',
         ];
     }
 
@@ -47,4 +49,10 @@ class Checkout extends Model
     {
         return $this->hasMany(Payment::class);
     }
+
+    public function promoCode(): BelongsTo
+    {
+        return $this->belongsTo(PromoCode::class);
+    }
 }
+

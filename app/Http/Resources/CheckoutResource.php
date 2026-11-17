@@ -36,6 +36,8 @@ class CheckoutResource extends JsonResource
                 'failureReason' => $payment->failure_reason,
             ] : null,
             'orders'          => OrderResource::collection($this->whenLoaded('orders')),
+            'discount'        => (float) $this->discount_amount,
+            'promoCode'       => $this->promoCode?->code,
         ];
     }
 }

@@ -41,6 +41,8 @@ class StoreCheckoutRequest extends FormRequest
             'payment_currency' => ['required', Rule::enum(Currency::class)],
             'operator'         => [Rule::requiredIf($mobile), 'nullable', Rule::enum(MobileOperator::class)],
             'phone'            => [Rule::requiredIf($mobile), 'nullable', 'regex:/^243[0-9]{9}$/'],
+
+            'promo_code' => ['nullable', 'string', 'max:20'],
         ];
     }
 

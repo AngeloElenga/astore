@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Currency;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class PromoCode extends Model
+{
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'currency'         => Currency::class,
+            'starts_at'        => 'datetime',
+            'ends_at'          => 'datetime',
+            'is_active'        => 'boolean',
+            'first_order_only' => 'boolean',
+        ];
+    }
+
+    public function vendor(): BelongsTo { return $this->belongsTo(User::class, 'vendor_id'); }
+    public function orders(): HasMany { return $this->hasMany(Order::class); }
+
+    public function isPlatform(): bool { return $this->vendor_id === null; }
+}

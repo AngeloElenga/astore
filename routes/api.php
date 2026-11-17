@@ -65,6 +65,7 @@ use App\Http\Controllers\Api\PersonalizationController;
 use App\Http\Controllers\Api\PhoneVerificationController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductReviewController;
+use App\Http\Controllers\Api\PromoCodeController;
 use App\Http\Controllers\Api\RatingController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\StatsController;
@@ -248,6 +249,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('claims', [ClaimController::class, 'vendorIndex']);
         Route::post('claims/{claim}/respond', [ClaimController::class, 'vendorRespond']);
+
+        // Dans le groupe vendeur (préfixe vendor déjà présent)
+        Route::get('/promo-codes', [PromoCodeController::class, 'index']);
+        Route::post('/promo-codes', [PromoCodeController::class, 'store'])->middleware('throttle:20,1,promo-create');
+        Route::patch('/promo-codes/{promoCode}', [PromoCodeController::class, 'update']);
+
+        // Dans le groupe admin (préfixe admin déjà présent) : les trois mêmes lignes
     });
 
     /*
@@ -359,6 +367,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('claims', [ClaimController::class, 'adminIndex']);
         Route::post('claims/{claim}/resolve', [ClaimController::class, 'resolve']);
+
+        // Dans le groupe vendeur (préfixe vendor déjà présent)
+        Route::get('/promo-codes', [PromoCodeController::class, 'index']);
+        Route::post('/promo-codes', [PromoCodeController::class, 'store'])->middleware('throttle:20,1,promo-create');
+        Route::patch('/promo-codes/{promoCode}', [PromoCodeController::class, 'update']);
     });
 
     /*

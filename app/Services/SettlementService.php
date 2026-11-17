@@ -43,18 +43,26 @@ class SettlementService
             $convert    = fn (int $cents) => $this->fx->roundFor($this->fx->convertCents($cents, $from, $pay, $rate), $pay);
 
             // Vendeur et livreur reçoivent leur valeur ; la plateforme garde exactement le reste
-            $vendor      = $convert($this->cents($order->subtotal) - $commission);
+            $discount = $this->cents($order->discount_amount ?? 0);
+            $byVendor = $order->discount_funded_by === 'vendor';
+
+            // Vendeur et livreur reçoivent leur valeur ; la plateforme garde exactement le reste
+            $vendor      = $convert($this->cents($order->subtotal) - ($byVendor ? $discount : 0) - $commission);
             $deliveryPay = $convert($this->cents($order->delivery_fee));
             $deliveryCut = min($convert($this->cents($order->delivery_commission_amount)), $deliveryPay);
             $driver      = $deliveryPay - $deliveryCut;
-            $platform    = $charge - $vendor - $driver;   // contient la part sur la livraison
+            $platform    = $charge - $vendor - $driver;
 
-            if ($platform - $deliveryCut < 0) {
+            // Remise payée par AStore : elle est inscrite à part, comme une dépense de promotion
+            $promoCost = (! $byVendor && $discount > 0) ? $convert($discount) : 0;
+            $gross     = $platform + $promoCost;
+
+            if ($gross - $deliveryCut < 0) {
                 throw new \RuntimeException("Répartition incohérente pour la commande {$order->order_number}.");
             }
 
-            $commissionPay = min($convert($commission), $platform - $deliveryCut);
-            $service       = $platform - $deliveryCut - $commissionPay;
+            $commissionPay = min($convert($commission), $gross - $deliveryCut);
+            $service       = $gross - $deliveryCut - $commissionPay;
 
             // L'argent devient retirable après le délai réglé par l'admin
             $availableAt = now()->addHours((int) $this->settings->all()['payout']['hold_hours']);
@@ -75,6 +83,10 @@ class SettlementService
             $this->ledger->add(LedgerAccount::Platform, null, $pay, $commissionPay, 'order_commission', $order);
             $this->ledger->add(LedgerAccount::Platform, null, $pay, $deliveryCut, 'order_delivery_commission', $order);
             $this->ledger->add(LedgerAccount::Platform, null, $pay, $service, 'order_service', $order);
+
+            if ($promoCost > 0) {
+                $this->ledger->add(LedgerAccount::Platform, null, $pay, -$promoCost, 'promo_cost', $order);
+            }
 
             if ($isCash) {
                 $this->notifier->checkDriverCash($order->driver_id, $pay);

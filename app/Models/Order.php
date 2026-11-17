@@ -43,7 +43,10 @@ class Order extends Model
             'cash_remitted_at' => 'datetime',
             'delivery_commission_amount' => 'decimal:2', 
             'refunded_amount' => 'decimal:2',
-            'traffic_alert_sent_at' => 'datetime'
+            'traffic_alert_sent_at' => 'datetime',
+            'promo_code_id' => 'integer',
+            'discount_amount' => 'decimal:2',
+            'discount_funded_by' => 'string',
         ];
     }
 
@@ -101,5 +104,10 @@ class Order extends Model
     public function claim(): HasOne
     {
         return $this->hasOne(Claim::class);
+    }
+
+    public function promoCode(): BelongsTo
+    {
+        return $this->belongsTo(PromoCode::class);
     }
 }

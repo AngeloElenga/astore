@@ -24,6 +24,7 @@ class CheckoutService
         private DistanceCalculator $distance,
         private ExchangeRateService $fx,
         private Notifier $notifier,
+        private PromoCodeService $promos,
     ) {}
 
     /**
@@ -37,7 +38,8 @@ class CheckoutService
         array $items,
         PaymentMethod $method,
         Currency $payIn,
-        ?string $notes = null
+        ?string $notes = null,
+        ?string $promoCode = null,
     ): Checkout {
         if ($address->latitude === null || $address->longitude === null) {
             throw ValidationException::withMessages([
@@ -47,7 +49,7 @@ class CheckoutService
 
         $settings = $this->settings->all();
 
-        return DB::transaction(function () use ($client, $address, $items, $method, $payIn, $notes, $settings) {
+        return DB::transaction(function () use ($client, $address, $items, $method, $payIn, $notes, $settings, $promoCode) {
             $quantities = collect($items)->pluck('quantity', 'product_id');
 
             $products = Product::query()
@@ -82,6 +84,31 @@ class CheckoutService
                 return $d;
             });
 
+        // Code promo : remise dans la devise de chaque commande, puis dans la devise de paiement
+            $promo = filled($promoCode) ? $this->promos->usable($promoCode, $client, $settings) : null;
+
+            if ($promo) {
+                $drafts = $this->promos->apply($promo, $drafts);
+            }
+
+            $drafts = $drafts->map(function (array $d) use ($payIn, $rateValue, $margin, $settings) {
+                $d['discountQ'] ??= 0;
+                $d['fundedBy']  ??= null;
+                $d['promoId']   ??= null;
+                $d['discP'] = $d['discountQ'] > 0
+                    ? min($this->toPayCurrency($d['discountQ'], $d['currency'], $payIn, $rateValue, $margin), $d['subP'])
+                    : 0;
+
+                // Code boutique : la commission AStore porte sur le prix remisé
+                if ($d['fundedBy'] === 'vendor') {
+                    $d['commission'] = (int) round(($d['subtotal'] - $d['discountQ']) * $settings['fees']['vendor_percent'] / 100);
+                }
+
+                return $d;
+            });
+
+            $basketDiscount = (int) $drafts->sum('discP');
+
             // Frais de service du client : UNE fois par panier, répartis entre les commandes
             $basketSubtotal = (int) $drafts->sum('subP');
             $basketDelivery = (int) $drafts->sum('delP');
@@ -90,7 +117,7 @@ class CheckoutService
 
             $drafts = $drafts->map(function (array $d, int $i) use ($shares) {
                 $d['feeP']    = $shares[$i];
-                $d['chargeP'] = $d['subP'] + $d['delP'] + $d['feeP'];
+                $d['chargeP'] = $d['subP'] + $d['delP'] + $d['feeP'] - $d['discP'];
 
                 return $d;
             });
@@ -116,7 +143,7 @@ class CheckoutService
             $orders = [];
 
             foreach ($drafts as $d) {
-                $orders[] = $this->createOrder($checkout, $client, $address, $d, $quantities, $payIn, $needsRate ? $rateValue : null, $isCash, $notes);
+                $orders[] = $this->createOrder($checkout, $client, $address, $d, $quantities, $payIn, $needsRate ? $rateValue : null, $isCash, $notes, $promo, $basketDiscount, $basketSubtotal, $basketDelivery, $clientFee);
             }
 
             // Une commande en espèces est tout de suite actionnable : le vendeur est prévenu sans attendre un paiement
@@ -164,7 +191,7 @@ class CheckoutService
         Currency $payIn,
         ?float $rate,
         bool $isCash,
-        ?string $notes
+        ?string $notes,
     ): Order {
         $crossCurrency = $d['currency'] !== $payIn;
 
@@ -191,7 +218,10 @@ class CheckoutService
             'service_fee'          => $this->money($feeQ),
             'commission_amount'    => $this->money($d['commission']),
             'delivery_commission_amount' => $this->money($d['deliveryCommission']),
-            'total'                => $this->money($d['subtotal'] + $d['delivery'] + $feeQ),
+            'promo_code_id'        => $d['promoId'],
+            'discount_amount'      => $this->money($d['discountQ']),
+            'discount_funded_by'   => $d['fundedBy'],
+            'total'                => $this->money($d['subtotal'] + $d['delivery'] + $feeQ - $d['discountQ']),
             'charge_amount'        => $this->money($d['chargeP']),
             'delivery_street'      => $address->street,
             'delivery_district'    => $address->district,

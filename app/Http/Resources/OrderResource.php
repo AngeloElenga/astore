@@ -116,7 +116,9 @@ class OrderResource extends JsonResource
 
             // Visibles seulement par le vendeur de la commande et l'admin
             'commissionAmount' => $this->when($this->seenByStaff($request), (float) $this->commission_amount),
-            'vendorNet'        => $this->when($this->seenByStaff($request), (float) $this->subtotal - (float) $this->commission_amount),
+            'vendorNet' => $this->when($this->seenByStaff($request), (float) $this->subtotal
+                - ($this->discount_funded_by === 'vendor' ? (float) $this->discount_amount : 0)
+                - (float) $this->commission_amount),
 
             'refundedAmount' => (float) $this->refunded_amount,
 

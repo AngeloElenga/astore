@@ -32,6 +32,7 @@ class CheckoutController extends Controller
             $method,
             Currency::from($request->validated('payment_currency')),
             $request->validated('notes'),
+            $request->input('promo_code')
         );
 
         if ($method === PaymentMethod::MobileMoney) {
@@ -82,6 +83,7 @@ class CheckoutController extends Controller
                 $request->validated('items'),
                 PaymentMethod::from($request->validated('payment_method')),
                 Currency::from($request->validated('payment_currency')),
+                $request->input('promo_code')
             );
 
             $data = (new CheckoutResource($checkout->load([
