@@ -64,4 +64,12 @@ class AccessTest extends TestCase
 
         $this->patchJson("/api/admin/users/{$driver->id}", ['is_validated' => true])->assertOk();
     }
+
+    public function test_les_interrupteurs_sont_lisibles_par_tous(): void
+    {
+        config(['astore.features.claims' => true]);
+
+        $this->getJson('/api/features')->assertOk()->assertJsonPath('claims', true);
+    }
 }
+

@@ -30,7 +30,8 @@ class ClaimController extends Controller
 
         $claim = $order->claim()->with(self::RELATIONS)->first();
 
-        return $claim ? new ClaimResource($claim) : response()->json(null);
+        // Pas de réclamation : réponse vide explicite
+        return $claim ? new ClaimResource($claim) : response()->json(['claim' => null]);
     }
 
     public function store(Request $request, Order $order, ImageService $images, PlatformSettings $settings)

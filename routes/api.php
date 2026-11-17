@@ -79,6 +79,7 @@ use App\Http\Controllers\Api\VendorPublicController;
 use App\Http\Controllers\Api\WalletController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
+use App\Services\PlatformSettings;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -107,6 +108,8 @@ Route::get('/products/{product}', [ProductController::class, 'show']);
 Route::get('/products/{product}/reviews', [ProductReviewController::class, 'index']);
 Route::get('/vendors/{user}', [VendorPublicController::class, 'show']);
 // Route::get('/vendors', [VendorPublicController::class, 'index']);
+
+Route::get('/features', fn (PlatformSettings $s) => response()->json($s->all()['features'] ?? []));
 
 // --- 1.3 Accueil personnalisé public ---
 // (recommandations "Pour vous" si connecté, sinon populaires)
@@ -243,8 +246,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/reports/sales', [ReportController::class, 'sales'])
             ->middleware('throttle:10,1,sales-report');
 
-        Route::get('/vendor/claims', [ClaimController::class, 'vendorIndex']);
-        Route::post('/vendor/claims/{claim}/respond', [ClaimController::class, 'vendorRespond']);
+        Route::get('claims', [ClaimController::class, 'vendorIndex']);
+        Route::post('claims/{claim}/respond', [ClaimController::class, 'vendorRespond']);
     });
 
     /*
@@ -354,8 +357,8 @@ Route::middleware('auth:sanctum')->group(function () {
         // --- 5.11 Publication des documents légaux ---
         Route::post('/legal', [LegalController::class, 'publish']);
 
-        Route::get('/admin/claims', [ClaimController::class, 'adminIndex']);
-        Route::post('/admin/claims/{claim}/resolve', [ClaimController::class, 'resolve']);
+        Route::get('claims', [ClaimController::class, 'adminIndex']);
+        Route::post('claims/{claim}/resolve', [ClaimController::class, 'resolve']);
     });
 
     /*
