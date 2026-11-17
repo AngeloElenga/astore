@@ -71,4 +71,18 @@ return [
         'fallback'      => true,         // si WhatsApp refuse le message, SMS automatique
         'daily_sms_cap' => 500,          // au-delà, plus aucun SMS ce jour-là (anti-fraude)
     ],
+
+    'features' => [
+        'claims'               => false,  // Signaler un problème
+        'promo_codes'          => false,  // Codes promo
+        'map_picker'           => true,   // Adresse placée sur une carte
+        'storefront'           => true,   // Vitrine enrichie des boutiques
+        'realtime'             => false,  // Temps réel (Reverb)
+        'sound'                => true,   // Son des nouvelles commandes
+        'login_google'         => false,  // Connexion avec Google
+        'login_apple'          => false,  // Connexion avec Apple
+        'ai_product_assistant' => false,  // IA : rédaction des fiches produit
+        'ai_search'            => false,  // IA : recherche tolérante aux fautes
+        'ai_moderation'        => false,  // IA : aide à la modération
+    ],
 ];

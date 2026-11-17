@@ -15,6 +15,7 @@ use App\Services\PhoneVerificationService;
 use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -70,6 +71,14 @@ class AuthController extends Controller
 
         if (! $user->is_active) {
             return response()->json(['message' => 'Ce compte est désactivé.'], 403);
+        }
+
+        // Double authentification : pas de token tant que le code n'est pas donné
+        if ($user->two_factor_confirmed_at) {
+            return response()->json([
+                'twoFactorRequired' => true,
+                'challenge'         => Crypt::encryptString(json_encode(['id' => $user->id, 'exp' => now()->addMinutes(5)->timestamp])),
+            ]);
         }
 
         return response()->json([

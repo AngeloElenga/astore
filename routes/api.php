@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Api\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Api\Admin\SettingsController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CheckoutController;
@@ -67,6 +68,7 @@ use App\Http\Controllers\Api\RatingController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\StockAlertController;
+use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Controllers\Api\Vendor\OrderController as VendorOrderController;
 use App\Http\Controllers\Api\Vendor\ProductController as VendorProductController;
 use App\Http\Controllers\Api\Vendor\ProductImageController;
@@ -77,7 +79,6 @@ use App\Http\Controllers\Api\WalletController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\Admin\UserController;
 
 /*
 |==========================================================================
@@ -95,6 +96,7 @@ Route::post('/auth/forgot-password', [PasswordController::class, 'forgot'])->mid
 Route::post('/auth/reset-password', [PasswordController::class, 'reset'])->middleware('throttle:10,1,reset');
 Route::post('/auth/otp/request', [AuthController::class, 'requestLoginCode'])->middleware('throttle:10,1,otp-request');
 Route::post('/auth/otp/login', [AuthController::class, 'loginWithCode'])->middleware('throttle:10,1,otp-login');
+Route::post('/auth/2fa', [TwoFactorController::class, 'challenge'])->middleware('throttle:5,1,two-factor');
 
 // --- 1.2 Catalogue (lecture seule) ---
 Route::get('/categories', [CategoryController::class, 'index']);
@@ -153,6 +155,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/me/phone/verify', [PhoneVerificationController::class, 'verify'])
         ->middleware('throttle:10,1,phone-verify');
     Route::patch('/me/phone', [PhoneVerificationController::class, 'update']);
+
+    // Directement dans auth:sanctum (pas dans le groupe admin : il faut pouvoir l'activer)
+    Route::post('/me/2fa/setup', [TwoFactorController::class, 'setup'])->middleware('throttle:5,1,two-factor-setup');
+    Route::post('/me/2fa/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1,two-factor-confirm');
+    Route::delete('/me/2fa', [TwoFactorController::class, 'disable']);
 
     Route::post('/me/email/verification', [EmailVerificationController::class, 'send']);
     Route::post('/me/email/verify', [EmailVerificationController::class, 'verify'])->middleware('throttle:10,1,email-verify');

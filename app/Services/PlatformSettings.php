@@ -6,7 +6,7 @@ use App\Models\Setting;
 
 class PlatformSettings
 {
-    private const KEYS = ['fees', 'fx', 'payment', 'cash', 'payout', 'driver', 'reviews', 'history', 'delivery', 'routing', 'otp'];
+    private const KEYS = ['fees', 'fx', 'payment', 'cash', 'delivery', 'payout', 'driver', 'reviews', 'history', 'routing', 'otp', 'features'];
 
     /** Valeurs par défaut (config) recouvertes par celles enregistrées en base. */
     public function all(): array

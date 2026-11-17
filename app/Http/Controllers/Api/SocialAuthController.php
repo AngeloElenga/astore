@@ -126,6 +126,8 @@ class SocialAuthController extends Controller
     {
         abort_unless($user->is_active, 403, 'Ce compte est désactivé.');
 
+        abort_if($user->isAdmin(), 403, 'Les administrateurs se connectent avec leur mot de passe et leur code.');
+
         return response()->json([
             'user'  => new UserResource($user->load(['vendorProfile', 'driverProfile'])),
             'token' => $user->createToken('auth_token')->plainTextToken,

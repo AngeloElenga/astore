@@ -39,6 +39,7 @@ class UserResource extends JsonResource
             ),
             'avatar' => $this->avatar ? Storage::disk('public')->url($this->avatar) : null,
             'isValidated'   => (bool) ($this->vendorProfile?->is_validated ?? $this->driverProfile?->is_validated ?? false),
+            'twoFactorEnabled' => $this->two_factor_confirmed_at !== null,
         ];
     }
 }

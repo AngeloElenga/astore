@@ -71,6 +71,8 @@ class UpdateSettingsRequest extends FormRequest
             'delivery.max_distance_km'        => ['sometimes', 'numeric', 'min:1', 'max:200'],
             'delivery.driver_radius_km'       => ['sometimes', 'numeric', 'min:1', 'max:100'],
             'payout.hold_hours'               => ['sometimes', 'integer', 'min:0', 'max:168'],
+            'features'   => ['sometimes', 'array'],
+            'features.*' => ['boolean'],
         ];
     }
 }
