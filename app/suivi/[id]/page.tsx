@@ -421,7 +421,7 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
 
             {order.paymentStatus !== "unpaid" && (
               <a href={fileUrl(`/orders/${order.id}/receipt`)} download>
-                <Button variant="outline" className="w-full gap-2 bg-transparent">
+                <Button variant="outline" className="w-full gap-2 bg-transparent mb-4">
                   <Download className="h-4 w-4" />Télécharger le reçu
                 </Button>
               </a>

@@ -26,7 +26,9 @@ export function ClaimBox({ orderId }: { orderId: number }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    api.get<Claim | null>(`/orders/${orderId}/claim`).then(setClaim).catch(() => setClaim(null))
+    api.get<Partial<Claim> | null>(`/orders/${orderId}/claim`)
+      .then((data) => setClaim(data && typeof data.id === 'number' ? (data as Claim) : null))
+      .catch(() => setClaim(null))
   }, [orderId])
 
   if (claim === undefined) return null

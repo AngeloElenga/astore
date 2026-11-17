@@ -42,7 +42,7 @@ export default function VendorClaimsPage() {
       )}
       <div className="space-y-4">
         {claims?.map((claim) => {
-          const status = CLAIM_STATUS[claim.status]
+          const status = CLAIM_STATUS[claim.status] ?? { label: claim.status, className: "bg-muted" }
           return (
             <Card key={claim.id}>
               <CardContent className="space-y-3 p-5 text-sm">
