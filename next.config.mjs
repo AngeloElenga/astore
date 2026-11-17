@@ -18,7 +18,7 @@ const nextConfig = {
     "192.168.1.167",
     "localhost",
     "127.0.0.1",
-    "safely-cotton-horizontal-both.trycloudflare.com",
+    "download-showed-belief-resolution.trycloudflare.com",
   ],
 
   async rewrites() {
@@ -37,3 +37,4 @@ const nextConfig = {
 }
 
 export default nextConfig
+

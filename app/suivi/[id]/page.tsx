@@ -2,9 +2,10 @@
 
 import { use, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   AlertTriangle, CheckCircle2, ChevronLeft, Clock, Download, KeyRound, Loader2, MapPin, Navigation, Package,
-  Phone, Store, Truck, User, XCircle, RotateCcw
+  Phone, Store, Truck, User, XCircle, RotateCcw,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Header } from "@/components/layout/header"
@@ -23,9 +24,9 @@ import type { Order, OrderStatus, Product } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS, PAYMENT_STATUS, TRAFFIC, formatDateTime, formatTime } from "@/lib/labels"
 import { SupportLink } from "@/components/layout/support-link"
-import { redirect, useRouter } from "next/navigation"
 import { useCart } from "@/components/providers/cart-provider"
 import { MapEmbed } from "@/components/maps/map-embed"
+import { ClaimBox } from "@/components/claims/claim-box"
 
 const STEPS: { key: OrderStatus; label: string; icon: typeof Clock; hint: string }[] = [
   { key: "en_attente", label: "Commande reçue", icon: Clock, hint: "En attente de la boutique" },
@@ -38,9 +39,14 @@ const STEPS: { key: OrderStatus; label: string; icon: typeof Clock; hint: string
 
 export default function TrackingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
+
+  // ⚠️ TOUS les hooks en haut, avant tout return conditionnel
+  const router = useRouter()
+  const { addMany } = useCart()
   const [order, setOrder] = useState<Order | null>(null)
   const [missing, setMissing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [reordering, setReordering] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -52,11 +58,9 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
 
   const finished = order?.status === "livree" || order?.status === "annulee"
 
-  // Rafraîchissement toutes les 10 secondes tant que la commande avance
   useEffect(() => {
     load()
     if (finished) return
-
     const timer = setInterval(load, 10000)
     return () => clearInterval(timer)
   }, [load, finished])
@@ -73,22 +77,6 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
     }
   }
 
-  if (missing) {
-    return (
-      <Page>
-        <div className="py-16 text-center">
-          <h1 className="text-2xl font-bold text-foreground">Commande introuvable</h1>
-          <p className="mt-2 text-muted-foreground">Cette commande n'existe pas ou n'est pas la vôtre.</p>
-          <Link href="/compte/commandes"><Button className="mt-4">Voir mes commandes</Button></Link>
-        </div>
-      </Page>
-    )
-  }
-
-  const router = useRouter()
-  const { addMany } = useCart()
-  const [reordering, setReordering] = useState(false)
-
   async function reorder() {
     const items = order?.items ?? []
     if (items.length === 0) return
@@ -97,7 +85,6 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
     const results = await Promise.allSettled(items.map((item) => api.get<Product>(`/products/${item.productId}`)))
     setReordering(false)
 
-    // On ne garde que les produits encore en vente et en stock
     const available = results.flatMap((result, index) =>
       result.status === "fulfilled" && result.value.stock > 0
         ? [{ product: result.value, quantity: items[index].quantity }]
@@ -111,11 +98,26 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
 
     addMany(available)
 
-    const missing = items.length - available.length
-    toast.success(missing > 0
-      ? `${available.length} produit(s) ajouté(s) au panier, ${missing} indisponible(s).`
-      : "Produits ajoutés au panier.")
+    const missingCount = items.length - available.length
+    toast.success(
+      missingCount > 0
+        ? `${available.length} produit(s) ajouté(s) au panier, ${missingCount} indisponible(s).`
+        : "Produits ajoutés au panier.",
+    )
     router.push("/panier")
+  }
+
+  // Maintenant on peut faire les returns conditionnels
+  if (missing) {
+    return (
+      <Page>
+        <div className="py-16 text-center">
+          <h1 className="text-2xl font-bold text-foreground">Commande introuvable</h1>
+          <p className="mt-2 text-muted-foreground">Cette commande n'existe pas ou n'est pas la vôtre.</p>
+          <Link href="/compte/commandes"><Button className="mt-4">Voir mes commandes</Button></Link>
+        </div>
+      </Page>
+    )
   }
 
   if (!order) {
@@ -123,7 +125,8 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
   }
 
   const currentIndex = STEPS.findIndex((s) => s.key === order.status)
-  const reachedAt = (status: OrderStatus) => [...(order.statusHistory ?? [])].reverse().find((h) => h.status === status)?.at
+  const reachedAt = (status: OrderStatus) =>
+    [...(order.statusHistory ?? [])].reverse().find((h) => h.status === status)?.at
   const cancelNote = [...(order.statusHistory ?? [])].reverse().find((h) => h.status === "annulee")?.note
   const delivery = order.delivery
   const position = delivery?.currentLocation
@@ -131,10 +134,16 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
   const payCurrency = order.paymentCurrency ?? order.currency
   const canCancel = order.status === "en_attente" && order.paymentStatus !== "unpaid"
 
+  // Adresse de livraison : on peut afficher l'itinéraire livreur → client
+  const dest = order.deliveryAddress.location
+
   return (
     <Page>
       <nav className="mb-6">
-        <Link href="/compte/commandes" className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground">
+        <Link
+          href="/compte/commandes"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
           <ChevronLeft className="h-4 w-4" />
           Retour aux commandes
         </Link>
@@ -148,9 +157,14 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle className="text-xl">Commande {order.orderNumber}</CardTitle>
-                  <p className="mt-1 text-sm text-muted-foreground">Passée le {formatDateTime(order.createdAt)} · {order.vendor?.name}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Passée le {formatDateTime(order.createdAt)} · {order.vendor?.name}
+                  </p>
                 </div>
-                <Badge variant={order.status === "annulee" ? "destructive" : "default"} className="self-start sm:self-auto">
+                <Badge
+                  variant={order.status === "annulee" ? "destructive" : "default"}
+                  className="self-start sm:self-auto"
+                >
                   {ORDER_STATUS[order.status]}
                 </Badge>
               </div>
@@ -166,7 +180,9 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                   <p className="font-medium text-foreground">Cette commande a été annulée.</p>
                   {cancelNote && <p className="mt-1 text-muted-foreground">Motif : {cancelNote}</p>}
                   {order.paymentStatus === "refunded" && (
-                    <p className="mt-1 text-muted-foreground">Le remboursement a été envoyé sur votre mobile money.</p>
+                    <p className="mt-1 text-muted-foreground">
+                      Le remboursement a été envoyé sur votre mobile money.
+                    </p>
                   )}
                 </div>
               </CardContent>
@@ -177,7 +193,10 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
           {order.deliveryCode && ["acceptee", "en_preparation", "prete", "en_livraison"].includes(order.status) && (
             <Card className="border-primary/40 bg-primary/5">
               <CardContent className="space-y-3 p-6">
-                <p className="flex items-center gap-2 font-medium text-foreground"><KeyRound className="h-5 w-5 text-primary" />Votre code de livraison</p>
+                <p className="flex items-center gap-2 font-medium text-foreground">
+                  <KeyRound className="h-5 w-5 text-primary" />
+                  Votre code de livraison
+                </p>
                 <p className="text-center text-4xl font-bold tracking-[0.4em] text-primary">{order.deliveryCode}</p>
                 <p className="flex items-start gap-2 text-sm text-foreground">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -207,17 +226,25 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
 
                       return (
                         <div key={step.key} className="relative flex gap-4">
-                          <div className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                            done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                          } ${current ? "ring-4 ring-primary/20" : ""}`}>
+                          <div
+                            className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                              done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                            } ${current ? "ring-4 ring-primary/20" : ""}`}
+                          >
                             <Icon className="h-4 w-4" />
                           </div>
                           <div className="flex flex-1 items-start justify-between gap-2 pt-1">
                             <div>
-                              <p className={`font-medium ${done ? "text-foreground" : "text-muted-foreground"}`}>{step.label}</p>
-                              {current && <p className="mt-1 text-sm text-muted-foreground">
-                                {step.key === "en_livraison" && delivery?.status === "arrivee" ? "Votre livreur est arrivé : sortez récupérer votre colis" : step.hint}
-                              </p>}
+                              <p className={`font-medium ${done ? "text-foreground" : "text-muted-foreground"}`}>
+                                {step.label}
+                              </p>
+                              {current && (
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                  {step.key === "en_livraison" && delivery?.status === "arrivee"
+                                    ? "Votre livreur est arrivé : sortez récupérer votre colis"
+                                    : step.hint}
+                                </p>
+                              )}
                             </div>
                             {at && <span className="text-xs text-muted-foreground">{formatTime(at)}</span>}
                           </div>
@@ -234,25 +261,25 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
           {order.status === "en_livraison" && (
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Navigation className="h-5 w-5 text-primary" />Position du livreur</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  <Navigation className="h-5 w-5 text-primary" />
+                  Position du livreur
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {position ? (
                   <>
-                    <MapEmbed latitude={position.latitude} longitude={position.longitude} />
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                      <span>Mise à jour : {position.updatedAt ? formatTime(position.updatedAt) : "—"}</span>
-                      <a
-                        href={`https://www.google.com/maps?q=${position.latitude},${position.longitude}`}
-                        target="_blank" rel="noopener noreferrer"
-                        className="font-medium text-primary hover:underline"
-                      >
-                        Ouvrir dans Google Maps
-                      </a>
-                    </div>
+                    <MapEmbed
+                      latitude={position.latitude}
+                      longitude={position.longitude}
+                      destination={dest ? { lat: dest.latitude, lng: dest.longitude } : undefined}
+                      title="Livreur"
+                    />
                   </>
                 ) : (
-                  <p className="text-sm text-muted-foreground">La position du livreur apparaîtra dès qu'il la partagera.</p>
+                  <p className="text-sm text-muted-foreground">
+                    La position du livreur apparaîtra dès qu'il la partagera.
+                  </p>
                 )}
 
                 <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
@@ -262,7 +289,7 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                       Arrivée estimée : <strong>{formatTime(order.estimatedDelivery)}</strong>
                     </span>
                   )}
-                  {order.traffic.level && (
+                  {order.traffic?.level && (
                     <span className={`rounded-full px-3 py-1 text-xs font-medium ${TRAFFIC[order.traffic.level].className}`}>
                       {TRAFFIC[order.traffic.level].label}
                     </span>
@@ -285,12 +312,16 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                     <p className="font-semibold text-foreground">{order.driver.name}</p>
                     <p className="text-sm text-muted-foreground">
                       {delivery?.driver?.vehicleType ? `À ${delivery.driver.vehicleType}` : "Livreur vérifié"}
-                      {order.driver.rating?.count ? ` · ${order.driver.rating.average?.toFixed(1)} ★` : ""}
+                      {order.driver.rating?.count
+                        ? ` · ${order.driver.rating.average?.toFixed(1)} ★`
+                        : ""}
                     </p>
                   </div>
                   {order.driver.phone && (
                     <a href={`tel:+${order.driver.phone}`}>
-                      <Button variant="outline" size="sm" className="gap-2 bg-transparent"><Phone className="h-4 w-4" />Appeler</Button>
+                      <Button variant="outline" size="sm" className="gap-2 bg-transparent">
+                        <Phone className="h-4 w-4" />Appeler
+                      </Button>
                     </a>
                   )}
                 </div>
@@ -306,7 +337,11 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                   <CardHeader><CardTitle className="text-base">Photo de la remise</CardTitle></CardHeader>
                   <CardContent>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={fileUrl(`/orders/${order.id}/proof-photo`)} alt="Photo de la remise du colis" className="max-h-80 rounded-lg object-contain" />
+                    <img
+                      src={fileUrl(`/orders/${order.id}/proof-photo`)}
+                      alt="Photo de la remise du colis"
+                      className="max-h-80 rounded-lg object-contain"
+                    />
                   </CardContent>
                 </Card>
               )}
@@ -334,12 +369,19 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="text-base">Articles ({order.items?.length ?? 0})</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">Articles ({order.items?.length ?? 0})</CardTitle>
+            </CardHeader>
             <CardContent className="space-y-4">
               {order.items?.map((item) => (
                 <div key={item.id} className="flex justify-between gap-2 text-sm">
                   <div className="min-w-0">
-                    <Link href={`/produits/${item.productId}`} className="line-clamp-1 font-medium text-foreground hover:text-primary">{item.name}</Link>
+                    <Link
+                      href={`/produits/${item.productId}`}
+                      className="line-clamp-1 font-medium text-foreground hover:text-primary"
+                    >
+                      {item.name}
+                    </Link>
                     <p className="text-muted-foreground">Qté : {item.quantity}</p>
                   </div>
                   <p className="shrink-0 font-medium text-foreground">{formatMoney(item.total, order.currency)}</p>
@@ -347,9 +389,18 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
               ))}
               <Separator />
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Sous-total</span><span>{formatMoney(order.subtotal, order.currency)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Livraison</span><span>{formatMoney(order.deliveryFee, order.currency)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Frais de service</span><span>{formatMoney(order.serviceFee, order.currency)}</span></div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Sous-total</span>
+                  <span>{formatMoney(order.subtotal, order.currency)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Livraison</span>
+                  <span>{formatMoney(order.deliveryFee, order.currency)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Frais de service</span>
+                  <span>{formatMoney(order.serviceFee, order.currency)}</span>
+                </div>
               </div>
               <Separator />
               <div className="flex justify-between font-semibold">
@@ -363,19 +414,29 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
           {/* Actions */}
           <div className="space-y-2">
             {order.paymentStatus === "unpaid" && order.status === "en_attente" && (
-              <Link href={`/commander/paiement/${order.checkoutId}`}><Button className="w-full">Finaliser le paiement</Button></Link>
+              <Link href={`/commander/paiement/${order.checkoutId}`}>
+                <Button className="w-full">Finaliser le paiement</Button>
+              </Link>
             )}
 
             {order.paymentStatus !== "unpaid" && (
               <a href={fileUrl(`/orders/${order.id}/receipt`)} download>
-                <Button variant="outline" className="w-full gap-2 bg-transparent"><Download className="h-4 w-4" />Télécharger le reçu</Button>
+                <Button variant="outline" className="w-full gap-2 bg-transparent">
+                  <Download className="h-4 w-4" />Télécharger le reçu
+                </Button>
               </a>
             )}
 
             {canCancel && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="ghost" className="w-full text-destructive hover:text-destructive" disabled={cancelling}>Annuler la commande</Button>
+                  <Button
+                    variant="ghost"
+                    className="w-full text-destructive hover:text-destructive"
+                    disabled={cancelling}
+                  >
+                    Annuler la commande
+                  </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
@@ -391,14 +452,17 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                 </AlertDialogContent>
               </AlertDialog>
             )}
-          </div>
 
-          {(order.status === "livree" || order.status === "annulee") && (
-            <Button className="w-full gap-2" onClick={reorder} disabled={reordering}>
-              <RotateCcw className="h-4 w-4" />
-              {reordering ? "Un instant…" : "Commander à nouveau"}
-            </Button>
-          )}
+            {/* Réclamation : uniquement pour une commande livrée */}
+            {order.status === "livree" && <ClaimBox orderId={order.id} />}
+
+            {(order.status === "livree" || order.status === "annulee") && (
+              <Button className="w-full gap-2" onClick={reorder} disabled={reordering}>
+                <RotateCcw className="h-4 w-4" />
+                {reordering ? "Un instant…" : "Commander à nouveau"}
+              </Button>
+            )}
+          </div>
 
           <SupportLink message={`Bonjour AStore, j'ai besoin d'aide pour la commande ${order.orderNumber}.`} />
         </div>

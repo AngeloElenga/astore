@@ -76,6 +76,7 @@ export const SETTINGS_SECTIONS: { id: string; title: string; fields: SettingFiel
       { path: 'reviews.alert_min_count', label: 'À partir de combien d’avis', type: 'number' },
       { path: 'history.retention_days', label: 'Conservation de l’historique de navigation', unit: 'jours', type: 'number' },
       { path: 'history.proof_photo_days', label: 'Conservation des photos de remise', unit: 'jours', type: 'number' },
+      { path: 'claims.window_days', label: 'Délai pour signaler un problème', unit: 'jours', type: 'number' }
     ],
   },
   {

@@ -362,3 +362,22 @@ export interface AdminFinance {
 export type AdminPayout = Payout & { recipient: string | null; orderId: number | null }
 
 export interface PaymentToReview { id: string; reason: string | null; amount: number; currency: Currency; clientId: number | null; createdAt: string }
+
+export type ClaimReason = 'damaged' | 'missing_item' | 'wrong_item' | 'not_received' | 'other'
+
+export interface Claim {
+  id: number
+  orderId: number
+  orderNumber: string | null
+  status: 'open' | 'resolved' | 'rejected'
+  reason: ClaimReason
+  description: string
+  photos: string[]
+  client?: { id: number; name: string }
+  vendor?: { id: number; name: string }
+  vendorResponse: string | null
+  vendorRespondedAt: string | null
+  adminResponse: string | null
+  resolvedAt: string | null
+  createdAt: string
+}

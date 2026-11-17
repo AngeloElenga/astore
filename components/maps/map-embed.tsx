@@ -1,32 +1,117 @@
 "use client";
 
-import React from "react";
-import { APIProvider, Map, Marker, useMap } from "@vis.gl/react-google-maps";
+import React, { useEffect, useRef, useState } from "react";
+import { APIProvider, Map, Marker, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 
-// Sous-composant pour gérer l'affichage du trafic en temps réel
+/* -------------------------------------------------------------------------- */
+/*  1. Trafic en temps réel                                                   */
+/* -------------------------------------------------------------------------- */
 function TrafficLayerManager({ show }: { show: boolean }) {
   const map = useMap();
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!map) return;
-
-    // `google.maps` est typé grâce à @types/google.maps
-    const trafficLayer = new google.maps.TrafficLayer();
-
-    if (show) {
-      trafficLayer.setMap(map);
-    } else {
-      trafficLayer.setMap(null);
-    }
-
-    return () => {
-      trafficLayer.setMap(null);
-    };
+    const layer = new google.maps.TrafficLayer();
+    layer.setMap(show ? map : null);
+    return () => layer.setMap(null);
   }, [map, show]);
 
   return null;
 }
 
+/* -------------------------------------------------------------------------- */
+/*  2. Itinéraire (Directions API)                                            */
+/* -------------------------------------------------------------------------- */
+function DirectionsLayer({
+  origin,
+  destination,
+  showRoute,
+}: {
+  origin: { lat: number; lng: number };
+  destination: { lat: number; lng: number };
+  showRoute: boolean;
+}) {
+  const map = useMap();
+  const routesLib = useMapsLibrary("routes");
+  const [routeInfo, setRouteInfo] = useState<{ distance: string; duration: string } | null>(null);
+  const rendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
+
+  useEffect(() => {
+    if (!routesLib || !map) return;
+
+    // Nettoyage de l'ancien tracé
+    if (rendererRef.current) {
+      rendererRef.current.setMap(null);
+      rendererRef.current = null;
+    }
+
+    if (!showRoute) {
+      setRouteInfo(null);
+      return;
+    }
+
+    const service = new routesLib.DirectionsService();
+    const renderer = new routesLib.DirectionsRenderer({
+      map,
+      suppressMarkers: false,
+      polylineOptions: {
+        strokeColor: "#4285F4", // bleu Google Maps
+        strokeWeight: 5,
+        strokeOpacity: 0.85,
+      },
+    });
+    rendererRef.current = renderer;
+
+    service.route(
+      {
+        origin,
+        destination,
+        travelMode: google.maps.TravelMode.DRIVING,
+      },
+      (result, status) => {
+        if (status === "OK" && result) {
+          renderer.setDirections(result);
+          const leg = result.routes[0]?.legs[0];
+          if (leg) {
+            setRouteInfo({
+              distance: leg.distance?.text ?? "",
+              duration: leg.duration?.text ?? "",
+            });
+          }
+        } else {
+          console.error("Directions error:", status);
+          if (status === "REQUEST_DENIED") {
+            console.error(
+              "→ Active l'API Directions dans Google Cloud Console " +
+                "(APIs & Services → Library → Directions API).",
+            );
+          }
+        }
+      },
+    );
+
+    return () => {
+      if (rendererRef.current) {
+        rendererRef.current.setMap(null);
+        rendererRef.current = null;
+      }
+    };
+  }, [routesLib, map, origin.lat, origin.lng, destination.lat, destination.lng, showRoute]);
+
+  if (!routeInfo) return null;
+
+  return (
+    <div className="absolute bottom-3 left-3 rounded-md bg-background/90 px-3 py-2 text-sm shadow">
+      <p>
+        <strong>{routeInfo.distance}</strong> · {routeInfo.duration}
+      </p>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  3. Composant principal                                                    */
+/* -------------------------------------------------------------------------- */
 interface MapEmbedProps {
   latitude: number;
   longitude: number;
@@ -34,6 +119,10 @@ interface MapEmbedProps {
   className?: string;
   zoom?: number;
   showTraffic?: boolean;
+  /** Si fourni, trace l'itinéraire entre (latitude, longitude) et ce point. */
+  destination?: { lat: number; lng: number };
+  /** Affiche ou masque l'itinéraire (par défaut : true si destination fournie). */
+  showRoute?: boolean;
 }
 
 export function MapEmbed({
@@ -43,9 +132,12 @@ export function MapEmbed({
   className = "",
   zoom = 15,
   showTraffic = true,
+  destination,
+  showRoute,
 }: MapEmbedProps) {
-  const position = { lat: latitude, lng: longitude };
+  const origin = { lat: latitude, lng: longitude };
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
+  const shouldShowRoute = showRoute ?? Boolean(destination);
 
   if (!apiKey) {
     return (
@@ -65,17 +157,29 @@ export function MapEmbed({
     >
       <APIProvider apiKey={apiKey}>
         <Map
-          defaultCenter={position}
+          defaultCenter={origin}
           defaultZoom={zoom}
           gestureHandling="greedy"
           disableDefaultUI={false}
           style={{ width: "100%", height: "350px" }}
         >
-          {/* Marqueur positionné sur la carte */}
-          <Marker position={position} title={title} />
+          {/* Marqueur d'origine */}
+          <Marker position={origin} title={title} />
 
-          {/* Affichage du trafic routier en temps réel */}
+          {/* Marqueur de destination (si fourni) */}
+          {destination && <Marker position={destination} title="Destination" />}
+
+          {/* Trafic en temps réel */}
           <TrafficLayerManager show={showTraffic} />
+
+          {/* Itinéraire bleu */}
+          {destination && shouldShowRoute && (
+            <DirectionsLayer
+              origin={origin}
+              destination={destination}
+              showRoute={shouldShowRoute}
+            />
+          )}
         </Map>
       </APIProvider>
     </div>

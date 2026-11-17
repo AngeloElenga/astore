@@ -309,6 +309,7 @@ export default function ActiveDeliveryPage() {
             {target ? (
               <>
                 <MapEmbed latitude={target.latitude} longitude={target.longitude} title="Destination" />
+                
                 <Button variant="outline" className="w-full gap-2 bg-transparent" asChild>
                   <a href={directionsUrl(target)} target="_blank" rel="noopener noreferrer"><Navigation className="h-4 w-4" />Itinéraire dans Google Maps</a>
                 </Button>

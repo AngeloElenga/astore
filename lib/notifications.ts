@@ -1,6 +1,10 @@
 import type { AppNotification, UserRole } from '@/lib/api-types'
 
 export function notificationLink(notification: AppNotification, role: UserRole): string | null {
+  if (notification.type.startsWith('claim.')) {
+    if (role === 'admin') return '/admin/reclamations'
+    if (role === 'vendeur') return '/vendeur/reclamations'
+  }
   const data = notification.data ?? {}
   const orderId = data.orderId as number | undefined
   const productId = data.productId as number | undefined

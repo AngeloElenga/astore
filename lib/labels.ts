@@ -106,3 +106,17 @@ export const MONEY_KIND: Record<string, string> = {
   cash_collected: 'Espèces encaissées',
   cash_remitted: 'Espèces reversées',
 }
+
+export const CLAIM_REASON: Record<string, string> = {
+  damaged: 'Colis abîmé',
+  missing_item: 'Article manquant',
+  wrong_item: 'Mauvais article',
+  not_received: 'Pas reçu',
+  other: 'Autre problème',
+}
+
+export const CLAIM_STATUS: Record<string, { label: string; className: string }> = {
+  open: { label: 'En cours d’examen', className: 'bg-amber-100 text-amber-900' },
+  resolved: { label: 'Fondée', className: 'bg-green-100 text-green-800' },
+  rejected: { label: 'Non fondée', className: 'bg-muted text-muted-foreground' },
+}

@@ -104,7 +104,11 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
                     <p className="text-lg font-semibold">{vendor.businessName}</p>
                     {vendor.businessDescription && <p className="text-muted-foreground">{vendor.businessDescription}</p>}
                     <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />{[vendor.businessAddress.street, vendor.businessAddress.district, vendor.businessAddress.city].filter(Boolean).join(", ")}</p>
-                    {vendor.businessAddress.location && <MapEmbed latitude={vendor.businessAddress.location.latitude} longitude={vendor.businessAddress.location.longitude} title="Position de la boutique" className="h-56" />}
+                    {vendor.businessAddress.location && 
+                      <MapEmbed 
+                        latitude={vendor.businessAddress.location.latitude} 
+                        longitude={vendor.businessAddress.location.longitude} 
+                        title="Position de la boutique" className="h-56" />}
                     <Button variant="outline" size="sm" className="bg-transparent" asChild><Link href={`/vendeurs/${user.id}`} target="_blank">Voir la page publique</Link></Button>
                   </>
                 )}
