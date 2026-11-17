@@ -27,9 +27,16 @@ class PromoCodeTest extends TestCase
     private function basket(): array
     {
         $vendor  = $this->makeVendor();
-        $product = $this->makeProduct($vendor, ['price' => 100, 'currency' => 'USD', 'stock' => 10]);
+        $product = $this->makeProduct($vendor, 100, Currency::Usd, 10);
         [$client] = $this->makeClient();
-        $address = $this->makeAddress($client);
+        $address = $client->addresses()->create([
+            'label'     => 'Domicile',
+            'street'    => 'Avenue de test 1',
+            'city'      => 'Kinshasa',
+            'country'   => 'RDC',
+            'latitude'  => -4.33,
+            'longitude' => 15.31,
+        ]);
 
         return [$vendor, $product, $client, $address];
     }

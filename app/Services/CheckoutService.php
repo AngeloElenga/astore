@@ -125,8 +125,7 @@ class CheckoutService
             $this->assertCashAllowed($client, $method, $payIn, $drafts, $settings['cash']);
 
             $isCash = $method === PaymentMethod::Cash;
-
-            $checkout = Checkout::create([
+                $checkout = Checkout::create([
                 'client_id'         => $client->id,
                 'payment_method'    => $method,
                 'payment_currency'  => $payIn,
@@ -135,7 +134,9 @@ class CheckoutService
                 'subtotal'          => $this->money($basketSubtotal),
                 'delivery_fee'      => $this->money($basketDelivery),
                 'client_fee'        => $this->money($clientFee),
-                'total'             => $this->money($basketSubtotal + $basketDelivery + $clientFee),
+                'promo_code_id'     => $promo?->id,                                                              // ← ajouté
+                'discount_amount'   => $this->money($basketDiscount),                                            // ← ajouté
+                'total'             => $this->money($basketSubtotal + $basketDelivery + $clientFee - $basketDiscount), // ← remplacé
                 'status'            => $isCash ? CheckoutStatus::CashDue : CheckoutStatus::PendingPayment,
                 'expires_at'        => $isCash ? null : now()->addMinutes((int) $settings['payment']['pending_minutes']),
             ]);
@@ -144,6 +145,12 @@ class CheckoutService
 
             foreach ($drafts as $d) {
                 $orders[] = $this->createOrder($checkout, $client, $address, $d, $quantities, $payIn, $needsRate ? $rateValue : null, $isCash, $notes, $promo, $basketDiscount, $basketSubtotal, $basketDelivery, $clientFee);
+            }
+
+            // Garde-fou : le panier doit valoir exactement la somme de ses commandes
+            $ordersTotal = (int) collect($orders)->sum(fn (Order $o) => $this->cents($o->charge_amount));
+            if ($ordersTotal !== $this->cents($checkout->total)) {
+                throw new \RuntimeException("Total du panier incohérent ({$checkout->total} contre " . $this->money($ordersTotal) . ').');
             }
 
             // Une commande en espèces est tout de suite actionnable : le vendeur est prévenu sans attendre un paiement

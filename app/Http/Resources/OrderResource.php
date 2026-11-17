@@ -119,6 +119,9 @@ class OrderResource extends JsonResource
             'vendorNet' => $this->when($this->seenByStaff($request), (float) $this->subtotal
                 - ($this->discount_funded_by === 'vendor' ? (float) $this->discount_amount : 0)
                 - (float) $this->commission_amount),
+            
+            'discountAmount'   => (float) $this->discount_amount,
+            'discountFundedBy' => $this->discount_funded_by,
 
             'refundedAmount' => (float) $this->refunded_amount,
 

@@ -26,6 +26,8 @@ class CheckoutResource extends JsonResource
             'subtotal'        => (float) $this->subtotal,
             'deliveryFee'     => (float) $this->delivery_fee,
             'clientFee'       => (float) $this->client_fee,
+            'discount'        => (float) $this->discount_amount,
+            'promoCode'       => $this->promoCode?->code,
             'total'           => (float) $this->total,
             'expiresAt'       => $this->expires_at?->toIso8601String(),
             'paidAt'          => $this->paid_at?->toIso8601String(),
@@ -36,8 +38,6 @@ class CheckoutResource extends JsonResource
                 'failureReason' => $payment->failure_reason,
             ] : null,
             'orders'          => OrderResource::collection($this->whenLoaded('orders')),
-            'discount'        => (float) $this->discount_amount,
-            'promoCode'       => $this->promoCode?->code,
         ];
     }
 }

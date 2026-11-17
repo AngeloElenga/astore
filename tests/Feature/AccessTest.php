@@ -72,4 +72,4 @@ class AccessTest extends TestCase
         $this->getJson('/api/features')->assertOk()->assertJsonPath('claims', true);
     }
 }
-
+ 
