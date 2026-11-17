@@ -17,7 +17,7 @@ class FavoriteController extends Controller
     {
         $products = $request->user()->favorites()
             ->purchasable()
-            ->with(['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name', 'images'])
+            ->with(['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images'])
             ->orderByPivot('created_at', 'desc')
             ->orderByDesc('products.id')
             ->paginate(12);

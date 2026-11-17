@@ -126,7 +126,7 @@ class CheckoutService
                 }
             }
 
-            return $checkout->load(['orders.items', 'orders.vendor:id,name,rating_average,rating_count', 'orders.vendor.vendorProfile:id,user_id,business_name', 'payments']);
+            return $checkout->load(['orders.items', 'orders.vendor:id,name,rating_average,rating_count', 'orders.vendor.vendorProfile:id,user_id,business_name,street,district,city', 'payments']);
         });
     }
 

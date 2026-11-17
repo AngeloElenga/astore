@@ -73,6 +73,8 @@ class UpdateSettingsRequest extends FormRequest
             'payout.hold_hours'               => ['sometimes', 'integer', 'min:0', 'max:168'],
             'features'   => ['sometimes', 'array'],
             'features.*' => ['boolean'],
+            'claims'             => ['sometimes', 'array'],
+            'claims.window_days' => ['sometimes', 'integer', 'min:1', 'max:30'],
         ];
     }
 }

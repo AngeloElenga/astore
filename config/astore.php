@@ -85,4 +85,8 @@ return [
         'ai_search'            => false,  // IA : recherche tolérante aux fautes
         'ai_moderation'        => false,  // IA : aide à la modération
     ],
+
+    'claims' => [
+        'window_days' => 3,   // délai pour réclamer après la livraison
+    ],
 ];

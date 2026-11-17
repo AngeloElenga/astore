@@ -17,7 +17,7 @@ use App\Http\Requests\Client\QuoteCheckoutRequest;
 
 class CheckoutController extends Controller
 {
-    private const RELATIONS = ['orders.items', 'orders.vendor:id,name,rating_average,rating_count', 'orders.vendor.vendorProfile:id,user_id,business_name', 'payments'];
+    private const RELATIONS = ['orders.items', 'orders.vendor:id,name,rating_average,rating_count', 'orders.vendor.vendorProfile:id,user_id,business_name,street,district,city', 'payments'];
 
     public function store(StoreCheckoutRequest $request, CheckoutService $checkouts, PaymentService $payments)
     {
@@ -87,7 +87,7 @@ class CheckoutController extends Controller
             $data = (new CheckoutResource($checkout->load([
                 'orders.items',
                 'orders.vendor:id,name',
-                'orders.vendor.vendorProfile:id,user_id,business_name',
+                'orders.vendor.vendorProfile:id,user_id,business_name,street,district,city',
             ])))->resolve($request);
         } finally {
             // Annule commandes, réservation de stock et notifications : rien ne sort de ce calcul

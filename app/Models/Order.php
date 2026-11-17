@@ -97,4 +97,9 @@ class Order extends Model
     {
         return $this->hasOne(Delivery::class);
     }
+
+    public function claim(): HasOne
+    {
+        return $this->hasOne(Claim::class);
+    }
 }

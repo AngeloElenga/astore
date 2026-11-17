@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CheckoutController;
+use App\Http\Controllers\Api\ClaimController;
 use App\Http\Controllers\Api\Dev\PaymentSimulatorController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
@@ -191,6 +192,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders/{order}/receipt', [OrderDocumentController::class, 'receipt']);
     Route::get('/orders/{order}/proof-photo', [OrderDocumentController::class, 'proofPhoto']);
 
+    // Directement dans auth:sanctum (client, boutique et admin)
+    Route::get('/claims/{claim}/photos/{index}', [\App\Http\Controllers\Api\ClaimController::class, 'photo'])->whereNumber('index');
+
     /*
     |======================================================================
     | 3. ESPACE VENDEUR
@@ -238,6 +242,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/reports/sales', [ReportController::class, 'sales'])
             ->middleware('throttle:10,1,sales-report');
+
+        Route::get('/vendor/claims', [ClaimController::class, 'vendorIndex']);
+        Route::post('/vendor/claims/{claim}/respond', [ClaimController::class, 'vendorRespond']);
     });
 
     /*
@@ -271,6 +278,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me/stock-alerts/ids', [StockAlertController::class, 'ids']);
         Route::put('/products/{product}/stock-alert', [StockAlertController::class, 'store']);
         Route::delete('/products/{productId}/stock-alert', [StockAlertController::class, 'destroy'])->whereNumber('productId');
+
+        Route::get('/orders/{order}/claim', [\App\Http\Controllers\Api\ClaimController::class, 'show']);
+        Route::post('/orders/{order}/claims', [\App\Http\Controllers\Api\ClaimController::class, 'store'])
+            ->middleware(['feature:claims', 'throttle:5,1,claims']);
     });
 
     /*
@@ -342,6 +353,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // --- 5.11 Publication des documents légaux ---
         Route::post('/legal', [LegalController::class, 'publish']);
+
+        Route::get('/admin/claims', [ClaimController::class, 'adminIndex']);
+        Route::post('/admin/claims/{claim}/resolve', [ClaimController::class, 'resolve']);
     });
 
     /*

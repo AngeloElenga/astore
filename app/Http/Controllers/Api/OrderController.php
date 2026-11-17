@@ -17,7 +17,7 @@ class OrderController extends Controller
     public function index(Request $request)
     {
         $orders = $request->user()->orders()
-            ->with(['items', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name'])
+            ->with(['items', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city'])
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->latest()
             ->paginate(10);
@@ -46,7 +46,7 @@ class OrderController extends Controller
         $this->authorize('view', $order);
 
         return new OrderResource($order->load([
-            'items', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name', 'driver:id,name,phone,rating_average,rating_count', 'statusHistory', 'delivery.driver.driverProfile',
+            'items', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'driver:id,name,phone,rating_average,rating_count', 'statusHistory', 'delivery.driver.driverProfile',
         ]));
     }
 
@@ -56,6 +56,6 @@ class OrderController extends Controller
             $order, OrderStatus::Annulee, $request->user(), 'cancel', $request->validated('reason')
         );
 
-        return new OrderResource($order->load(['items', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name', 'driver:id,name,phone,rating_average,rating_count', 'statusHistory']));
+        return new OrderResource($order->load(['items', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'driver:id,name,phone,rating_average,rating_count', 'statusHistory']));
     }
 }
