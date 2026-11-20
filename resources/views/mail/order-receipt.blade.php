@@ -9,7 +9,7 @@ Votre commande **{{ $order->order_number }}** auprès de **{{ $shop }}** est con
 | Article | Qté | Total |
 |:--|:-:|--:|
 @foreach ($order->items as $item)
-| {{ $item->product_name }} | {{ $item->quantity }} | {{ \App\Support\Money::format($item->total, $currency) }} |
+| {{ $item->product_name }}@if($item->variant_label) ({{ $item->variant_label }})@endif | {{ $item->quantity }} | {{ \App\Support\Money::format($item->total, $currency) }} |
 @endforeach
 </x-mail::table>
 

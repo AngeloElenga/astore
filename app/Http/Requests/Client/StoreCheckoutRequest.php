@@ -33,7 +33,8 @@ class StoreCheckoutRequest extends FormRequest
                 Rule::exists('addresses', 'id')->where('user_id', $this->user()->id),
             ],
             'items'              => ['required', 'array', 'min:1', 'max:50'],
-            'items.*.product_id' => ['required', 'integer', 'distinct'],
+            'items.*.product_id' => ['required', 'integer'],
+            'items.*.variant_id' => ['nullable', 'integer'],
             'items.*.quantity'   => ['required', 'integer', 'min:1', 'max:100'],
             'notes'              => ['nullable', 'string', 'max:500'],
 
@@ -50,7 +51,6 @@ class StoreCheckoutRequest extends FormRequest
     {
         return [
             'address_id.exists'           => 'Adresse de livraison invalide.',
-            'items.*.product_id.distinct' => "Un même produit ne peut apparaître qu'une seule fois.",
             'phone.regex'                 => "Le numéro de téléphone n'est pas valide.",
         ];
     }

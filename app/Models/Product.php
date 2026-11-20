@@ -16,6 +16,7 @@ class Product extends Model
     protected $fillable = [
         'category_id', 'name', 'description',
         'price', 'currency', 'stock', 'is_active',
+        'sale_price', 'sale_starts_at', 'sale_ends_at', 'specs',
     ];
 
     protected function casts(): array
@@ -26,7 +27,40 @@ class Product extends Model
             'stock'     => 'integer',
             'is_active' => 'boolean',
             'blocked_at' => 'datetime',
+            'specs'          => 'array',
+            'sale_price'     => 'decimal:2',
+            'sale_starts_at' => 'datetime',
+            'sale_ends_at'   => 'datetime',
         ];
+    }
+
+    /** La promotion est-elle en cours en ce moment ? */
+    public function isOnSale(): bool
+    {
+        return $this->sale_price !== null
+            && (float) $this->sale_price > 0
+            && (float) $this->sale_price < (float) $this->price
+            && ($this->sale_starts_at === null || $this->sale_starts_at->lte(now()))
+            && ($this->sale_ends_at === null || $this->sale_ends_at->gt(now()));
+    }
+
+    /** Le prix que paie réellement le client aujourd'hui. */
+    public function currentPrice(): string
+    {
+        return $this->isOnSale() ? (string) $this->sale_price : (string) $this->price;
+    }
+
+    public function variants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class)->orderBy('id');
+    }
+
+    /** Recalcule le stock total à partir des variantes actives. */
+    public function syncStockFromVariants(): void
+    {
+        if ($this->variants()->exists()) {
+            $this->forceFill(['stock' => (int) $this->variants()->where('is_active', true)->sum('stock')])->save();
+        }
     }
 
     public function vendor(): BelongsTo

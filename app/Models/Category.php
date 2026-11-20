@@ -20,6 +20,11 @@ class Category extends Model
         return $query->where('is_active', true);
     }
 
+    public function attributeDefinitions(): HasMany
+    {
+        return $this->hasMany(CategoryAttribute::class)->orderBy('position')->orderBy('id');
+    }
+
     public function products(): HasMany
     {
         return $this->hasMany(Product::class);

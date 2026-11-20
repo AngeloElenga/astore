@@ -47,7 +47,7 @@
         <tbody>
             @foreach ($order->items as $item)
                 <tr>
-                    <td>{{ $item->product_name }}</td>
+                    <td>{{ $item->product_name }}@if($item->variant_label)<br><small>{{ $item->variant_label }}</small>@endif</td>
                     <td class="num">{{ $item->quantity }}</td>
                     <td class="num">{{ $fmt($item->unit_price, $cur) }}</td>
                     <td class="num">{{ $fmt($item->total, $cur) }}</td>

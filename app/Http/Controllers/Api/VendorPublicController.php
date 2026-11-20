@@ -51,6 +51,31 @@ class VendorPublicController extends Controller
             ],
             'productsCount' => Product::purchasable()->where('vendor_id', $user->id)->count(),
             'reviews'       => $reviews,
+            // Vitrine
+            'slogan'              => $profile->slogan,
+            'logo'                => $profile->logoUrl(),
+            'banners'             => $profile->bannerUrls(),
+            'openingHours'        => (object) ($profile->opening_hours ?? []),
+            'isOpenNow'           => $profile->isOpenNow(),
+            'isTemporarilyClosed' => (bool) $profile->is_temporarily_closed,
+            'closedMessage'       => $profile->closed_message,
+            'whatsapp'            => $profile->whatsapp,
+            'socials'             => (object) ($profile->socials ?? []),
+            'street'              => $profile->street,
+            'location'            => $profile->latitude !== null ? ['latitude' => $profile->latitude, 'longitude' => $profile->longitude] : null,
+            'memberSince'         => $user->created_at?->toIso8601String(),
+            'deliveredOrders'     => \App\Models\Order::where('vendor_id', $user->id)->where('status', \App\Enums\OrderStatus::Livree->value)->count(),
+            // Rayons de la boutique, pour filtrer ses produits
+            'categories'          => \App\Models\Category::query()
+                ->whereHas('products', fn ($q) => $q->purchasable()->where('vendor_id', $user->id))
+                ->withCount(['products as count' => fn ($q) => $q->purchasable()->where('vendor_id', $user->id)])
+                ->orderBy('name')->get(['id', 'name', 'slug'])
+                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'count' => (int) $c->count])->values(),
+            'onSaleCount'         => Product::purchasable()->where('vendor_id', $user->id)
+                ->whereNotNull('sale_price')
+                ->where(fn ($q) => $q->whereNull('sale_starts_at')->orWhere('sale_starts_at', '<=', now()))
+                ->where(fn ($q) => $q->whereNull('sale_ends_at')->orWhere('sale_ends_at', '>', now()))
+                ->count(),
         ]);
     }
 

@@ -82,6 +82,10 @@ class OrderWorkflow
             $previous = $product->stock;
             $product->increment('stock', $item->quantity);
 
+            if ($item->variant_id) {
+                \App\Models\ProductVariant::whereKey($item->variant_id)->increment('stock', $item->quantity);
+            }
+
             $this->stockAlerts->restocked($product, $previous);
         }
     }

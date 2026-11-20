@@ -7,7 +7,9 @@ use App\Http\Requests\Vendor\StoreProductRequest;
 use App\Http\Requests\Vendor\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Services\ProductDetailsService;
 use App\Services\StockAlertService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class ProductController extends Controller
@@ -17,7 +19,7 @@ class ProductController extends Controller
         $status = $request->query('status');
 
         $products = $request->user()->products()
-            ->with(['category', 'images'])
+            ->with(['category', 'images', 'variants'])
             ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', '%' . addcslashes($s, '%_\\') . '%'))
             ->when($status === 'active', fn ($q) => $q->where('is_active', true)->whereNull('blocked_at'))
             ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
@@ -29,30 +31,53 @@ class ProductController extends Controller
         return ProductResource::collection($products);
     }
 
-    public function store(StoreProductRequest $request)
+    public function store(StoreProductRequest $request, ProductDetailsService $details)
     {
-        // vendor_id est rempli automatiquement par la relation : jamais par la requête
-        $product = $request->user()->products()->create($request->validated());
+        $data     = $request->safe()->except(['specs', 'variants']);
+        $variants = $request->validated('variants') ?? [];
 
-        return new ProductResource($product->load(['category', 'images']));
+        $product = DB::transaction(function () use ($request, $data, $variants, $details) {
+            $data['specs'] = $details->cleanSpecs((int) $data['category_id'], $request->validated('specs'), $variants !== []);
+
+            // vendor_id est rempli automatiquement par la relation : jamais par la requête
+            $product = $request->user()->products()->create($data);
+            $details->syncVariants($product, $variants);
+
+            return $product;
+        });
+
+        return new ProductResource($product->fresh()->load(['category.attributeDefinitions', 'images', 'variants']));
     }
 
     public function show(Product $product)
     {
         $this->authorize('view', $product);
 
-        return new ProductResource($product->load(['category', 'images']));
+        return new ProductResource($product->load(['category.attributeDefinitions', 'images', 'variants']));
     }
 
-   public function update(UpdateProductRequest $request, Product $product, StockAlertService $alerts)
+   public function update(UpdateProductRequest $request, Product $product, StockAlertService $alerts, ProductDetailsService $details)
     {
         $previous = $product->stock;
+        $data     = $request->safe()->except(['specs', 'variants']);
 
-        $product->update($request->validated());
+        DB::transaction(function () use ($request, $product, $data, $details) {
+            $categoryId = (int) ($data['category_id'] ?? $product->category_id);
 
-        $alerts->restocked($product, $previous);
+            if ($request->has('specs') || isset($data['category_id'])) {
+                $data['specs'] = $details->cleanSpecs($categoryId, $request->validated('specs') ?? $product->specs, false);
+            }
 
-        return new ProductResource($product->load(['category', 'images']));
+            $product->update($data);
+
+            if ($request->has('variants')) {
+                $details->syncVariants($product, $request->validated('variants') ?? []);
+            }
+        });
+
+        $alerts->restocked($product->refresh(), $previous);
+
+        return new ProductResource($product->load(['category.attributeDefinitions', 'images', 'variants']));
     }
 
     public function destroy(Product $product)

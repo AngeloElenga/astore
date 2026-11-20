@@ -18,6 +18,8 @@ class OrderItemResource extends JsonResource
             'id'        => $this->id,
             'productId' => $this->product_id,
             'name'      => $this->product_name,
+            'variantId' => $this->variant_id,
+            'variant'   => $this->variant_label,
             'quantity'  => $this->quantity,
             'unitPrice' => (float) $this->unit_price,
             'total'     => (float) $this->total,

@@ -46,6 +46,18 @@ class ImageService
         return $path;
     }
 
+    /** Logo de boutique : carré 400 px. */
+    public function storeLogo(UploadedFile $file, int $userId): string
+    {
+        return $this->save((new ImageManager(new Driver()))->read($file->getRealPath())->cover(400, 400), "shops/{$userId}/logo-" . Str::random(16));
+    }
+
+    /** Bannière de boutique : 1600 × 600, recadrée. */
+    public function storeBanner(UploadedFile $file, int $userId): string
+    {
+        return $this->save((new ImageManager(new Driver()))->read($file->getRealPath())->cover(1600, 600), "shops/{$userId}/banner-" . Str::random(16));
+    }
+
     /** Photo de profil : carrée, 400 px, métadonnées retirées. */
     public function storeAvatar(UploadedFile $file, int $userId): string
     {

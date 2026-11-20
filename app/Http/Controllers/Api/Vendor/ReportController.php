@@ -52,7 +52,7 @@ class ReportController extends Controller
                         $order->created_at->format('d/m/Y H:i'),
                         $order->order_number,
                         self::STATUS[$order->status->value] ?? $order->status->value,
-                        $order->items->map(fn ($i) => "{$i->quantity} x {$i->product_name}")->implode(', '),
+                        $order->items->map(fn ($i) => "{$i->quantity} x {$i->product_name}" . ($i->variant_label ? " ({$i->variant_label})" : ''))->implode(', '),
                         $order->currency->value,
                         $money($order->subtotal),
                         $money($delivered ? $order->commission_amount : 0),

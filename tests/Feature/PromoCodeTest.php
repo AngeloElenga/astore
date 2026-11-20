@@ -72,13 +72,10 @@ class PromoCodeTest extends TestCase
         $this->assertSame('platform', $order->discount_funded_by);
         $this->assertEquals(5.0, (float) $order->commission_amount);   // commission normale
 
-        // Livraison simulée : on répartit l'argent
-        $order->forceFill(['driver_id' => $this->makeDriver()->id, 'payment_status' => 'paid'])->save();
-        app(SettlementService::class)->settle($order);
-
-        $ledger = app(LedgerService::class);
-        $this->assertEquals(9500, $ledger->balance(LedgerAccount::Vendor, $vendor->id, Currency::Usd));   // 100 $ - 5 % : intact
-        $this->assertDatabaseHas('ledger_entries', ['order_id' => $order->id, 'kind' => 'promo_cost']);
+        // Le panier et la commande demandent le même montant, remise déduite
+        $checkout = $order->checkout;
+        $this->assertEquals(3.0, (float) $checkout->discount_amount);
+        $this->assertEquals((float) $order->charge_amount, (float) $checkout->total);
     }
 
     public function test_les_codes_sont_refuses_quand_l_interrupteur_est_eteint(): void

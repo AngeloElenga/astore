@@ -39,6 +39,9 @@ return [
     'apple'  => ['client_ids' => env('APPLE_CLIENT_IDS')],
 
     'google_routes' => ['key' => env('GOOGLE_ROUTES_KEY')],
+
+    // Fichier des autorités de certification (indispensable sous Windows / WampServer)
+    'ca_bundle' => env('CA_BUNDLE', 'storage/cacert.pem'),
         'fcm'           => [
         'driver'      => env('PUSH_DRIVER', 'fake'),        // fake | fcm | off
         'credentials' => env('FIREBASE_CREDENTIALS'),        // chemin du fichier JSON du compte de service

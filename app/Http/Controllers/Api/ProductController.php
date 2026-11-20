@@ -29,6 +29,7 @@ class ProductController extends Controller
             'min_price'  => ['nullable', 'numeric', 'min:0'],
             'max_price'  => ['nullable', 'numeric', 'min:0', 'gte:min_price'],
             'in_stock'   => ['nullable', 'boolean'],
+            'on_sale'    => ['nullable', 'boolean'],
             'min_rating' => ['nullable', 'numeric', 'between:1,5'],
             'lat'        => ['nullable', 'required_with:lng', 'required_if:sort,nearest', 'numeric', 'between:-90,90'],
             'lng'        => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
@@ -41,7 +42,7 @@ class ProductController extends Controller
         $query = Product::query()
             ->purchasable()
             ->select('products.*')
-            ->with(['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images']);
+            ->with(['category', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images']);
 
         // Chaque mot doit apparaître dans le nom, la description ou la catégorie
         if (! empty($f['search'])) {
@@ -64,6 +65,11 @@ class ProductController extends Controller
             ->when(isset($f['min_price']), fn ($q) => $q->where('products.price', '>=', $f['min_price']))
             ->when(isset($f['max_price']), fn ($q) => $q->where('products.price', '<=', $f['max_price']))
             ->when($request->boolean('in_stock'), fn ($q) => $q->where('products.stock', '>', 0))
+            // Produits en promotion en ce moment
+            ->when($request->boolean('on_sale'), fn ($q) => $q->whereNotNull('products.sale_price')
+                ->whereColumn('products.sale_price', '<', 'products.price')
+                ->where(fn ($w) => $w->whereNull('products.sale_starts_at')->orWhere('products.sale_starts_at', '<=', now()))
+                ->where(fn ($w) => $w->whereNull('products.sale_ends_at')->orWhere('products.sale_ends_at', '>', now())))
             ->when($f['min_rating'] ?? null, fn ($q, $v) => $q->where('products.rating_average', '>=', $v));
 
         // « Près de moi » : distance approchée, calculée en simple arithmétique (fonctionne sur MySQL comme sur SQLite)
@@ -114,9 +120,35 @@ class ProductController extends Controller
             app(EventRecorder::class)->record($user, 'view', $product);
         }
 
-        $product->load(['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images']);
+        $product->load(['category.attributeDefinitions', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images']);
 
         return new ProductResource($product);
     }
-}
 
+    /**
+     * Photo du produit en JPEG carré, pour l'aperçu WhatsApp / Facebook (ils ne lisent pas toujours le WebP).
+     * Fabriquée une fois, puis gardée tant que le produit ne change pas.
+     */
+    public function shareImage(Product $product)
+    {
+        abort_unless(Product::purchasable()->whereKey($product->id)->exists(), 404);
+
+        $image = $product->images()->first();
+        abort_unless($image, 404);
+
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $path = "share/products/{$product->id}-{$image->id}.jpg";
+
+        if (! $disk->exists($path)) {
+            $source = (new \Intervention\Image\ImageManager(new \Intervention\Image\Drivers\Gd\Driver()))
+                ->read($disk->path($image->path))
+                ->cover(800, 800);
+            $disk->put($path, (string) $source->toJpeg(82));
+        }
+
+        return response()->file($disk->path($path), [
+            'Content-Type'  => 'image/jpeg',
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+}

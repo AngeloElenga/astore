@@ -24,6 +24,19 @@ class StoreProductRequest extends FormRequest
             'currency'    => ['required', Rule::enum(Currency::class)],
             'stock'       => ['required', 'integer', 'min:0', 'max:1000000'],
             'is_active'   => ['sometimes', 'boolean'],
+            // Promotion (facultative) : prix promo inférieur au prix normal, sur une période
+            'sale_price'     => ['nullable', 'numeric', 'min:0.01', 'lt:price'],
+            'sale_starts_at' => ['nullable', 'date'],
+            'sale_ends_at'   => ['nullable', 'date', 'after:now', 'after_or_equal:sale_starts_at'],
+            // Caractéristiques et variantes (contrôlées selon la catégorie par ProductDetailsService)
+            'specs'                 => ['sometimes', 'nullable', 'array'],
+            'variants'              => ['sometimes', 'nullable', 'array', 'max:100'],
+            'variants.*.id'         => ['nullable', 'integer'],
+            'variants.*.options'    => ['required', 'array'],
+            'variants.*.sku'        => ['nullable', 'string', 'max:60'],
+            'variants.*.price'      => ['nullable', 'numeric', 'min:0.01'],
+            'variants.*.stock'      => ['required', 'integer', 'min:0', 'max:1000000'],
+            'variants.*.is_active'  => ['sometimes', 'boolean'],
         ];
     }
 }

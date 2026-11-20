@@ -23,6 +23,35 @@ class UpdateProductRequest extends FormRequest
             'currency'    => ['sometimes', Rule::enum(Currency::class)],
             'stock'       => ['sometimes', 'integer', 'min:0', 'max:1000000'],
             'is_active'   => ['sometimes', 'boolean'],
+            // Promotion : vider sale_price arrête la promotion
+            'sale_price'     => ['sometimes', 'nullable', 'numeric', 'min:0.01'],
+            'sale_starts_at' => ['sometimes', 'nullable', 'date'],
+            'sale_ends_at'   => ['sometimes', 'nullable', 'date', 'after_or_equal:sale_starts_at'],
+            // Caractéristiques et variantes (contrôlées selon la catégorie par ProductDetailsService)
+            'specs'                 => ['sometimes', 'nullable', 'array'],
+            'variants'              => ['sometimes', 'nullable', 'array', 'max:100'],
+            'variants.*.id'         => ['nullable', 'integer'],
+            'variants.*.options'    => ['required', 'array'],
+            'variants.*.sku'        => ['nullable', 'string', 'max:60'],
+            'variants.*.price'      => ['nullable', 'numeric', 'min:0.01'],
+            'variants.*.stock'      => ['required', 'integer', 'min:0', 'max:1000000'],
+            'variants.*.is_active'  => ['sometimes', 'boolean'],
         ];
+    }
+
+    /** Le prix promo doit rester sous le prix normal (celui envoyé, ou celui déjà enregistré). */
+    public function after(): array
+    {
+        return [function ($validator) {
+            $sale = $this->input('sale_price');
+            if ($sale === null || $sale === '') {
+                return;
+            }
+            $product = $this->route('product');
+            $price   = $this->input('price', $product?->price);
+            if ((float) $sale >= (float) $price) {
+                $validator->errors()->add('sale_price', 'Le prix promo doit être inférieur au prix normal.');
+            }
+        }];
     }
 }

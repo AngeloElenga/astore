@@ -14,6 +14,7 @@ use App\Whatsapp\CloudWhatsAppGateway;
 use App\Whatsapp\FakeWhatsAppGateway;
 use App\Whatsapp\WhatsAppGateway;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -74,6 +75,13 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        // Certificats des sites sécurisés (Google, Apple, WhatsApp, paiement…).
+        // Sous Windows, PHP n'en a pas par défaut : erreur « cURL error 60: SSL certificate problem ».
+        $bundle = config('services.ca_bundle');
+        if ($bundle && is_file($path = (str_starts_with($bundle, '/') || preg_match('/^[A-Za-z]:/', $bundle) ? $bundle : base_path($bundle)))) {
+            Http::globalOptions(['verify' => $path]);
+        }
         JsonResource::withoutWrapping();
     }
 }

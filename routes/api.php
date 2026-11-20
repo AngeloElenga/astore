@@ -104,8 +104,10 @@ Route::post('/auth/2fa', [TwoFactorController::class, 'challenge'])->middleware(
 // --- 1.2 Catalogue (lecture seule) ---
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/categories/{category}', [CategoryController::class, 'show']);
+Route::get('/categories/{category}/attributes', [\App\Http\Controllers\Api\Admin\CategoryAttributeController::class, 'index']);
 Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{product}', [ProductController::class, 'show']);
+Route::get('/products/{product}/share.jpg', [ProductController::class, 'shareImage'])->middleware('throttle:120,1,share-image');
 Route::get('/products/{product}/reviews', [ProductReviewController::class, 'index']);
 Route::get('/vendors/{user}', [VendorPublicController::class, 'show']);
 // Route::get('/vendors', [VendorPublicController::class, 'index']);
@@ -233,6 +235,9 @@ Route::middleware('auth:sanctum')->group(function () {
         // --- 3.3 Profil et stats ---
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::put('/profile', [ProfileController::class, 'update']);
+        Route::post('/profile/logo', [ProfileController::class, 'uploadLogo'])->middleware('throttle:20,1,shop-images');
+        Route::post('/profile/banners', [ProfileController::class, 'uploadBanners'])->middleware('throttle:20,1,shop-images');
+        Route::delete('/profile/banners/{index}', [ProfileController::class, 'deleteBanner'])->whereNumber('index');
         Route::get('/stats', [StatsController::class, 'vendor']);
 
         // --- 3.4 Portefeuille et retraits ---
@@ -254,8 +259,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/promo-codes', [PromoCodeController::class, 'index']);
         Route::post('/promo-codes', [PromoCodeController::class, 'store'])->middleware('throttle:20,1,promo-create');
         Route::patch('/promo-codes/{promoCode}', [PromoCodeController::class, 'update']);
-
-        // Dans le groupe admin (préfixe admin déjà présent) : les trois mêmes lignes
+        Route::delete('/promo-codes/{promoCode}', [PromoCodeController::class, 'destroy']);
     });
 
     /*
@@ -356,6 +360,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/categories', [AdminCategoryController::class, 'store']);
         Route::patch('/categories/{category}', [AdminCategoryController::class, 'update']);
         Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy']);
+        Route::post('/categories/{category}/attributes', [\App\Http\Controllers\Api\Admin\CategoryAttributeController::class, 'store']);
+        Route::patch('/category-attributes/{attribute}', [\App\Http\Controllers\Api\Admin\CategoryAttributeController::class, 'update']);
+        Route::delete('/category-attributes/{attribute}', [\App\Http\Controllers\Api\Admin\CategoryAttributeController::class, 'destroy']);
 
         Route::get('/products', [AdminProductController::class, 'index']);
         Route::post('/products/{product}/block', [AdminProductController::class, 'block']);
@@ -372,6 +379,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/promo-codes', [PromoCodeController::class, 'index']);
         Route::post('/promo-codes', [PromoCodeController::class, 'store'])->middleware('throttle:20,1,promo-create');
         Route::patch('/promo-codes/{promoCode}', [PromoCodeController::class, 'update']);
+        Route::delete('/promo-codes/{promoCode}', [PromoCodeController::class, 'destroy']);
     });
 
     /*

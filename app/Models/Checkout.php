@@ -52,7 +52,7 @@ class Checkout extends Model
 
     public function promoCode(): BelongsTo
     {
-        return $this->belongsTo(PromoCode::class);
+        return $this->belongsTo(PromoCode::class)->withTrashed();   // reste lisible même archivé
     }
 }
 

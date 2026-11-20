@@ -11,6 +11,7 @@ use App\Models\Address;
 use App\Models\Checkout;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -50,24 +51,35 @@ class CheckoutService
         $settings = $this->settings->all();
 
         return DB::transaction(function () use ($client, $address, $items, $method, $payIn, $notes, $settings, $promoCode) {
-            $quantities = collect($items)->pluck('quantity', 'product_id');
+            // Une ligne = un produit, ou un produit dans une variante (taille M rouge…)
+            $wanted = collect($items)->map(fn (array $i) => [
+                'product_id' => (int) $i['product_id'],
+                'variant_id' => isset($i['variant_id']) ? (int) $i['variant_id'] : null,
+                'quantity'   => (int) $i['quantity'],
+            ]);
 
             $products = Product::query()
                 ->purchasable()
-                ->with('vendor.vendorProfile')
-                ->whereIn('id', $quantities->keys()->all())
+                ->with(['vendor.vendorProfile', 'variants'])
+                ->whereIn('id', $wanted->pluck('product_id')->unique()->all())
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
-            $this->assertAvailable($quantities, $products);
+            $variants = ProductVariant::query()
+                ->whereIn('id', $wanted->pluck('variant_id')->filter()->all())
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $lines = $this->assertAvailable($wanted, $products, $variants);
 
             $distances = $this->distancesByVendor($products, $address, $settings['delivery']);
 
             // Un brouillon par vendeur + devise, avec les montants dans la devise des produits
-            $drafts = $products
-                ->groupBy(fn (Product $p) => $p->vendor_id . '|' . $p->currency->value)
-                ->map(fn (Collection $group) => $this->draft($group, $quantities, $distances, $settings))
+            $drafts = $lines
+                ->groupBy(fn (array $l) => $l['product']->vendor_id . '|' . $l['product']->currency->value)
+                ->map(fn (Collection $group) => $this->draft($group, $distances, $settings))
                 ->values();
 
             // Le taux n'est nécessaire que si une commande n'est pas dans la devise de paiement
@@ -144,7 +156,7 @@ class CheckoutService
             $orders = [];
 
             foreach ($drafts as $d) {
-                $orders[] = $this->createOrder($checkout, $client, $address, $d, $quantities, $payIn, $needsRate ? $rateValue : null, $isCash, $notes, $promo, $basketDiscount, $basketSubtotal, $basketDelivery, $clientFee);
+                $orders[] = $this->createOrder($checkout, $client, $address, $d, $payIn, $needsRate ? $rateValue : null, $isCash, $notes);
             }
 
             // Garde-fou : le panier doit valoir exactement la somme de ses commandes
@@ -164,12 +176,12 @@ class CheckoutService
         });
     }
 
-    private function draft(Collection $group, Collection $quantities, array $distances, array $settings): array
+    private function draft(Collection $group, array $distances, array $settings): array
     {
-        $first    = $group->first();
+        $first    = $group->first()['product'];
         $currency = $first->currency;
 
-        $subtotal   = (int) $group->sum(fn (Product $p) => $this->cents($p->price) * $quantities[$p->id]);
+        $subtotal   = (int) $group->sum(fn (array $l) => $this->cents($l['unit']) * $l['quantity']);
         $delivery   = $this->deliveryFeeCents($currency, $distances[$first->vendor_id], $settings['delivery']);
         $commission = (int) round($subtotal * $settings['fees']['vendor_percent'] / 100);
         $deliveryCommission = $this->fx->roundFor(
@@ -194,7 +206,6 @@ class CheckoutService
         User $client,
         Address $address,
         array $d,
-        Collection $quantities,
         Currency $payIn,
         ?float $rate,
         bool $isCash,
@@ -208,7 +219,7 @@ class CheckoutService
             $d['currency']
         );
 
-        $profile = $d['group']->first()->vendor->vendorProfile;
+        $profile = $d['group']->first()['product']->vendor->vendorProfile;
 
         $order = Order::create([
             'order_number'         => $this->generateOrderNumber(),
@@ -250,18 +261,24 @@ class CheckoutService
             'user_id' => $client->id,
         ]);
 
-        foreach ($d['group'] as $product) {
-            $quantity = $quantities[$product->id];
+        foreach ($d['group'] as $line) {
+            /** @var Product $product */
+            $product  = $line['product'];
+            $variant  = $line['variant'];
+            $quantity = $line['quantity'];
 
             $order->items()->create([
-                'product_id'   => $product->id,
-                'product_name' => $product->name,
-                'unit_price'   => $product->price,
-                'quantity'     => $quantity,
-                'total'        => $this->money($this->cents($product->price) * $quantity),
+                'product_id'    => $product->id,
+                'variant_id'    => $variant?->id,
+                'product_name'  => $product->name,
+                'variant_label' => $variant?->label(),
+                'unit_price'    => $line['unit'],
+                'quantity'      => $quantity,
+                'total'         => $this->money($this->cents($line['unit']) * $quantity),
             ]);
 
             // Réservation : le stock est retiré tout de suite, et remis si le paiement n'aboutit pas
+            $variant?->decrement('stock', $quantity);
             $product->decrement('stock', $quantity);
 
             if ($product->stock <= 5) {
@@ -342,23 +359,68 @@ class CheckoutService
         }
     }
 
-    private function assertAvailable(Collection $quantities, Collection $products): void
+    /**
+     * Vérifie chaque ligne (produit, variante, stock) et la complète : produit, variante, prix unitaire.
+     *
+     * @return Collection<int, array{product: Product, variant: ?ProductVariant, quantity: int, unit: string}>
+     */
+    private function assertAvailable(Collection $wanted, Collection $products, Collection $variants): Collection
     {
         $errors = [];
+        $lines  = collect();
+        $seen   = [];
 
-        foreach ($quantities as $productId => $quantity) {
-            $product = $products->get($productId);
+        foreach ($wanted as $w) {
+            $product = $products->get($w['product_id']);
+            $key     = $w['product_id'] . ':' . ($w['variant_id'] ?? 0);
+
+            if (isset($seen[$key])) {
+                $errors[] = 'Un même article apparaît deux fois dans le panier.';
+                continue;
+            }
+            $seen[$key] = true;
 
             if (! $product) {
-                $errors[] = "Le produit n°{$productId} n'est plus disponible.";
-            } elseif ($product->stock < $quantity) {
-                $errors[] = "Stock insuffisant pour « {$product->name} » (disponible : {$product->stock}).";
+                $errors[] = "Le produit n°{$w['product_id']} n'est plus disponible.";
+                continue;
             }
+
+            $hasVariants = $product->variants->where('is_active', true)->isNotEmpty();
+            $variant     = $w['variant_id'] ? $variants->get($w['variant_id']) : null;
+
+            if ($hasVariants && ! $variant) {
+                $errors[] = "Choisissez une option (taille, couleur…) pour « {$product->name} ».";
+                continue;
+            }
+
+            if ($variant && ((int) $variant->product_id !== (int) $product->id || ! $variant->is_active)) {
+                $errors[] = "Cette option de « {$product->name} » n'est plus disponible.";
+                continue;
+            }
+
+            $stock = $variant ? $variant->stock : $product->stock;
+            $name  = $product->name . ($variant ? ' (' . $variant->label() . ')' : '');
+
+            if ($stock < $w['quantity']) {
+                $errors[] = "Stock insuffisant pour « {$name} » (disponible : {$stock}).";
+                continue;
+            }
+
+            $variant?->setRelation('product', $product);
+
+            $lines->push([
+                'product'  => $product,
+                'variant'  => $variant,
+                'quantity' => $w['quantity'],
+                'unit'     => $variant ? $variant->currentPrice() : $product->currentPrice(),
+            ]);
         }
 
         if ($errors) {
             throw ValidationException::withMessages(['items' => $errors]);
         }
+
+        return $lines;
     }
 
     private function distancesByVendor(Collection $products, Address $address, array $delivery): array

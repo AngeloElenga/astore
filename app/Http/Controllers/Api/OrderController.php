@@ -5,10 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelOrderRequest;
-use App\Http\Requests\Client\StoreOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
-use App\Services\CheckoutService;
 use App\Services\OrderWorkflow;
 use Illuminate\Http\Request;
 
@@ -23,22 +21,6 @@ class OrderController extends Controller
             ->paginate(10);
 
         return OrderResource::collection($orders);
-    }
-
-    public function store(StoreOrderRequest $request, CheckoutService $checkout)
-    {
-        $user = $request->user();
-
-        $address = $user->addresses()->findOrFail($request->validated('address_id'));
-
-        $orders = $checkout->place(
-            $user,
-            $address,
-            $request->validated('items'),
-            $request->validated('notes'),
-        );
-
-        return OrderResource::collection($orders)->response()->setStatusCode(201);
     }
 
     public function show(Order $order)

@@ -73,6 +73,19 @@ class PromoCodeController extends Controller
         return response()->json($this->format($promoCode->loadCount('orders as uses_count')));
     }
 
+    /** Supprime un code : définitivement s'il n'a jamais servi, sinon il est archivé (l'historique des commandes le garde). */
+    public function destroy(Request $request, PromoCode $promoCode)
+    {
+        $user = $request->user();
+        abort_unless($user->isAdmin() || (int) $promoCode->vendor_id === (int) $user->id, 404);
+
+        $used = $promoCode->orders()->exists() || \App\Models\Checkout::where('promo_code_id', $promoCode->id)->exists();
+
+        $used ? $promoCode->delete() : $promoCode->forceDelete();
+
+        return response()->json(['deleted' => true, 'archived' => $used]);
+    }
+
     private function format(PromoCode $p): array
     {
         return [
