@@ -101,7 +101,7 @@ export default function VendorOrderPage({ params }: { params: Promise<{ id: stri
             <CardContent className="space-y-3">
               {order.items?.map((item) => (
                 <div key={item.id} className="flex justify-between gap-3 text-sm">
-                  <span><strong>{item.quantity} ×</strong> {item.name}</span>
+                  <span><strong>{item.quantity} ×</strong> {item.name}{item.variant ? ` (${item.variant})` : ""}</span>
                   <span className="shrink-0 font-medium">{formatMoney(item.total, order.currency)}</span>
                 </div>
               ))}

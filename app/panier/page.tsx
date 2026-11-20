@@ -119,7 +119,7 @@ export default function CartPage() {
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {group.lines.map((line, index) => (
-                      <div key={line.productId} className={line.unavailable ? "opacity-50" : ""}>
+                      <div key={line.key} className={line.unavailable ? "opacity-50" : ""}>
                         {index > 0 && <Separator className="mb-4" />}
                         <div className="flex gap-4">
                           <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:h-24 sm:w-24">
@@ -135,6 +135,7 @@ export default function CartPage() {
                             >
                               {line.name}
                             </Link>
+                            {line.variantLabel && <p className="text-sm text-muted-foreground">{line.variantLabel}</p>}
                             <p className="mt-2 text-lg font-semibold text-primary">
                               {formatMoney(line.price, line.currency)}
                             </p>
@@ -144,7 +145,7 @@ export default function CartPage() {
                             <Button
                               variant="ghost" size="icon"
                               className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                              onClick={() => remove(line.productId)}
+                              onClick={() => remove(line.key)}
                               aria-label="Retirer du panier"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -153,7 +154,7 @@ export default function CartPage() {
                               <div className="flex items-center gap-1">
                                 <Button
                                   variant="outline" size="icon" className="h-8 w-8 bg-transparent"
-                                  onClick={() => setQuantity(line.productId, line.quantity - 1)}
+                                  onClick={() => setQuantity(line.key, line.quantity - 1)}
                                   disabled={line.quantity <= 1}
                                   aria-label="Moins"
                                 >
@@ -162,7 +163,7 @@ export default function CartPage() {
                                 <span className="w-8 text-center text-sm font-medium">{line.quantity}</span>
                                 <Button
                                   variant="outline" size="icon" className="h-8 w-8 bg-transparent"
-                                  onClick={() => setQuantity(line.productId, line.quantity + 1)}
+                                  onClick={() => setQuantity(line.key, line.quantity + 1)}
                                   disabled={line.quantity >= line.stock}
                                   aria-label="Plus"
                                 >

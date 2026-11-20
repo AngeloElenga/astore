@@ -70,11 +70,11 @@ export default function ForgotPasswordPage() {
   const empty = mode === "phone" ? phone.trim() === "" : email.trim() === ""
 
   return (
-    <main className="container flex min-h-[70vh] items-center py-12">
-      <Card className="mx-auto w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Mot de passe oublié</CardTitle>
-          <CardDescription>
+    <main className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-8 sm:py-12">
+      <Card className="w-full max-w-md">
+        <CardHeader className="space-y-2 text-center sm:text-left">
+          <CardTitle className="text-xl sm:text-2xl">Mot de passe oublié</CardTitle>
+          <CardDescription className="break-words">
             {step === "request"
               ? "Recevez un code sur WhatsApp, ou par email si vous n'avez plus votre téléphone."
               : `Entrez le code reçu (${mode === "phone" ? phone : email}) et votre nouveau mot de passe.`}
@@ -85,47 +85,108 @@ export default function ForgotPasswordPage() {
           <form onSubmit={(e) => { e.preventDefault(); sendCode() }} noValidate>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-2">
-                <Button type="button" variant={mode === "phone" ? "default" : "outline"} className={mode === "phone" ? "" : "bg-transparent"} onClick={() => setMode("phone")}>Par téléphone</Button>
-                <Button type="button" variant={mode === "email" ? "default" : "outline"} className={mode === "email" ? "" : "bg-transparent"} onClick={() => setMode("email")}>Par email</Button>
+                <Button
+                  type="button"
+                  variant={mode === "phone" ? "default" : "outline"}
+                  className={mode === "phone" ? "" : "bg-transparent"}
+                  onClick={() => setMode("phone")}
+                >
+                  Par téléphone
+                </Button>
+                <Button
+                  type="button"
+                  variant={mode === "email" ? "default" : "outline"}
+                  className={mode === "email" ? "" : "bg-transparent"}
+                  onClick={() => setMode("email")}
+                >
+                  Par email
+                </Button>
               </div>
               {mode === "phone" ? (
                 <FormField id="phone" label="Téléphone" error={errors.phone}>
-                  <Input id="phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  <Input
+                    id="phone"
+                    type="tel"
+                    inputMode="tel"
+                    placeholder="+243 81 234 5678"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
                 </FormField>
               ) : (
                 <FormField id="email" label="Adresse email" error={errors.email}>
-                  <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="votre@email.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
                 </FormField>
               )}
             </CardContent>
-            <CardFooter className="flex flex-col gap-2">
+            <CardFooter className="mt-4 flex flex-col gap-2">
               <Button type="submit" className="w-full" disabled={submitting || empty}>
                 {mode === "phone" ? "Recevoir un code sur WhatsApp" : "Recevoir un code par email"}
               </Button>
               {mode === "phone" && (
-                <Button type="button" variant="ghost" size="sm" disabled={submitting || empty} onClick={() => sendCode("sms")}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full"
+                  disabled={submitting || empty}
+                  onClick={() => sendCode("sms")}
+                >
                   Pas de WhatsApp ? Recevoir par SMS
                 </Button>
               )}
-              <Link href="/connexion" className="text-sm text-primary hover:underline">Retour à la connexion</Link>
+              <Link href="/connexion" className="text-sm text-primary hover:underline">
+                Retour à la connexion
+              </Link>
             </CardFooter>
           </form>
         ) : (
           <form onSubmit={reset} noValidate>
             <CardContent className="space-y-4">
               <FormField id="code" label="Code reçu" error={errors.code}>
-                <Input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+                <Input
+                  id="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="123456"
+                  className="text-center text-xl tracking-[0.3em]"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                />
               </FormField>
               <FormField id="password" label="Nouveau mot de passe" error={errors.password}>
-                <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </FormField>
               <FormField id="password_confirmation" label="Confirmation" error={errors.password_confirmation}>
-                <Input id="password_confirmation" type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
+                <Input
+                  id="password_confirmation"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmation}
+                  onChange={(e) => setConfirmation(e.target.value)}
+                />
               </FormField>
             </CardContent>
-            <CardFooter className="flex flex-col gap-2">
-              <Button type="submit" className="w-full" disabled={submitting}>Changer le mot de passe</Button>
-              <Button type="button" variant="ghost" onClick={() => setStep("request")}>Recommencer</Button>
+            <CardFooter className="mt-4 flex flex-col gap-2">
+              <Button type="submit" className="w-full" disabled={submitting}>
+                Changer le mot de passe
+              </Button>
+              <Button type="button" variant="ghost" className="w-full" onClick={() => setStep("request")}>
+                Recommencer
+              </Button>
             </CardFooter>
           </form>
         )}

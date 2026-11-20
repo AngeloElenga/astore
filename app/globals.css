@@ -128,10 +128,13 @@
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+  html {
+    -webkit-tap-highlight-color: transparent;
   }
-  body {
-    @apply bg-background text-foreground;
+
+  a,
+  button,
+  [role="button"] {
+    touch-action: manipulation;
   }
 }

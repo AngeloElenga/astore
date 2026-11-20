@@ -108,7 +108,7 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
                       <MapEmbed 
                         latitude={vendor.businessAddress.location.latitude} 
                         longitude={vendor.businessAddress.location.longitude} 
-                        title="Position de la boutique" className="h-56" />}
+                        title="Position de la boutique" originKind="shop" height={224} showTraffic={false} />}
                     <Button variant="outline" size="sm" className="bg-transparent" asChild><Link href={`/vendeurs/${user.id}`} target="_blank">Voir la page publique</Link></Button>
                   </>
                 )}

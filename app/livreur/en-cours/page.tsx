@@ -63,7 +63,7 @@ export default function ActiveDeliveryPage() {
   // Changer de livraison efface le code et l'erreur précédents
   useEffect(() => { setCode(""); setLastError(null) }, [delivery?.id])
 
-  const { error: gpsError } = useLocationSharing(deliveries.length > 0)
+  const { position: myPosition, error: gpsError } = useLocationSharing(deliveries.length > 0)
 
   /** Met à jour une livraison dans la liste après une action. */
   const replace = (updated: DriverDelivery) => setDeliveries((list) => list.map((d) => (d.id === updated.id ? updated : d)))
@@ -308,7 +308,30 @@ export default function ActiveDeliveryPage() {
           <CardContent className="space-y-3">
             {target ? (
               <>
-                <MapEmbed latitude={target.latitude} longitude={target.longitude} title="Destination" />
+                {myPosition ? (
+                  <MapEmbed
+                    latitude={myPosition.latitude}
+                    longitude={myPosition.longitude}
+                    title="Vous"
+                    originKind="driver"
+                    destination={{ lat: target.latitude, lng: target.longitude }}
+                    destinationTitle={delivery.status === "acceptee" ? "Boutique" : "Client"}
+                    destinationKind={delivery.status === "acceptee" ? "shop" : "home"}
+                    follow
+                    extraMarkers={
+                      delivery.status === "acceptee"
+                        ? (client.location ? [{ lat: client.location.latitude, lng: client.location.longitude, kind: "home" as const, title: "Client (étape suivante)" }] : [])
+                        : (shop?.location ? [{ lat: shop.location.latitude, lng: shop.location.longitude, kind: "shop" as const, title: "Boutique" }] : [])
+                    }
+                  />
+                ) : (
+                  <MapEmbed
+                    latitude={target.latitude}
+                    longitude={target.longitude}
+                    title={delivery.status === "acceptee" ? "Boutique" : "Client"}
+                    originKind={delivery.status === "acceptee" ? "shop" : "home"}
+                  />
+                )}
                 
                 <Button variant="outline" className="w-full gap-2 bg-transparent" asChild>
                   <a href={directionsUrl(target)} target="_blank" rel="noopener noreferrer"><Navigation className="h-4 w-4" />Itinéraire dans Google Maps</a>
@@ -345,7 +368,7 @@ export default function ActiveDeliveryPage() {
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle className="text-base">Articles à vérifier</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
-            {order.items?.map((item) => <p key={item.id}><strong>{item.quantity} ×</strong> {item.name}</p>)}
+            {order.items?.map((item) => <p key={item.id}><strong>{item.quantity} ×</strong> {item.name}{item.variant ? ` (${item.variant})` : ""}</p>)}
           </CardContent>
         </Card>
       </div>

@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { formatMoney } from "@/lib/format"
+import { ProductBuyBox } from "@/components/products/product-buy-box"
+import { priceLine } from "@/lib/share"
 import { getProduct, getProducts, getReviews, getVendor } from "@/lib/server/catalog"
 import { getHome } from "@/lib/server/catalog"
 import type { Product } from "@/lib/api-types"
@@ -23,9 +25,16 @@ type Props = { params: Promise<{ id: string }> }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProduct((await params).id)
 
-  return product
-    ? { title: `${product.name} | AStore`, description: product.description.slice(0, 160) }
-    : { title: "Produit introuvable | AStore" }
+  if (!product) return { title: "Produit introuvable | AStore" }
+
+  // Ce que montre WhatsApp (ou Facebook) quand le lien est partagé : photo, nom, prix, boutique
+  const description = `${priceLine(product)}${product.vendor?.name ? ` · ${product.vendor.name}` : ""} · ${product.description.slice(0, 120)}`
+  return {
+    title: `${product.name} | AStore`,
+    description,
+    openGraph: { title: `${product.name} — ${priceLine(product)}`, description, type: "website", url: `/produits/${product.id}` },
+    twitter: { card: "summary_large_image", title: product.name, description },
+  }
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -96,16 +105,22 @@ export default async function ProductPage({ params }: Props) {
                 <p className="mt-4 whitespace-pre-line text-lg text-muted-foreground">{product.description}</p>
               </div>
 
-              <div className="flex items-baseline gap-4">
-                <p className="text-4xl font-bold text-primary">{formatMoney(product.price, product.currency)}</p>
-                {product.stock > 0 && <p className="text-sm text-success">{product.stock} en stock</p>}
-              </div>
+              <ProductBuyBox product={product} />
 
-              <div className="flex items-end gap-2">
-                <div className="flex-1"><AddToCart product={product} /></div>
-                <FavoriteButton productId={product.id} variant="button" />
-                <ShareButton title={product.name} />
-              </div>
+              {/* Caractéristiques du produit */}
+              {product.specList && product.specList.length > 0 && (
+                <div>
+                  <h2 className="mb-3 text-lg font-semibold text-foreground">Caractéristiques</h2>
+                  <dl className="divide-y rounded-lg border text-sm">
+                    {product.specList.map((spec) => (
+                      <div key={spec.label} className="grid grid-cols-2 gap-4 px-4 py-2">
+                        <dt className="text-muted-foreground">{spec.label}</dt>
+                        <dd className="font-medium text-foreground">{spec.value}{spec.unit ? ` ${spec.unit}` : ""}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
 
               {/* Engagements réels de la plateforme */}
               <div className="grid grid-cols-1 gap-4 border-y border-border py-6 sm:grid-cols-3">

@@ -12,7 +12,8 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError } from '@/lib/api'
-import type { Category, Currency, VendorProduct } from '@/lib/api-types'
+import type { Category, CategoryAttribute, Currency, VendorProduct } from '@/lib/api-types'
+import { ProductDetailsEditor, type VariantRow } from '@/components/vendor/product-details-editor'
 import { compressImage } from '@/lib/image'
 
 const MAX_IMAGES = 5
@@ -30,11 +31,33 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
     stock: product ? String(product.stock) : '1',
     category_id: product?.category?.id ? String(product.category.id) : '',
     is_active: product?.isActive ?? true,
+    sale_price: product?.salePrice != null ? String(product.salePrice) : '',
+    sale_starts_at: product?.saleStartsAt ? product.saleStartsAt.slice(0, 10) : '',
+    sale_ends_at: product?.saleEndsAt ? product.saleEndsAt.slice(0, 10) : '',
   })
+  const [attributes, setAttributes] = useState<CategoryAttribute[]>([])
+  const [specs, setSpecs] = useState<Record<string, string>>(
+    Object.fromEntries(Object.entries(product?.specs ?? {}).map(([k, v]) => [k, String(v)])),
+  )
+  const [useVariants, setUseVariants] = useState((product?.variants?.length ?? 0) > 0)
+  const [variantRows, setVariantRows] = useState<VariantRow[]>(
+    (product?.variants ?? []).map((v) => ({
+      id: v.id, options: v.options, price: v.price != null ? String(v.price) : '', stock: String(v.stock), sku: v.sku ?? '', is_active: v.isActive,
+    })),
+  )
   const [gallery, setGallery] = useState(product?.gallery ?? [])
   const [newFiles, setNewFiles] = useState<File[]>([])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
+
+  // Caractéristiques prévues pour la catégorie choisie
+  useEffect(() => {
+    if (!form.category_id) {
+      setAttributes([])
+      return
+    }
+    api.get<CategoryAttribute[]>(`/categories/${form.category_id}/attributes`).then(setAttributes).catch(() => setAttributes([]))
+  }, [form.category_id])
 
   useEffect(() => {
     api.get<Category[]>('/categories').then(setCategories).catch(() => toast.error('Impossible de charger les catégories.'))
@@ -89,6 +112,24 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
       price: Number(form.price.replace(',', '.')),
       stock: Number(form.stock),
       category_id: form.category_id ? Number(form.category_id) : null,
+      // Promotion : vide = pas de promotion. La fin est incluse (jusqu'à 23 h 59).
+      sale_price: form.sale_price.trim() ? Number(form.sale_price.replace(',', '.')) : null,
+      sale_starts_at: form.sale_price.trim() && form.sale_starts_at ? form.sale_starts_at : null,
+      sale_ends_at: form.sale_price.trim() && form.sale_ends_at ? `${form.sale_ends_at} 23:59:59` : null,
+      specs: Object.fromEntries(Object.entries(specs).filter(([, v]) => v.trim() !== '')),
+      variants: useVariants
+        ? variantRows.map((r) => ({
+            id: r.id, options: r.options, sku: r.sku || null, is_active: r.is_active,
+            price: r.price.trim() ? Number(r.price.replace(',', '.')) : null,
+            stock: Number(r.stock) || 0,
+          }))
+        : [],
+    }
+
+    if (useVariants && variantRows.length === 0) {
+      setErrors({ variants: 'Créez au moins une variante, ou désactivez les variantes.' })
+      setSaving(false)
+      return
     }
 
     try {
@@ -161,6 +202,18 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
           </CardContent>
         </Card>
 
+        <ProductDetailsEditor
+          attributes={attributes}
+          currency={form.currency}
+          specs={specs}
+          onSpecsChange={setSpecs}
+          useVariants={useVariants}
+          onUseVariantsChange={setUseVariants}
+          rows={variantRows}
+          onRowsChange={setVariantRows}
+          errors={errors}
+        />
+
         <Card>
           <CardHeader><CardTitle>Photos ({gallery.length + newFiles.length}/{MAX_IMAGES})</CardTitle></CardHeader>
           <CardContent className="space-y-3">
@@ -224,8 +277,41 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="stock">Quantité en stock</Label>
-              <Input id="stock" type="number" min={0} inputMode="numeric" value={form.stock} onChange={field('stock')} />
+              <Input id="stock" type="number" min={0} inputMode="numeric" value={useVariants ? String(variantRows.filter((r) => r.is_active).reduce((s, r) => s + (Number(r.stock) || 0), 0)) : form.stock} onChange={field('stock')} disabled={useVariants} />
+              {useVariants && <p className="text-xs text-muted-foreground">Calculé à partir des variantes.</p>}
               {error('stock')}
+            </div>
+            <div className="space-y-3 border-t pt-4">
+              <div>
+                <p className="text-sm font-medium">Promotion (facultatif)</p>
+                <p className="text-xs text-muted-foreground">Le client voit l'ancien prix barré. Laissez vide pour ne pas faire de promotion.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="sale_price">Prix promo</Label>
+                <Input id="sale_price" inputMode="decimal" placeholder="Ex. : 29,00" value={form.sale_price} onChange={field('sale_price')} />
+                {form.sale_price && form.price && Number(form.sale_price.replace(',', '.')) < Number(form.price.replace(',', '.')) && (
+                  <p className="text-xs text-green-700">
+                    Soit -{Math.round((1 - Number(form.sale_price.replace(',', '.')) / Number(form.price.replace(',', '.'))) * 100)} %
+                  </p>
+                )}
+                {error('sale_price')}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor="sale_starts_at" className="text-xs">Du</Label>
+                  <Input id="sale_starts_at" type="date" value={form.sale_starts_at} onChange={field('sale_starts_at')} disabled={!form.sale_price} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="sale_ends_at" className="text-xs">Au (inclus)</Label>
+                  <Input id="sale_ends_at" type="date" min={form.sale_starts_at || undefined} value={form.sale_ends_at} onChange={field('sale_ends_at')} disabled={!form.sale_price} />
+                </div>
+              </div>
+              {error('sale_ends_at')}
+              {form.sale_price && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setForm({ ...form, sale_price: '', sale_starts_at: '', sale_ends_at: '' })}>
+                  Arrêter la promotion
+                </Button>
+              )}
             </div>
             <div className="flex items-center justify-between gap-4 border-t pt-4">
               <div>

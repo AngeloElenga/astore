@@ -25,83 +25,83 @@ import Image from "next/image";
 const values = [
   {
     icon: Heart,
-    title: "Proximite",
+    title: "Proximité",
     description:
-      "Nous connectons les commercants locaux avec leur communaute, favorisant une economie de proximite.",
+      "Nous connectons les commerçants de Kinshasa avec leur communauté, en favorisant une économie de quartier et des circuits courts.",
   },
   {
     icon: Shield,
     title: "Confiance",
     description:
-      "Chaque vendeur est verifie et chaque transaction securisee pour votre tranquillite d'esprit.",
+      "Chaque vendeur est vérifié et chaque transaction sécurisée, pour votre tranquillité d'esprit du premier clic à la livraison.",
   },
   {
     icon: Clock,
-    title: "Rapidite",
+    title: "Rapidité",
     description:
-      "La livraison rapide est au coeur de notre service. Recevez vos achats en un temps record.",
+      "La livraison rapide est au cœur de notre service. Recevez vos achats en moins de deux heures dans les zones couvertes.",
   },
   {
     icon: Leaf,
-    title: "Responsabilite",
+    title: "Responsabilité",
     description:
-      "Nous privilegions les circuits courts et reduisons l'empreinte carbone des livraisons.",
+      "Nous privilégions les circuits courts et optimisons les tournées de livraison pour réduire l'empreinte carbone.",
   },
 ];
 
 const stats = [
-  { value: "50K+", label: "Clients actifs", icon: Users },
-  { value: "5K+", label: "Vendeurs partenaires", icon: Store },
-  { value: "500+", label: "Livreurs", icon: Truck },
-  { value: "15", label: "Villes couvertes", icon: Globe },
+  { value: "10K+", label: "Clients actifs", icon: Users },
+  { value: "500+", label: "Vendeurs partenaires", icon: Store },
+  { value: "200+", label: "Livreurs", icon: Truck },
+  { value: "12", label: "Communes couvertes", icon: Globe },
 ];
 
 const milestones = [
   {
-    year: "2022",
-    title: "Naissance de RapidLiv",
-    description:
-      "Lancement de la plateforme a Dakar avec 50 vendeurs partenaires et une equipe de 20 livreurs.",
-  },
-  {
     year: "2023",
-    title: "Expansion nationale",
+    title: "Naissance d'AStore",
     description:
-      "Extension du service a 5 nouvelles villes et passage a 1000 vendeurs actifs sur la plateforme.",
+      "Lancement de la plateforme à Kinshasa avec 20 vendeurs partenaires et une petite équipe de livreurs dans la commune de Gombe.",
   },
   {
     year: "2024",
-    title: "Innovation technologique",
+    title: "Extension dans la capitale",
     description:
-      "Lancement du suivi GPS en temps reel et integration des paiements Mobile Money.",
+      "Déploiement du service dans 12 communes de Kinshasa et passage à 500 vendeurs actifs sur la plateforme.",
   },
   {
     year: "2025",
+    title: "Innovation technologique",
+    description:
+      "Lancement du suivi GPS en temps réel et intégration des paiements Mobile Money (M-Pesa, Orange Money, Airtel Money).",
+  },
+  {
+    year: "2026",
     title: "Aujourd'hui",
     description:
-      "Plus de 5000 vendeurs, 500 livreurs et 50 000 clients font confiance a RapidLiv quotidiennement.",
+      "Plus de 500 vendeurs, 200 livreurs et 10 000 clients font confiance à AStore chaque jour à Kinshasa.",
   },
 ];
 
 const team = [
   {
-    name: "Amadou Diallo",
-    role: "CEO & Co-fondateur",
+    name: "Jean Kabasele",
+    role: "Directeur général",
     image: "/placeholder.svg?height=200&width=200",
   },
   {
-    name: "Fatou Ndiaye",
-    role: "CTO & Co-fondatrice",
+    name: "Marie Lukusa",
+    role: "Directrice technique",
     image: "/placeholder.svg?height=200&width=200",
   },
   {
-    name: "Moussa Sarr",
-    role: "Directeur Operations",
+    name: "Patrick Mbuyi",
+    role: "Directeur des opérations",
     image: "/placeholder.svg?height=200&width=200",
   },
   {
-    name: "Aissatou Ba",
-    role: "Directrice Marketing",
+    name: "Sarah Nsimba",
+    role: "Directrice marketing",
     image: "/placeholder.svg?height=200&width=200",
   },
 ];
@@ -121,17 +121,18 @@ export default function AProposPage() {
                   Notre histoire
                 </span>
                 <h1 className="mb-6 text-balance text-4xl font-bold tracking-tight text-foreground md:text-5xl">
-                  Revolutionner le commerce local en Afrique
+                  Révolutionner le commerce local à Kinshasa
                 </h1>
                 <p className="mb-8 text-lg text-muted-foreground">
-                  RapidLiv est ne de la volonte de connecter les commercants locaux avec leur
-                  communaute grace a une solution de livraison rapide et fiable. Notre mission :
-                  rendre le commerce de proximite accessible a tous.
+                  AStore est né de la volonté de connecter les commerçants locaux de Kinshasa avec
+                  leur communauté, grâce à une solution de livraison rapide et fiable. Notre
+                  mission : rendre le commerce de proximité accessible à tous, partout dans la
+                  capitale.
                 </p>
                 <div className="flex flex-wrap gap-4">
                   <Button asChild size="lg">
                     <Link href="/inscription">
-                      Rejoindre RapidLiv
+                      Rejoindre AStore
                       <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                   </Button>
@@ -147,8 +148,8 @@ export default function AProposPage() {
                       <div className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-primary">
                         <Truck className="h-12 w-12 text-primary-foreground" />
                       </div>
-                      <p className="text-2xl font-bold text-foreground">RapidLiv</p>
-                      <p className="text-muted-foreground">Depuis 2022</p>
+                      <p className="text-2xl font-bold text-foreground">AStore</p>
+                      <p className="text-muted-foreground">Depuis 2023 · Kinshasa</p>
                     </div>
                   </div>
                 </div>
@@ -185,10 +186,10 @@ export default function AProposPage() {
                   </div>
                   <h2 className="mb-4 text-2xl font-bold text-foreground">Notre mission</h2>
                   <p className="text-muted-foreground">
-                    Democratiser l'acces au commerce en ligne en Afrique en offrant une plateforme
-                    simple, rapide et securisee qui connecte les commercants locaux avec leurs
-                    clients. Nous croyons que chaque entrepreneur merite d'avoir acces a un marche
-                    elargi sans les contraintes logistiques traditionnelles.
+                    Démocratiser l'accès au commerce en ligne à Kinshasa en offrant une plateforme
+                    simple, rapide et sécurisée qui connecte les commerçants locaux avec leurs
+                    clients. Nous croyons que chaque entrepreneur congolais mérite d'avoir accès à
+                    un marché élargi, sans les contraintes logistiques traditionnelles.
                   </p>
                 </CardContent>
               </Card>
@@ -200,10 +201,10 @@ export default function AProposPage() {
                   </div>
                   <h2 className="mb-4 text-2xl font-bold text-foreground">Notre vision</h2>
                   <p className="text-muted-foreground">
-                    Devenir la reference de la livraison rapide en Afrique de l'Ouest, en couvrant
-                    toutes les grandes villes de la region d'ici 2027. Nous aspirons a creer un
-                    ecosysteme ou vendeurs, livreurs et clients prosperent ensemble grace a la
-                    technologie et l'innovation.
+                    Devenir la référence de la livraison rapide en République Démocratique du
+                    Congo, en couvrant toutes les grandes villes du pays d'ici 2030. Nous aspirons
+                    à créer un écosystème où vendeurs, livreurs et clients prospèrent ensemble
+                    grâce à la technologie et à l'innovation locale.
                   </p>
                 </CardContent>
               </Card>
@@ -217,8 +218,8 @@ export default function AProposPage() {
             <div className="mb-12 text-center">
               <h2 className="mb-4 text-3xl font-bold text-foreground">Nos valeurs</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Ces principes guident chacune de nos decisions et definissent notre facon de
-                travailler avec nos partenaires et clients.
+                Ces principes guident chacune de nos décisions et définissent notre façon de
+                travailler avec nos partenaires et nos clients.
               </p>
             </div>
 
@@ -244,8 +245,8 @@ export default function AProposPage() {
             <div className="mb-12 text-center">
               <h2 className="mb-4 text-3xl font-bold text-foreground">Notre parcours</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                De startup locale a plateforme nationale, decouvrez les etapes cles de notre
-                croissance.
+                De startup locale à plateforme de référence à Kinshasa, découvrez les étapes clés
+                de notre croissance.
               </p>
             </div>
 
@@ -285,10 +286,10 @@ export default function AProposPage() {
         <section className="bg-muted/30 py-16">
           <div className="container mx-auto px-4">
             <div className="mb-12 text-center">
-              <h2 className="mb-4 text-3xl font-bold text-foreground">Notre equipe</h2>
+              <h2 className="mb-4 text-3xl font-bold text-foreground">Notre équipe</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Une equipe passionnee et diversifiee, unie par la volonte de transformer le commerce
-                local en Afrique.
+                Une équipe passionnée et diversifiée, unie par la volonté de transformer le
+                commerce local à Kinshasa et en RDC.
               </p>
             </div>
 
@@ -323,8 +324,8 @@ export default function AProposPage() {
                   Reconnus pour notre excellence
                 </h2>
                 <p className="mb-8 text-muted-foreground">
-                  Notre engagement envers l'innovation et la qualite de service a ete reconnu par
-                  plusieurs organisations prestigieuses.
+                  Notre engagement envers l'innovation et la qualité de service a été reconnu par
+                  plusieurs organisations.
                 </p>
                 <div className="space-y-4">
                   <div className="flex items-center gap-4">
@@ -332,8 +333,8 @@ export default function AProposPage() {
                       <Award className="h-6 w-6 text-warning" />
                     </div>
                     <div>
-                      <p className="font-semibold text-foreground">Meilleure Startup Tech 2024</p>
-                      <p className="text-sm text-muted-foreground">Africa Tech Awards</p>
+                      <p className="font-semibold text-foreground">Meilleure startup tech 2025</p>
+                      <p className="text-sm text-muted-foreground">Africa Tech Awards · Kinshasa</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
@@ -341,8 +342,8 @@ export default function AProposPage() {
                       <TrendingUp className="h-6 w-6 text-success" />
                     </div>
                     <div>
-                      <p className="font-semibold text-foreground">Top 10 Startups a suivre</p>
-                      <p className="text-sm text-muted-foreground">Forbes Africa 2024</p>
+                      <p className="font-semibold text-foreground">Top 10 startups à suivre</p>
+                      <p className="text-sm text-muted-foreground">Forum économique de la RDC</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
@@ -350,8 +351,8 @@ export default function AProposPage() {
                       <Users className="h-6 w-6 text-primary" />
                     </div>
                     <div>
-                      <p className="font-semibold text-foreground">Prix de l'Impact Social</p>
-                      <p className="text-sm text-muted-foreground">Fondation Tony Elumelu 2023</p>
+                      <p className="font-semibold text-foreground">Prix de l'impact social</p>
+                      <p className="text-sm text-muted-foreground">Fondation pour l'entrepreneuriat congolais</p>
                     </div>
                   </div>
                 </div>
@@ -366,19 +367,19 @@ export default function AProposPage() {
                 <Card className="border-0 bg-gradient-to-br from-accent/10 to-accent/5">
                   <CardContent className="p-6 text-center">
                     <p className="text-4xl font-bold text-accent">98%</p>
-                    <p className="text-sm text-muted-foreground">Satisfaction</p>
+                    <p className="text-sm text-muted-foreground">Satisfaction client</p>
                   </CardContent>
                 </Card>
                 <Card className="border-0 bg-gradient-to-br from-success/10 to-success/5">
                   <CardContent className="p-6 text-center">
-                    <p className="text-4xl font-bold text-success">500K+</p>
-                    <p className="text-sm text-muted-foreground">Livraisons</p>
+                    <p className="text-4xl font-bold text-success">50K+</p>
+                    <p className="text-sm text-muted-foreground">Livraisons effectuées</p>
                   </CardContent>
                 </Card>
                 <Card className="border-0 bg-gradient-to-br from-warning/10 to-warning/5">
                   <CardContent className="p-6 text-center">
-                    <p className="text-4xl font-bold text-warning">30min</p>
-                    <p className="text-sm text-muted-foreground">Delai moyen</p>
+                    <p className="text-4xl font-bold text-warning">2h</p>
+                    <p className="text-sm text-muted-foreground">Délai moyen</p>
                   </CardContent>
                 </Card>
               </div>
@@ -393,15 +394,15 @@ export default function AProposPage() {
               <CardContent className="p-8 md:p-12">
                 <div className="mx-auto max-w-2xl text-center">
                   <h2 className="mb-4 text-3xl font-bold text-primary-foreground">
-                    Rejoignez l'aventure RapidLiv
+                    Rejoignez l'aventure AStore
                   </h2>
                   <p className="mb-8 text-primary-foreground/90">
-                    Que vous soyez client, vendeur ou livreur, faites partie de la revolution du
-                    commerce local en Afrique.
+                    Que vous soyez client, vendeur ou livreur à Kinshasa, faites partie de la
+                    révolution du commerce local en RDC.
                   </p>
                   <div className="flex flex-col justify-center gap-4 sm:flex-row">
                     <Button asChild size="lg" variant="secondary">
-                      <Link href="/inscription">Creer un compte</Link>
+                      <Link href="/inscription">Créer un compte</Link>
                     </Button>
                     <Button
                       asChild

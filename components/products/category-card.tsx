@@ -20,16 +20,19 @@ export function CategoryCard({ category }: CategoryCardProps) {
   const Icon = category.icon ? iconMap[category.icon] || Smartphone : Smartphone
 
   return (
-    <Link href={`/produits?categorie=${category.slug}`}>
-      <Card className="group overflow-hidden transition-all hover:shadow-md hover:border-primary/50">
-        <CardContent className="p-6 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+    <Link href={`/produits?categorie=${category.slug}`} className="block h-full">
+      <Card className="group flex h-full flex-col overflow-hidden transition-all hover:shadow-md hover:border-primary/50 active:scale-[0.98]">
+        <CardContent className="flex flex-1 flex-col items-center p-6 text-center">
+          <div className="mb-4 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
             <Icon className="h-7 w-7" />
           </div>
-          <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">
+
+          {/* Hauteur fixe = toutes les cartes alignées, quel que soit le texte */}
+          <h3 className="line-clamp-2 min-h-[2.75rem] font-semibold text-foreground transition-colors group-hover:text-primary">
             {category.name}
           </h3>
-          <p className="text-sm text-muted-foreground mt-1">
+
+          <p className="mt-1 text-sm text-muted-foreground">
             {category.productCount} produits
           </p>
         </CardContent>

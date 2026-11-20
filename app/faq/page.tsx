@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
@@ -11,9 +13,16 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Search, ShoppingCart, Truck, CreditCard, Store, Users, HelpCircle } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
+import {
+  Search,
+  ShoppingCart,
+  Truck,
+  CreditCard,
+  Store,
+  Users,
+  HelpCircle,
+  ShieldCheck,
+} from "lucide-react";
 
 const faqCategories = [
   {
@@ -22,24 +31,32 @@ const faqCategories = [
     icon: ShoppingCart,
     questions: [
       {
-        q: "Comment passer une commande ?",
-        a: "Parcourez notre catalogue, ajoutez les produits au panier, puis procedez au paiement. Vous pouvez choisir votre adresse de livraison et votre mode de paiement prefere.",
+        q: "Comment passer une commande sur AStore ?",
+        a: "Parcourez le catalogue, ajoutez les produits au panier, puis validez votre commande. Vous choisissez votre adresse de livraison (avec position GPS) et votre mode de paiement. Un code de retrait est généré pour chaque commande.",
+      },
+      {
+        q: "Puis-je commander chez plusieurs vendeurs en une seule fois ?",
+        a: "Oui. Votre panier peut contenir des produits de plusieurs boutiques. Chaque vendeur prépare sa commande séparément, mais vous payez une seule fois et un seul livreur peut tout récupérer.",
       },
       {
         q: "Puis-je modifier ou annuler ma commande ?",
-        a: "Vous pouvez modifier ou annuler votre commande tant qu'elle n'a pas ete prise en charge par le vendeur. Rendez-vous dans 'Mes commandes' pour effectuer des modifications.",
+        a: "Vous pouvez annuler gratuitement tant que le vendeur n'a pas accepté la commande. Une fois acceptée, contactez le support : l'annulation dépend de l'état de préparation du colis.",
       },
       {
         q: "Comment suivre ma commande ?",
-        a: "Apres avoir passe commande, vous recevrez un lien de suivi par SMS et email. Vous pouvez egalement suivre votre commande en temps reel depuis votre espace client.",
+        a: "Depuis « Mes commandes », cliquez sur la commande concernée. Vous voyez l'état en temps réel (reçue, acceptée, en préparation, prête, en livraison, livrée) et, dès que le livreur partage sa position, sa position GPS sur la carte.",
       },
       {
-        q: "Que faire si je ne recois pas ma commande ?",
-        a: "Contactez notre service client immediatement. Nous enqueterons et vous proposerons un remboursement ou une nouvelle livraison selon la situation.",
+        q: "Que faire si je ne reçois pas ma commande ?",
+        a: "Contactez d'abord le livreur via le bouton « Appeler » sur la page de suivi. Si le problème persiste, ouvrez une réclamation depuis la page de la commande. Notre équipe enquête sous 48 h.",
       },
       {
         q: "Comment retourner un produit ?",
-        a: "Vous disposez de 7 jours apres reception pour retourner un produit. Contactez le vendeur via l'application pour initier le retour.",
+        a: "Ouvrez une réclamation dans les 48 h suivant la livraison depuis la page de la commande. Joignez une photo si le produit est endommagé. Le vendeur répond, puis notre équipe tranche.",
+      },
+      {
+        q: "Qu'est-ce que le code de livraison ?",
+        a: "C'est un code à 4 chiffres affiché sur votre page de suivi. Vous le donnez au livreur uniquement après avoir reçu et vérifié le colis. Il protège les deux parties : sans code, le livreur ne peut pas clôturer la livraison.",
       },
     ],
   },
@@ -49,24 +66,28 @@ const faqCategories = [
     icon: Truck,
     questions: [
       {
-        q: "Quels sont les delais de livraison ?",
-        a: "Les delais varient selon votre localisation. En zone urbaine, la livraison peut se faire en moins de 2 heures. Pour les zones plus eloignees, comptez 24 a 48 heures.",
+        q: "Quels sont les délais de livraison à Kinshasa ?",
+        a: "En zone urbaine couverte, la livraison se fait en moins de 2 heures après l'acceptation du vendeur. Pour les zones plus éloignées (Nsele, Maluku), comptez 2 à 4 heures.",
       },
       {
-        q: "Combien coute la livraison ?",
-        a: "Les frais de livraison dependent de la distance et du poids de votre commande. Ils sont calcules automatiquement et affiches avant le paiement.",
+        q: "Combien coûte la livraison ?",
+        a: "Les frais dépendent de la distance entre la boutique et votre adresse, calculée automatiquement à partir des positions GPS. Le montant exact s'affiche avant le paiement, en USD ou en FC.",
       },
       {
-        q: "Dans quelles zones livrez-vous ?",
-        a: "Nous livrons actuellement dans les principales villes du Senegal : Dakar, Thies, Saint-Louis, Kaolack, Ziguinchor, et plus encore.",
+        q: "Dans quelles communes livrez-vous ?",
+        a: "Nous livrons actuellement dans 12 communes de Kinshasa : Gombe, Limete, Lemba, Ngaliema, Masina, Kintambo, Bandalungwa, Kalamu, Kasa-Vubu, Ndjili, Matete et une partie de Nsele. Vérifiez la disponibilité en saisissant votre adresse au moment de la commande.",
       },
       {
-        q: "Puis-je choisir un creneau de livraison ?",
-        a: "Oui, vous pouvez choisir un creneau de livraison lors de la commande. Nous faisons notre maximum pour respecter vos preferences.",
+        q: "Puis-je choisir un créneau de livraison ?",
+        a: "Vous pouvez ajouter une instruction (« livrer après 18 h », « appeler avant d'arriver ») au moment de la commande. Le livreur en tient compte autant que possible, mais le trafic à Kinshasa peut modifier l'heure d'arrivée.",
       },
       {
-        q: "Que se passe-t-il si je suis absent lors de la livraison ?",
-        a: "Le livreur vous contactera par telephone. Vous pouvez convenir d'un nouveau creneau ou demander la livraison chez un voisin.",
+        q: "Que se passe-t-il si je suis absent à la livraison ?",
+        a: "Le livreur vous appelle via le bouton « Appeler » de sa page. Vous pouvez convenir d'un rendez-vous, demander le dépôt chez un voisin de confiance, ou laisser la commande au gardien. Sans réponse après 15 minutes, le livreur peut être amené à repartir.",
+      },
+      {
+        q: "Puis-je suivre le livreur en temps réel ?",
+        a: "Oui, dès que le livreur a récupéré le colis et activé le partage de position, une carte apparaît sur votre page de suivi avec sa position et l'itinéraire vers vous.",
       },
     ],
   },
@@ -77,19 +98,27 @@ const faqCategories = [
     questions: [
       {
         q: "Quels modes de paiement acceptez-vous ?",
-        a: "Nous acceptons le paiement en especes a la livraison, Orange Money, MTN Money, Wave, et les cartes bancaires Visa et Mastercard.",
+        a: "Mobile Money (M-Pesa, Orange Money, Airtel Money), espèces à la livraison, et carte bancaire Visa/Mastercard. Vous pouvez payer en dollars (USD) ou en francs congolais (FC).",
       },
       {
-        q: "Le paiement est-il securise ?",
-        a: "Oui, toutes nos transactions sont securisees. Nous utilisons des protocoles de cryptage pour proteger vos informations bancaires.",
+        q: "Le paiement est-il sécurisé ?",
+        a: "Oui. Pour Mobile Money, votre argent est bloqué par AStore et n'est versé au vendeur qu'après confirmation de la livraison. En cas de problème, le remboursement est traité par l'équipe AStore.",
+      },
+      {
+        q: "Puis-je payer en espèces à la livraison ?",
+        a: "Oui, si votre compte le permet (au moins une commande livrée auparavant) et si le montant reste sous le plafond autorisé. Le paiement en espèces n'est possible que si tous les articles du panier sont dans la même devise.",
       },
       {
         q: "Comment obtenir un remboursement ?",
-        a: "En cas de probleme avec votre commande, contactez le support. Le remboursement sera effectue sous 3 a 5 jours ouvrables via votre mode de paiement initial.",
+        a: "Ouvrez une réclamation depuis la page de la commande concernée. Si elle est acceptée, le remboursement est effectué sous 3 à 5 jours ouvrables par Mobile Money ou sur votre carte, selon votre mode de paiement initial.",
       },
       {
         q: "Puis-je payer en plusieurs fois ?",
-        a: "Cette option n'est pas disponible pour le moment, mais nous travaillons a l'integrer prochainement.",
+        a: "Pas encore. Cette option est en cours d'étude pour les commandes supérieures à un certain montant. Nous vous tiendrons informés.",
+      },
+      {
+        q: "Que faire si mon paiement Mobile Money échoue ?",
+        a: "Vérifiez votre solde et le numéro saisi. Vous pouvez relancer le paiement depuis la page de la commande tant que le panier n'a pas expiré (généralement 30 minutes). Le support peut aussi vous aider par WhatsApp.",
       },
     ],
   },
@@ -99,20 +128,24 @@ const faqCategories = [
     icon: Store,
     questions: [
       {
-        q: "Comment devenir vendeur sur RapidLiv ?",
-        a: "Inscrivez-vous sur notre page 'Devenir vendeur', fournissez les documents requis, et notre equipe validera votre compte sous 24-48 heures.",
+        q: "Comment devenir vendeur sur AStore ?",
+        a: "Inscrivez-vous sur la page « Devenir vendeur », renseignez le nom de votre boutique, sa localisation GPS et vos coordonnées. Notre équipe valide votre compte sous 24 à 48 h.",
       },
       {
         q: "Quels sont les frais pour les vendeurs ?",
-        a: "Nous prelevons une commission de 5% a 10% sur chaque vente, selon votre plan. Aucun frais mensuel fixe.",
+        a: "AStore prélève une commission de 5 % à 10 % sur chaque vente, selon votre volume. Aucun abonnement mensuel, aucun frais d'inscription.",
       },
       {
-        q: "Comment sont geres les paiements pour les vendeurs ?",
-        a: "Les paiements sont verses hebdomadairement sur votre compte bancaire ou Mobile Money, apres deduction de la commission.",
+        q: "Comment sont gérés les paiements pour les vendeurs ?",
+        a: "Les gains sont versés chaque semaine par Mobile Money (M-Pesa, Orange Money ou Airtel Money), après déduction de la commission AStore. Vous pouvez suivre vos revenus dans votre tableau de bord.",
       },
       {
-        q: "Puis-je gerer mes propres livraisons ?",
-        a: "Vous pouvez choisir d'utiliser nos livreurs partenaires ou de gerer vous-meme vos livraisons selon vos preferences.",
+        q: "Puis-je gérer moi-même mes livraisons ?",
+        a: "Vous pouvez utiliser nos livreurs partenaires (recommandé) ou livrer vous-même vos clients. Dans les deux cas, la commande doit être marquée « prête » avant la remise au livreur.",
+      },
+      {
+        q: "Comment gérer mon stock ?",
+        a: "Depuis votre tableau de bord, chaque produit a un champ « stock ». Le stock est automatiquement décrémenté à chaque commande, et une alerte vous est envoyée quand il passe sous 5 unités.",
       },
     ],
   },
@@ -122,43 +155,59 @@ const faqCategories = [
     icon: Users,
     questions: [
       {
-        q: "Comment devenir livreur RapidLiv ?",
-        a: "Rendez-vous sur notre page 'Devenir livreur', remplissez le formulaire d'inscription et fournissez les documents requis (piece d'identite, permis si applicable).",
+        q: "Comment devenir livreur AStore ?",
+        a: "Inscrivez-vous sur la page « Devenir livreur », fournissez votre pièce d'identité, un garant et les informations de votre véhicule (moto, vélo, voiture). Notre équipe valide votre dossier sous 24 à 48 h.",
       },
       {
-        q: "Quels vehicules sont acceptes ?",
-        a: "Nous acceptons les velos, motos, scooters et voitures. Chaque type de vehicule correspond a differentes categories de livraison.",
+        q: "Quels véhicules sont acceptés ?",
+        a: "Vélo, moto/scooter et voiture. Chaque type correspond à une capacité et à une zone de livraison différentes. La moto est le mode le plus courant à Kinshasa.",
       },
       {
-        q: "Comment sont calculees les remunerations ?",
-        a: "La remuneration depend de la distance parcourue et du type de livraison. Vous gagnez entre 500 et 4000 FCFA par livraison.",
+        q: "Comment sont calculées mes rémunérations ?",
+        a: "Chaque livraison vous rapporte un montant fixe, plus une prime selon la distance parcourue. Vous voyez le montant exact avant d'accepter une livraison.",
       },
       {
-        q: "Quand suis-je paye ?",
-        a: "Les paiements sont effectues chaque semaine. Vous pouvez choisir un virement bancaire ou un transfert Mobile Money.",
+        q: "Quand suis-je payé ?",
+        a: "Vos gains sont disponibles dès la livraison confirmée. Vous pouvez demander un retrait par Mobile Money quand vous le souhaitez, ou attendre le versement hebdomadaire automatique.",
+      },
+      {
+        q: "Que se passe-t-il si je ne peux pas faire une livraison ?",
+        a: "Sur la page de livraison active, cliquez sur « Je ne peux pas faire cette livraison » pour libérer la commande. Elle redevient disponible pour les autres livreurs. Des abandons répétés peuvent entraîner une suspension du compte.",
+      },
+      {
+        q: "Comment fonctionne le code de retrait chez le vendeur ?",
+        a: "À la boutique, demandez au vendeur son code de retrait à 4 chiffres et saisissez-le dans l'application. Cela confirme que vous avez bien récupéré le colis, et vous protège en cas de litige.",
       },
     ],
   },
   {
     id: "compte",
-    title: "Compte & Securite",
-    icon: HelpCircle,
+    title: "Compte & Sécurité",
+    icon: ShieldCheck,
     questions: [
       {
-        q: "Comment creer un compte ?",
-        a: "Cliquez sur 'S'inscrire', renseignez vos informations (nom, email, telephone) et verifiez votre numero par SMS.",
+        q: "Comment créer un compte ?",
+        a: "Cliquez sur « S'inscrire », choisissez votre rôle (client, vendeur ou livreur), renseignez vos informations et vérifiez votre numéro de téléphone par WhatsApp ou SMS.",
       },
       {
-        q: "J'ai oublie mon mot de passe, que faire ?",
-        a: "Cliquez sur 'Mot de passe oublie' sur la page de connexion. Vous recevrez un lien de reinitialisation par email.",
+        q: "J'ai oublié mon mot de passe, que faire ?",
+        a: "Cliquez sur « Mot de passe oublié » sur la page de connexion. Vous recevrez un lien de réinitialisation par email ou un code par WhatsApp si votre email n'est pas vérifié.",
       },
       {
         q: "Comment modifier mes informations personnelles ?",
-        a: "Connectez-vous a votre compte, puis accedez a 'Mon profil' pour modifier vos informations personnelles et adresses.",
+        a: "Depuis « Mon compte », vous pouvez changer votre nom, votre email, votre numéro de téléphone et votre mot de passe. Le changement de numéro nécessite une vérification par WhatsApp.",
       },
       {
         q: "Comment supprimer mon compte ?",
-        a: "Contactez notre service client pour demander la suppression de votre compte. Cette action est irreversible.",
+        a: "Depuis « Mon compte », section « Supprimer mon compte ». Cette action est refusée si une commande, un retrait ou de l'argent sont encore en cours sur votre compte.",
+      },
+      {
+        q: "Pourquoi dois-je vérifier mon numéro de téléphone ?",
+        a: "La vérification WhatsApp est obligatoire pour les vendeurs et livreurs (communication des commandes), et recommandée pour les clients (suivi de livraison, réinitialisation de mot de passe).",
+      },
+      {
+        q: "Mes données sont-elles protégées ?",
+        a: "Oui. Nous ne partageons vos données qu'avec le vendeur et le livreur concernés par votre commande. Vous pouvez télécharger l'ensemble de vos données depuis « Mon compte → Mes données ».",
       },
     ],
   },
@@ -168,14 +217,16 @@ export default function FAQPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  const filteredCategories = faqCategories.map((category) => ({
-    ...category,
-    questions: category.questions.filter(
-      (q) =>
-        q.q.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        q.a.toLowerCase().includes(searchQuery.toLowerCase())
-    ),
-  })).filter((category) => category.questions.length > 0);
+  const filteredCategories = faqCategories
+    .map((category) => ({
+      ...category,
+      questions: category.questions.filter(
+        (q) =>
+          q.q.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          q.a.toLowerCase().includes(searchQuery.toLowerCase()),
+      ),
+    }))
+    .filter((category) => category.questions.length > 0);
 
   const displayedCategories = selectedCategory
     ? filteredCategories.filter((c) => c.id === selectedCategory)
@@ -191,13 +242,12 @@ export default function FAQPage() {
           <div className="container mx-auto px-4">
             <div className="mx-auto max-w-3xl text-center">
               <h1 className="mb-6 text-balance text-4xl font-bold tracking-tight text-foreground md:text-5xl">
-                Questions frequentes
+                Questions fréquentes
               </h1>
               <p className="mb-8 text-lg text-muted-foreground">
-                Trouvez rapidement des reponses a vos questions sur RapidLiv.
+                Trouvez rapidement des réponses à vos questions sur AStore.
               </p>
 
-              {/* Search Bar */}
               <div className="relative mx-auto max-w-xl">
                 <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -218,6 +268,7 @@ export default function FAQPage() {
             <div className="flex flex-wrap justify-center gap-3">
               <Button
                 variant={selectedCategory === null ? "default" : "outline"}
+                className={selectedCategory === null ? "" : "bg-transparent"}
                 onClick={() => setSelectedCategory(null)}
               >
                 Tout
@@ -226,6 +277,7 @@ export default function FAQPage() {
                 <Button
                   key={category.id}
                   variant={selectedCategory === category.id ? "default" : "outline"}
+                  className={selectedCategory === category.id ? "" : "bg-transparent"}
                   onClick={() => setSelectedCategory(category.id)}
                 >
                   <category.icon className="mr-2 h-4 w-4" />
@@ -240,11 +292,11 @@ export default function FAQPage() {
         <section className="py-12">
           <div className="container mx-auto px-4">
             {displayedCategories.length === 0 ? (
-              <div className="text-center py-12">
+              <div className="py-12 text-center">
                 <HelpCircle className="mx-auto mb-4 h-16 w-16 text-muted-foreground" />
-                <h3 className="mb-2 text-xl font-semibold text-foreground">Aucun resultat</h3>
+                <h3 className="mb-2 text-xl font-semibold text-foreground">Aucun résultat</h3>
                 <p className="text-muted-foreground">
-                  Aucune question ne correspond a votre recherche. Essayez avec d'autres mots-cles.
+                  Aucune question ne correspond à votre recherche. Essayez avec d'autres mots-clés.
                 </p>
               </div>
             ) : (
@@ -263,9 +315,7 @@ export default function FAQPage() {
                       <Accordion type="single" collapsible className="w-full">
                         {category.questions.map((item, index) => (
                           <AccordionItem key={index} value={`item-${index}`}>
-                            <AccordionTrigger className="text-left">
-                              {item.q}
-                            </AccordionTrigger>
+                            <AccordionTrigger className="text-left">{item.q}</AccordionTrigger>
                             <AccordionContent className="text-muted-foreground">
                               {item.a}
                             </AccordionContent>
@@ -287,18 +337,27 @@ export default function FAQPage() {
               <CardContent className="p-8 text-center">
                 <HelpCircle className="mx-auto mb-4 h-12 w-12 text-primary" />
                 <h2 className="mb-2 text-2xl font-bold text-foreground">
-                  Vous n'avez pas trouve votre reponse ?
+                  Vous n'avez pas trouvé votre réponse ?
                 </h2>
                 <p className="mb-6 text-muted-foreground">
-                  Notre equipe support est disponible pour vous aider. Contactez-nous et nous vous
-                  repondrons rapidement.
+                  Notre équipe support est disponible pour vous aider. Contactez-nous et nous vous
+                  répondrons rapidement.
                 </p>
                 <div className="flex flex-col justify-center gap-4 sm:flex-row">
                   <Button asChild>
                     <Link href="/contact">Nous contacter</Link>
                   </Button>
-                  <Button asChild variant="outline">
-                    <a href="tel:+221331234567">+221 33 123 45 67</a>
+                  <Button asChild variant="outline" className="bg-transparent">
+                    <a href="tel:+243813761498">+243 813 761 498</a>
+                  </Button>
+                  <Button asChild variant="outline" className="bg-transparent">
+                    <a
+                      href="https://wa.me/243813761498"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      WhatsApp
+                    </a>
                   </Button>
                 </div>
               </CardContent>

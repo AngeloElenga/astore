@@ -5,7 +5,8 @@ import Link from "next/link"
 import { CheckCircle2, Circle, Clock, ExternalLink, Loader2, MapPin } from "lucide-react"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
-import { MapEmbed } from "@/components/maps/map-embed"
+import { MapPicker } from "@/components/maps/map-picker"
+import { StorefrontEditor, storefrontFrom, storefrontPayload, type StorefrontValue } from "@/components/vendor/storefront-editor"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,6 +26,7 @@ export default function VendorShopPage() {
   const [form, setForm] = useState(EMPTY)
   const [position, setPosition] = useState<{ latitude: number; longitude: number } | null>(null)
   const [locating, setLocating] = useState(false)
+  const [store, setStore] = useState<StorefrontValue>(storefrontFrom(null))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
 
@@ -40,6 +42,7 @@ export default function VendorShopPage() {
           city: data.businessAddress.city,
         })
         setPosition(data.businessAddress.location)
+        setStore(storefrontFrom(data))
       })
       .catch((error) => {
         // 404 = boutique pas encore créée : formulaire vide
@@ -84,6 +87,7 @@ export default function VendorShopPage() {
         business_description: form.business_description.trim() || null,
         district: form.district.trim() || null,
         ...position,
+        ...storefrontPayload(store),
       })
       setProfile(saved)
       await refresh()   // le nom de la boutique apparaît dans la barre latérale
@@ -144,6 +148,8 @@ export default function VendorShopPage() {
               </CardContent>
             </Card>
 
+            <StorefrontEditor value={store} onChange={setStore} profile={profile} onProfile={setProfile} errors={errors} />
+
             <Card>
               <CardHeader>
                 <CardTitle>Adresse et position</CardTitle>
@@ -168,18 +174,13 @@ export default function VendorShopPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 rounded-md bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-muted-foreground">
-                    {position ? `Position : ${position.latitude.toFixed(5)}, ${position.longitude.toFixed(5)}` : "Placez-vous dans votre boutique, puis relevez la position."}
-                  </p>
-                  <Button type="button" variant="outline" size="sm" className="gap-2 bg-transparent" onClick={locate} disabled={locating}>
-                    <MapPin className="h-4 w-4" />{locating ? "Localisation…" : position ? "Relever à nouveau" : "Je suis à ma boutique"}
-                  </Button>
+                <div className="space-y-2">
+                  <Label>Position exacte de la boutique</Label>
+                  <MapPicker value={position} onChange={setPosition} />
                 </div>
                 {error("latitude")}
                 {error("longitude")}
 
-                {position && <MapEmbed latitude={position.latitude} longitude={position.longitude} title="Position de la boutique" />}
               </CardContent>
             </Card>
           </div>

@@ -17,66 +17,67 @@ import {
   Users,
   Clock,
   Shield,
+  Phone,
 } from "lucide-react";
 import Link from "next/link";
 
 const clientSteps = [
   {
     icon: Search,
-    title: "Parcourez les produits",
+    title: "Parcourez le catalogue",
     description:
-      "Explorez notre catalogue de milliers de produits provenant de vendeurs locaux verifies. Utilisez les filtres pour trouver exactement ce que vous cherchez.",
+      "Des milliers de produits de vendeurs locaux à Kinshasa : alimentation, téléphones, mode, maison. Filtrez par quartier ou par catégorie pour trouver ce qu'il vous faut.",
   },
   {
     icon: ShoppingCart,
     title: "Ajoutez au panier",
     description:
-      "Selectionnez vos articles et ajoutez-les a votre panier. Vous pouvez commander aupres de plusieurs vendeurs en une seule commande.",
+      "Sélectionnez vos articles. Vous pouvez commander chez plusieurs vendeurs en une seule fois : nous regroupons les livraisons pour vous faire économiser.",
   },
   {
     icon: CreditCard,
-    title: "Choisissez votre paiement",
+    title: "Payez comme vous voulez",
     description:
-      "Payez en especes a la livraison, par Mobile Money (Orange Money, MTN Money, Wave) ou par carte bancaire selon votre preference.",
+      "Mobile Money (M-Pesa, Orange Money, Airtel Money), espèces à la livraison ou carte bancaire. Vous choisissez, en dollars ou en francs congolais.",
   },
   {
     icon: Truck,
     title: "Recevez votre commande",
     description:
-      "Un livreur se charge de recuperer votre commande et vous la livre a l'adresse de votre choix. Livraison rapide garantie.",
+      "Un livreur récupère votre colis chez le vendeur et vous le remet à domicile. Livraison en moins de 2 heures dans les zones couvertes de Kinshasa.",
   },
   {
     icon: MapPin,
-    title: "Suivez en temps reel",
+    title: "Suivez en temps réel",
     description:
-      "Suivez votre livreur sur la carte en temps reel grace au GPS. Vous savez exactement quand votre commande arrivera.",
+      "Suivez votre livreur sur la carte, du départ de la boutique jusqu'à votre porte. Vous savez exactement quand il arrive, sans appeler personne.",
   },
 ];
 
 const vendorSteps = [
   {
     icon: Store,
-    title: "Creez votre boutique",
+    title: "Créez votre boutique",
     description:
-      "Inscrivez-vous en tant que vendeur et configurez votre boutique en quelques minutes. Ajoutez vos informations et logo.",
+      "Inscrivez-vous gratuitement, renseignez le nom de votre boutique, sa localisation et ajoutez votre logo. Votre vitrine est en ligne en quelques minutes.",
   },
   {
     icon: Package,
-    title: "Ajoutez vos produits",
+    title: "Publiez vos produits",
     description:
-      "Listez vos produits avec photos, descriptions et prix. Gerez votre stock facilement depuis votre tableau de bord.",
+      "Ajoutez photos, descriptions et prix en dollars ou en francs congolais. Gérez votre stock directement depuis votre tableau de bord.",
   },
   {
     icon: Users,
     title: "Recevez des commandes",
     description:
-      "Les clients passent commande sur la plateforme. Vous etes notifie instantanement de chaque nouvelle commande.",
+      "Chaque nouvelle commande vous est notifiée instantanément par WhatsApp et dans l'application. Acceptez-la en un clic.",
   },
   {
     icon: CheckCircle,
-    title: "Preparez et confirmez",
+    title: "Préparez et remettez",
     description:
-      "Preparez la commande et confirmez qu'elle est prete. Un livreur viendra la recuperer automatiquement.",
+      "Préparez le colis, remettez-le au livreur avec le code de retrait. Vous êtes payé dès la livraison confirmée.",
   },
 ];
 
@@ -85,48 +86,48 @@ const driverSteps = [
     icon: Users,
     title: "Inscrivez-vous",
     description:
-      "Rejoignez notre reseau de livreurs. Fournissez vos documents et informations sur votre vehicule.",
+      "Rejoignez notre réseau de livreurs à Kinshasa. Fournissez votre pièce d'identité, un garant et les informations de votre véhicule (moto, vélo, voiture).",
   },
   {
     icon: MapPin,
-    title: "Activez votre disponibilite",
+    title: "Activez votre disponibilité",
     description:
-      "Indiquez quand vous etes disponible pour effectuer des livraisons dans votre zone geographique.",
+      "Indiquez quand vous êtes disponible et dans quelles communes vous livrez : Gombe, Limete, Lemba, Ngaliema, Masina… Vous travaillez à votre rythme.",
   },
   {
     icon: Truck,
     title: "Acceptez des livraisons",
     description:
-      "Recevez des notifications de livraisons a proximite. Acceptez celles qui vous conviennent.",
+      "Recevez des propositions de livraison proches de votre position. Acceptez celles qui vous conviennent et suivez l'itinéraire fourni.",
   },
   {
     icon: CreditCard,
-    title: "Gagnez de l'argent",
+    title: "Gagnez et retirez",
     description:
-      "Effectuez les livraisons et gagnez de l'argent. Retraits hebdomadaires automatiques sur votre compte.",
+      "Chaque livraison vous rapporte un montant fixe plus une prime de distance. Retirez votre argent par Mobile Money quand vous le souhaitez.",
   },
 ];
 
 const features = [
   {
     icon: Clock,
-    title: "Livraison rapide",
-    description: "Recevez vos commandes en moins de 2 heures dans les zones couvertes.",
+    title: "Livraison en moins de 2h",
+    description: "Dans les communes couvertes de Kinshasa, votre colis arrive en moins de 2 heures.",
   },
   {
     icon: Shield,
-    title: "Paiement securise",
-    description: "Vos transactions sont protegees. Payez en especes ou en ligne en toute securite.",
+    title: "Paiement sécurisé",
+    description: "Mobile Money, espèces ou carte. Votre argent est protégé jusqu'à la livraison.",
   },
   {
     icon: MapPin,
-    title: "Suivi GPS",
-    description: "Suivez votre commande en temps reel sur la carte jusqu'a la livraison.",
+    title: "Suivi GPS en direct",
+    description: "Suivez votre livreur sur la carte jusqu'à votre porte, en temps réel.",
   },
   {
     icon: Users,
-    title: "Vendeurs verifies",
-    description: "Tous nos vendeurs sont verifies pour garantir la qualite des produits.",
+    title: "Vendeurs vérifiés",
+    description: "Chaque boutique est contrôlée par notre équipe avant sa mise en ligne.",
   },
 ];
 
@@ -141,11 +142,12 @@ export default function CommentCaMarchePage() {
           <div className="container mx-auto px-4">
             <div className="mx-auto max-w-3xl text-center">
               <h1 className="mb-6 text-balance text-4xl font-bold tracking-tight text-foreground md:text-5xl">
-                Comment ca marche ?
+                Comment ça marche ?
               </h1>
               <p className="text-lg text-muted-foreground md:text-xl">
-                RapidLiv connecte clients, vendeurs et livreurs pour une experience d'achat fluide et
-                rapide. Decouvrez comment utiliser notre plateforme.
+                AStore connecte clients, vendeurs et livreurs à Kinshasa pour une expérience
+                d'achat simple, rapide et fiable. Découvrez comment utiliser la plateforme,
+                que vous soyez acheteur, commerçant ou livreur.
               </p>
             </div>
           </div>
@@ -179,7 +181,8 @@ export default function CommentCaMarchePage() {
               </span>
               <h2 className="mb-4 text-3xl font-bold text-foreground">Commandez en quelques clics</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Achetez aupres de vendeurs locaux et faites-vous livrer rapidement a domicile.
+                Achetez auprès des commerçants de votre quartier et faites-vous livrer à domicile,
+                au bureau ou chez un proche.
               </p>
             </div>
 
@@ -192,16 +195,14 @@ export default function CommentCaMarchePage() {
                     className={`flex flex-col gap-8 md:flex-row ${index % 2 === 1 ? "md:flex-row-reverse" : ""}`}
                   >
                     <div className="flex-1">
-                      <Card
-                        className={`h-full ${index % 2 === 0 ? "md:mr-8" : "md:ml-8"}`}
-                      >
+                      <Card className={`h-full ${index % 2 === 0 ? "md:mr-8" : "md:ml-8"}`}>
                         <CardContent className="p-6">
                           <div className="mb-4 flex items-center gap-4">
                             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
                               <step.icon className="h-6 w-6" />
                             </div>
                             <span className="text-sm font-medium text-muted-foreground">
-                              Etape {index + 1}
+                              Étape {index + 1}
                             </span>
                           </div>
                           <h3 className="mb-2 text-xl font-semibold text-foreground">{step.title}</h3>
@@ -240,8 +241,8 @@ export default function CommentCaMarchePage() {
               </span>
               <h2 className="mb-4 text-3xl font-bold text-foreground">Vendez vos produits facilement</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Rejoignez notre marketplace et touchez des milliers de clients sans vous soucier de la
-                livraison.
+                Rejoignez la marketplace et touchez des milliers de clients à Kinshasa, sans vous
+                soucier de la livraison ni des paiements.
               </p>
             </div>
 
@@ -282,8 +283,8 @@ export default function CommentCaMarchePage() {
               </span>
               <h2 className="mb-4 text-3xl font-bold text-foreground">Livrez et gagnez de l'argent</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Travaillez a votre rythme et gagnez de l'argent en effectuant des livraisons dans votre
-                ville.
+                Travaillez à votre rythme et générez un revenu complémentaire en livrant dans
+                votre commune. Inscription gratuite, paiement rapide.
               </p>
             </div>
 
@@ -322,15 +323,15 @@ export default function CommentCaMarchePage() {
               <CardContent className="p-8 md:p-12">
                 <div className="mx-auto max-w-2xl text-center">
                   <h2 className="mb-4 text-3xl font-bold text-primary-foreground">
-                    Pret a commencer ?
+                    Prêt à commencer ?
                   </h2>
                   <p className="mb-8 text-primary-foreground/90">
-                    Rejoignez des milliers d'utilisateurs qui font confiance a RapidLiv pour leurs achats
-                    et livraisons quotidiens.
+                    Rejoignez les milliers d'utilisateurs à Kinshasa qui achètent, vendent et livrent
+                    chaque jour avec AStore.
                   </p>
                   <div className="flex flex-col justify-center gap-4 sm:flex-row">
                     <Button asChild size="lg" variant="secondary">
-                      <Link href="/inscription">Creer un compte</Link>
+                      <Link href="/inscription">Créer un compte</Link>
                     </Button>
                     <Button
                       asChild

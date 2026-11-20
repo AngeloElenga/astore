@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { Ban, Eye, EyeOff, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react"
+import { Ban, Eye, EyeOff, ListChecks, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react"
+import { CategoryAttributesDialog } from "@/components/admin/category-attributes-dialog"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { Badge } from "@/components/ui/badge"
@@ -30,6 +31,7 @@ export default function AdminCatalogPage() {
   const [ratings, setRatings] = useState<LaravelPage<Rating> | null>(null)
 
   const [editing, setEditing] = useState<Partial<AdminCategory> | null>(null)
+  const [specsOf, setSpecsOf] = useState<AdminCategory | null>(null)
   const [blocking, setBlocking] = useState<VendorProduct | null>(null)
   const [reason, setReason] = useState("")
 
@@ -91,6 +93,7 @@ export default function AdminCatalogPage() {
                     <p className="text-sm text-muted-foreground">{c.productCount ?? 0} produit(s) · ordre {c.position}</p>
                   </div>
                   <div className="flex">
+                    <Button variant="ghost" size="icon" aria-label="Caractéristiques" title="Caractéristiques et variantes" onClick={() => setSpecsOf(c)}><ListChecks className="h-4 w-4" /></Button>
                     <Button variant="ghost" size="icon" aria-label="Modifier" onClick={() => setEditing(c)}><Pencil className="h-4 w-4" /></Button>
                     <Button variant="ghost" size="icon" aria-label="Supprimer" className="hover:text-destructive"
                       onClick={() => window.confirm(`Supprimer « ${c.name} » ?`) && call(api.delete(`/admin/categories/${c.id}`), "Catégorie supprimée.")}>
@@ -186,6 +189,7 @@ export default function AdminCatalogPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <CategoryAttributesDialog category={specsOf} onClose={() => setSpecsOf(null)} />
     </DashboardShell>
   )
 }

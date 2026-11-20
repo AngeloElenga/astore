@@ -47,6 +47,19 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
   const [missing, setMissing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [reordering, setReordering] = useState(false)
+  // Position du client lui-même, s'il veut se voir sur la carte (il n'est pas forcément chez lui)
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null)
+  const [locatingMe, setLocatingMe] = useState(false)
+
+  function showMe() {
+    if (!("geolocation" in navigator)) return toast.error("La localisation n'est pas disponible sur cet appareil.")
+    setLocatingMe(true)
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => { setMe({ lat: coords.latitude, lng: coords.longitude }); setLocatingMe(false) },
+      () => { setLocatingMe(false); toast.error("Impossible de vous localiser. Autorisez la localisation.") },
+      { enableHighAccuracy: true, timeout: 15000 },
+    )
+  }
 
   const load = useCallback(async () => {
     try {
@@ -85,11 +98,15 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
     const results = await Promise.allSettled(items.map((item) => api.get<Product>(`/products/${item.productId}`)))
     setReordering(false)
 
-    const available = results.flatMap((result, index) =>
-      result.status === "fulfilled" && result.value.stock > 0
-        ? [{ product: result.value, quantity: items[index].quantity }]
-        : [],
-    )
+    const available = results.flatMap((result, index) => {
+      if (result.status !== "fulfilled") return []
+      const product = result.value
+      const variantId = items[index].variantId
+      const variant = variantId ? product.variants?.find((v) => v.id === variantId && v.isActive) ?? null : null
+      const stock = variant ? variant.stock : product.stock
+      if (stock <= 0 || (product.hasVariants && !variant)) return []
+      return [{ product, quantity: items[index].quantity, variant }]
+    })
 
     if (available.length === 0) {
       toast.error("Ces produits ne sont plus disponibles pour le moment.")
@@ -273,8 +290,29 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                       latitude={position.latitude}
                       longitude={position.longitude}
                       destination={dest ? { lat: dest.latitude, lng: dest.longitude } : undefined}
-                      title="Livreur"
+                      title="Votre livreur"
+                      originKind="driver"
+                      destinationTitle="Votre adresse"
+                      destinationKind="home"
+                      follow
+                      extraMarkers={[
+                        ...(order.pickup?.location
+                          ? [{ lat: order.pickup.location.latitude, lng: order.pickup.location.longitude, kind: "shop" as const, title: order.pickup.businessName ?? "Boutique" }]
+                          : []),
+                        ...(me ? [{ ...me, kind: "me" as const, title: "Vous êtes ici" }] : []),
+                      ]}
                     />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="flex flex-wrap gap-x-3 gap-y-1">
+                        <span>🏪 Boutique</span>
+                        <span>🛵 Livreur</span>
+                        <span>🏠 Votre adresse</span>
+                        {me && <span>📍 Vous</span>}
+                      </span>
+                      <Button type="button" variant="outline" size="sm" className="h-7 bg-transparent" onClick={me ? () => setMe(null) : showMe} disabled={locatingMe}>
+                        {locatingMe ? "Localisation…" : me ? "Me retirer de la carte" : "Me situer sur la carte"}
+                      </Button>
+                    </div>
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">
@@ -382,6 +420,7 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                     >
                       {item.name}
                     </Link>
+                    {item.variant && <p className="text-muted-foreground">{item.variant}</p>}
                     <p className="text-muted-foreground">Qté : {item.quantity}</p>
                   </div>
                   <p className="shrink-0 font-medium text-foreground">{formatMoney(item.total, order.currency)}</p>
@@ -399,6 +438,12 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Frais de service</span>
+                    {order.discountAmount ? (
+                      <div className="flex justify-between text-green-700">
+                        <span>Remise</span>
+                        <span>-{formatMoney(order.discountAmount, order.currency)}</span>
+                      </div>
+                    ) : null}
                   <span>{formatMoney(order.serviceFee, order.currency)}</span>
                 </div>
               </div>
@@ -421,7 +466,7 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
 
             {order.paymentStatus !== "unpaid" && (
               <a href={fileUrl(`/orders/${order.id}/receipt`)} download>
-                <Button variant="outline" className="w-full gap-2 bg-transparent mb-4">
+                <Button variant="outline" className="w-full gap-2 bg-transparent mb-2">
                   <Download className="h-4 w-4" />Télécharger le reçu
                 </Button>
               </a>

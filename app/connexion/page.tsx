@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TwoFactorStep } from "@/components/auth/two-factor-step";
+import { SocialLogin } from "@/components/auth/social-login";
 import { Eye, EyeOff, Mail, Lock, UserCircle, Store, Bike } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ApiError } from "@/lib/api";
@@ -233,6 +234,8 @@ function LoginForm() {
                     </Button>
                   </form>
                 )}
+
+                <div className="mt-4"><SocialLogin onDone={finish} /></div>
                 <div className="mt-6 text-center">
                   <p className="text-sm text-muted-foreground">
                     Vous n'avez pas de compte ?{" "}

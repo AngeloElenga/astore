@@ -1,26 +1,15 @@
 "use client";
 
-import React from "react"
-
+import React from "react";
+import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Bike,
   Car,
   Clock,
-  CreditCard,
   MapPin,
   Shield,
   Smartphone,
@@ -31,137 +20,95 @@ import {
   Calendar,
   Zap,
 } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
 
 const benefits = [
   {
     icon: Clock,
     title: "Horaires flexibles",
     description:
-      "Travaillez quand vous voulez. Activez votre disponibilite selon votre emploi du temps.",
+      "Travaillez quand vous voulez. Activez votre disponibilité selon votre emploi du temps, sans engagement.",
   },
   {
     icon: Banknote,
     title: "Revenus attractifs",
     description:
-      "Gagnez jusqu'a 150 000 FCFA par semaine selon votre engagement et votre zone.",
+      "Gagnez jusqu'à 150 000 FC par semaine selon votre engagement et votre zone de livraison.",
   },
   {
     icon: Zap,
     title: "Paiements rapides",
     description:
-      "Retraits hebdomadaires automatiques sur votre compte bancaire ou Mobile Money.",
+      "Retirez votre argent par Mobile Money (M-Pesa, Orange Money, Airtel Money) quand vous le souhaitez.",
   },
   {
     icon: Smartphone,
     title: "Application intuitive",
     description:
-      "Une application simple pour gerer vos livraisons, navigation GPS integree.",
+      "Une application simple pour gérer vos livraisons, avec navigation GPS intégrée et itinéraires optimisés.",
   },
   {
     icon: Shield,
     title: "Assurance incluse",
     description:
-      "Beneficiez d'une assurance responsabilite civile pendant vos livraisons.",
+      "Bénéficiez d'une assurance responsabilité civile pendant vos livraisons, sans frais supplémentaires.",
   },
   {
     icon: Users,
-    title: "Communaute active",
+    title: "Communauté active",
     description:
-      "Rejoignez une communaute de livreurs et partagez vos experiences.",
+      "Rejoignez une communauté de livreurs à Kinshasa et partagez vos expériences, astuces et bons plans.",
   },
 ];
 
 const requirements = [
   "Avoir au moins 18 ans",
-  "Posseder un smartphone Android ou iPhone",
-  "Disposer d'un vehicule (moto, velo ou voiture)",
+  "Posséder un smartphone Android ou iPhone",
+  "Disposer d'un véhicule (moto, vélo ou voiture)",
   "Avoir un casier judiciaire vierge",
-  "Fournir une piece d'identite valide",
+  "Fournir une pièce d'identité valide",
   "Permis de conduire (pour moto/voiture)",
 ];
 
 const vehicleTypes = [
-  { value: "velo", label: "Velo", icon: Bike },
-  { value: "moto", label: "Moto / Scooter", icon: Bike },
-  { value: "voiture", label: "Voiture", icon: Car },
+  { value: "velo", label: "Vélo", icon: Bike, hint: "Idéal pour les courtes distances dans le quartier" },
+  { value: "moto", label: "Moto / Scooter", icon: Bike, hint: "Le plus populaire à Kinshasa" },
+  { value: "voiture", label: "Voiture", icon: Car, hint: "Pour les gros volumes et les longues distances" },
 ];
 
 const earnings = [
-  {
-    vehicle: "Velo",
-    perDelivery: "500 - 1 500 FCFA",
-    weekly: "40 000 - 80 000 FCFA",
-  },
-  {
-    vehicle: "Moto",
-    perDelivery: "800 - 2 500 FCFA",
-    weekly: "70 000 - 120 000 FCFA",
-  },
-  {
-    vehicle: "Voiture",
-    perDelivery: "1 500 - 4 000 FCFA",
-    weekly: "100 000 - 180 000 FCFA",
-  },
+  { vehicle: "Vélo", perDelivery: "1 000 - 2 500 FC", weekly: "50 000 - 90 000 FC" },
+  { vehicle: "Moto", perDelivery: "1 500 - 4 000 FC", weekly: "80 000 - 130 000 FC" },
+  { vehicle: "Voiture", perDelivery: "2 500 - 6 000 FC", weekly: "120 000 - 180 000 FC" },
 ];
 
 const steps = [
   {
     number: "01",
     title: "Inscrivez-vous",
-    description: "Remplissez le formulaire avec vos informations et documents.",
+    description:
+      "Remplissez le formulaire avec vos informations et documents (pièce d'identité, permis, photo du véhicule).",
   },
   {
     number: "02",
-    title: "Verification",
-    description: "Nous verifions vos documents sous 24-48h.",
+    title: "Vérification",
+    description:
+      "Nous vérifions vos documents sous 24 à 48 heures. Vous recevez une réponse par WhatsApp.",
   },
   {
     number: "03",
     title: "Formation",
-    description: "Suivez une courte formation en ligne sur l'application.",
+    description:
+      "Suivez une courte formation en ligne sur l'application et les bonnes pratiques de livraison.",
   },
   {
     number: "04",
     title: "Commencez",
-    description: "Activez-vous et commencez a livrer !",
+    description:
+      "Activez votre disponibilité et commencez à livrer dès le lendemain !",
   },
 ];
 
-const cities = [
-  "Dakar",
-  "Thies",
-  "Saint-Louis",
-  "Kaolack",
-  "Ziguinchor",
-  "Touba",
-  "Mbour",
-  "Rufisque",
-  "Autre",
-];
-
 export default function DevenirLivreurPage() {
-  const [formData, setFormData] = useState({
-    fullName: "",
-    email: "",
-    phone: "",
-    city: "",
-    vehicleType: "",
-    hasLicense: false,
-    acceptTerms: false,
-  });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setIsSubmitting(false);
-    setIsSubmitted(true);
-  };
-
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -179,15 +126,15 @@ export default function DevenirLivreurPage() {
                   Gagnez de l'argent en livrant avec AStore
                 </h1>
                 <p className="mb-8 text-lg text-muted-foreground">
-                  Rejoignez notre reseau de 500+ livreurs et travaillez a votre rythme. Revenus
-                  attractifs, horaires flexibles et paiements rapides.
+                  Rejoignez notre réseau de livreurs à Kinshasa et travaillez à votre rythme.
+                  Revenus attractifs, horaires flexibles et paiements rapides par Mobile Money.
                 </p>
                 <div className="flex flex-wrap gap-4">
                   <Button asChild size="lg" className="bg-success text-success-foreground hover:bg-success/90">
-                    <a href="/inscription?role=livreur">
+                    <Link href="/inscription?role=livreur">
                       Devenir livreur
                       <ArrowRight className="ml-2 h-4 w-4" />
-                    </a>
+                    </Link>
                   </Button>
                   <Button asChild variant="outline" size="lg">
                     <Link href="/contact">En savoir plus</Link>
@@ -205,22 +152,22 @@ export default function DevenirLivreurPage() {
                 <Card className="border-0 bg-gradient-to-br from-primary/10 to-primary/5">
                   <CardContent className="p-6 text-center">
                     <MapPin className="mx-auto mb-2 h-8 w-8 text-primary" />
-                    <p className="text-3xl font-bold text-foreground">15</p>
-                    <p className="text-sm text-muted-foreground">Villes couvertes</p>
+                    <p className="text-3xl font-bold text-foreground">12</p>
+                    <p className="text-sm text-muted-foreground">Communes couvertes</p>
                   </CardContent>
                 </Card>
                 <Card className="border-0 bg-gradient-to-br from-warning/10 to-warning/5">
                   <CardContent className="p-6 text-center">
                     <Banknote className="mx-auto mb-2 h-8 w-8 text-warning" />
                     <p className="text-3xl font-bold text-foreground">150K</p>
-                    <p className="text-sm text-muted-foreground">FCFA/semaine max</p>
+                    <p className="text-sm text-muted-foreground">FC/semaine max</p>
                   </CardContent>
                 </Card>
                 <Card className="border-0 bg-gradient-to-br from-accent/10 to-accent/5">
                   <CardContent className="p-6 text-center">
                     <Calendar className="mx-auto mb-2 h-8 w-8 text-accent" />
                     <p className="text-3xl font-bold text-foreground">7j/7</p>
-                    <p className="text-sm text-muted-foreground">Disponibilite</p>
+                    <p className="text-sm text-muted-foreground">Disponibilité</p>
                   </CardContent>
                 </Card>
               </div>
@@ -236,7 +183,7 @@ export default function DevenirLivreurPage() {
                 Pourquoi devenir livreur AStore ?
               </h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Rejoignez une equipe dynamique et profitez de nombreux avantages.
+                Rejoignez une équipe dynamique et profitez de nombreux avantages.
               </p>
             </div>
 
@@ -262,7 +209,7 @@ export default function DevenirLivreurPage() {
             <div className="mb-12 text-center">
               <h2 className="mb-4 text-3xl font-bold text-foreground">Combien pouvez-vous gagner ?</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Vos revenus dependent de votre vehicule, votre zone et votre disponibilite.
+                Vos revenus dépendent de votre véhicule, votre zone et votre disponibilité.
               </p>
             </div>
 
@@ -271,7 +218,7 @@ export default function DevenirLivreurPage() {
                 <Card key={item.vehicle}>
                   <CardContent className="p-6 text-center">
                     <div className="mb-4 flex items-center justify-center gap-2">
-                      {item.vehicle === "Velo" && <Bike className="h-8 w-8 text-success" />}
+                      {item.vehicle === "Vélo" && <Bike className="h-8 w-8 text-success" />}
                       {item.vehicle === "Moto" && <Bike className="h-8 w-8 text-primary" />}
                       {item.vehicle === "Voiture" && <Car className="h-8 w-8 text-accent" />}
                       <h3 className="text-xl font-bold text-foreground">{item.vehicle}</h3>
@@ -290,7 +237,7 @@ export default function DevenirLivreurPage() {
             </div>
 
             <p className="mt-8 text-center text-sm text-muted-foreground">
-              * Estimations basees sur une activite a temps plein. Les revenus reels peuvent varier.
+              * Estimations basées sur une activité à temps plein. Les revenus réels peuvent varier.
             </p>
           </div>
         </section>
@@ -316,7 +263,7 @@ export default function DevenirLivreurPage() {
               <div>
                 <Card className="border-success/20 bg-gradient-to-br from-success/5 to-transparent">
                   <CardContent className="p-8">
-                    <h3 className="mb-6 text-xl font-bold text-foreground">Vehicules acceptes</h3>
+                    <h3 className="mb-6 text-xl font-bold text-foreground">Véhicules acceptés</h3>
                     <div className="space-y-4">
                       {vehicleTypes.map((vehicle) => (
                         <div
@@ -328,13 +275,7 @@ export default function DevenirLivreurPage() {
                           </div>
                           <div>
                             <p className="font-semibold text-foreground">{vehicle.label}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {vehicle.value === "velo"
-                                ? "Ideal pour les courtes distances"
-                                : vehicle.value === "moto"
-                                  ? "Le plus populaire"
-                                  : "Pour les gros volumes"}
-                            </p>
+                            <p className="text-sm text-muted-foreground">{vehicle.hint}</p>
                           </div>
                         </div>
                       ))}
@@ -352,7 +293,7 @@ export default function DevenirLivreurPage() {
             <div className="mb-12 text-center">
               <h2 className="mb-4 text-3xl font-bold text-foreground">Comment s'inscrire ?</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Rejoignez notre equipe en quelques etapes simples.
+                Rejoignez notre équipe en quelques étapes simples.
               </p>
             </div>
 
@@ -377,183 +318,46 @@ export default function DevenirLivreurPage() {
           </div>
         </section>
 
-        {/* Registration Form Section */}
+        {/* CTA Section — remplace le formulaire factice */}
         <section id="inscription" className="py-16">
           <div className="container mx-auto px-4">
             <div className="mx-auto max-w-2xl">
-              <div className="mb-8 text-center">
-                <h2 className="mb-4 text-3xl font-bold text-foreground">
-                  Postulez maintenant
-                </h2>
-                <p className="text-muted-foreground">
-                  Remplissez le formulaire et commencez a livrer des demain !
-                </p>
-              </div>
-
-              {isSubmitted ? (
-                <Card className="border-success/50 bg-success/10">
-                  <CardContent className="p-8 text-center">
-                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/20">
-                      <CheckCircle className="h-8 w-8 text-success" />
-                    </div>
-                    <h3 className="mb-2 text-xl font-semibold text-foreground">
-                      Candidature envoyee !
-                    </h3>
-                    <p className="mb-6 text-muted-foreground">
-                      Merci pour votre candidature ! Notre equipe va examiner votre dossier et vous
-                      contactera sous 24-48h pour les prochaines etapes.
-                    </p>
-                    <Button asChild className="bg-success text-success-foreground hover:bg-success/90">
-                      <Link href="/">Retour a l'accueil</Link>
+              <Card className="border-success/30 bg-gradient-to-br from-success/5 to-transparent">
+                <CardContent className="p-8 text-center">
+                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/15">
+                    <Bike className="h-8 w-8 text-success" />
+                  </div>
+                  <h2 className="mb-3 text-2xl font-bold text-foreground">
+                    Prêt à commencer ?
+                  </h2>
+                  <p className="mb-6 text-muted-foreground">
+                    L'inscription se fait en ligne, en quelques minutes. Vous créez votre compte
+                    livreur, puis notre équipe vérifie votre dossier sous 24 à 48 heures.
+                  </p>
+                  <div className="flex flex-col justify-center gap-3 sm:flex-row">
+                    <Button asChild size="lg" className="bg-success text-success-foreground hover:bg-success/90">
+                      <Link href="/inscription?role=livreur">
+                        Créer mon compte livreur
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
                     </Button>
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card>
-                  <CardContent className="p-6">
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                      <div className="space-y-2">
-                        <Label htmlFor="fullName">Nom complet</Label>
-                        <Input
-                          id="fullName"
-                          placeholder="Votre nom et prenom"
-                          value={formData.fullName}
-                          onChange={(e) =>
-                            setFormData({ ...formData, fullName: e.target.value })
-                          }
-                          required
-                        />
-                      </div>
-
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="email">Email</Label>
-                          <Input
-                            id="email"
-                            type="email"
-                            placeholder="votre@email.com"
-                            value={formData.email}
-                            onChange={(e) =>
-                              setFormData({ ...formData, email: e.target.value })
-                            }
-                            required
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="phone">Telephone</Label>
-                          <Input
-                            id="phone"
-                            placeholder="+221 XX XXX XX XX"
-                            value={formData.phone}
-                            onChange={(e) =>
-                              setFormData({ ...formData, phone: e.target.value })
-                            }
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="city">Ville</Label>
-                          <Select
-                            value={formData.city}
-                            onValueChange={(value) =>
-                              setFormData({ ...formData, city: value })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Selectionnez votre ville" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {cities.map((city) => (
-                                <SelectItem key={city} value={city.toLowerCase()}>
-                                  {city}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="vehicleType">Type de vehicule</Label>
-                          <Select
-                            value={formData.vehicleType}
-                            onValueChange={(value) =>
-                              setFormData({ ...formData, vehicleType: value })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Selectionnez votre vehicule" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {vehicleTypes.map((vehicle) => (
-                                <SelectItem key={vehicle.value} value={vehicle.value}>
-                                  {vehicle.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-
-                      <div className="space-y-4">
-                        <div className="flex items-start space-x-3">
-                          <Checkbox
-                            id="license"
-                            checked={formData.hasLicense}
-                            onCheckedChange={(checked) =>
-                              setFormData({ ...formData, hasLicense: checked as boolean })
-                            }
-                          />
-                          <Label htmlFor="license" className="text-sm leading-relaxed">
-                            Je possede un permis de conduire valide (requis pour moto/voiture)
-                          </Label>
-                        </div>
-
-                        <div className="flex items-start space-x-3">
-                          <Checkbox
-                            id="terms"
-                            checked={formData.acceptTerms}
-                            onCheckedChange={(checked) =>
-                              setFormData({ ...formData, acceptTerms: checked as boolean })
-                            }
-                          />
-                          <Label htmlFor="terms" className="text-sm leading-relaxed">
-                            J'accepte les{" "}
-                            <Link href="/conditions" className="text-primary hover:underline">
-                              conditions generales
-                            </Link>{" "}
-                            et la{" "}
-                            <Link href="/confidentialite" className="text-primary hover:underline">
-                              politique de confidentialite
-                            </Link>{" "}
-                            de AStore.
-                          </Label>
-                        </div>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        className="w-full bg-success text-success-foreground hover:bg-success/90"
-                        size="lg"
-                        disabled={!formData.acceptTerms || isSubmitting}
-                      >
-                        {isSubmitting ? (
-                          <>
-                            <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                            Envoi en cours...
-                          </>
-                        ) : (
-                          <>
-                            <Bike className="mr-2 h-4 w-4" />
-                            Envoyer ma candidature
-                          </>
-                        )}
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
-              )}
+                    <Button asChild variant="outline" size="lg">
+                      <Link href="/connexion">J'ai déjà un compte</Link>
+                    </Button>
+                  </div>
+                  <p className="mt-4 text-xs text-muted-foreground">
+                    En créant un compte, vous acceptez les{" "}
+                    <Link href="/legal/cgu" className="text-primary hover:underline">
+                      conditions générales
+                    </Link>{" "}
+                    et la{" "}
+                    <Link href="/legal/confidentialite" className="text-primary hover:underline">
+                      politique de confidentialité
+                    </Link>
+                    .
+                  </p>
+                </CardContent>
+              </Card>
             </div>
           </div>
         </section>

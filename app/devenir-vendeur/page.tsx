@@ -1,22 +1,11 @@
 "use client";
 
-import React from "react"
-
+import React from "react";
+import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Store,
   TrendingUp,
@@ -30,45 +19,43 @@ import {
   ArrowRight,
   Percent,
 } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
 
 const benefits = [
   {
     icon: Users,
-    title: "Acces a des milliers de clients",
+    title: "Accès à des milliers de clients",
     description:
-      "Touchez une large audience de clients actifs recherchant des produits locaux de qualite.",
+      "Touchez une large audience de clients actifs recherchant des produits locaux de qualité à Kinshasa.",
   },
   {
     icon: Truck,
-    title: "Logistique geree pour vous",
+    title: "Logistique gérée pour vous",
     description:
       "Concentrez-vous sur vos produits, nous nous occupons de la livraison avec nos livreurs partenaires.",
   },
   {
     icon: CreditCard,
-    title: "Paiements securises",
+    title: "Paiements sécurisés",
     description:
-      "Recevez vos paiements de maniere securisee, directement sur votre compte bancaire ou Mobile Money.",
+      "Recevez vos paiements de manière sécurisée par Mobile Money (M-Pesa, Orange Money, Airtel Money).",
   },
   {
     icon: BarChart3,
     title: "Tableau de bord complet",
     description:
-      "Suivez vos ventes, gerez vos stocks et analysez vos performances en temps reel.",
+      "Suivez vos ventes, gérez vos stocks et analysez vos performances en temps réel.",
   },
   {
     icon: Shield,
     title: "Protection vendeur",
     description:
-      "Beneficiez de notre protection contre les fraudes et les impayés pour vendre en toute serenite.",
+      "Bénéficiez de notre protection contre les fraudes et les impayés pour vendre en toute sérénité.",
   },
   {
     icon: Clock,
     title: "Support 7j/7",
     description:
-      "Notre equipe support est disponible pour vous accompagner dans le developpement de votre activite.",
+      "Notre équipe support est disponible pour vous accompagner dans le développement de votre activité.",
   },
 ];
 
@@ -76,9 +63,9 @@ const pricing = [
   {
     name: "Starter",
     commission: "10%",
-    description: "Ideal pour debuter",
+    description: "Idéal pour débuter",
     features: [
-      "Jusqu'a 50 produits",
+      "Jusqu'à 50 produits",
       "Tableau de bord basique",
       "Support par email",
       "Paiement hebdomadaire",
@@ -90,12 +77,12 @@ const pricing = [
     commission: "8%",
     description: "Pour les vendeurs actifs",
     features: [
-      "Produits illimites",
-      "Tableau de bord avance",
+      "Produits illimités",
+      "Tableau de bord avancé",
       "Support prioritaire",
       "Paiement bi-hebdomadaire",
-      "Statistiques detaillees",
-      "Badge vendeur verifie",
+      "Statistiques détaillées",
+      "Badge vendeur vérifié",
     ],
     recommended: true,
   },
@@ -105,11 +92,11 @@ const pricing = [
     description: "Pour les grands volumes",
     features: [
       "Tout Business +",
-      "Account manager dedie",
-      "API d'integration",
+      "Account manager dédié",
+      "API d'intégration",
       "Paiement quotidien",
-      "Promotions sponsorisees",
-      "Formation personnalisee",
+      "Promotions sponsorisées",
+      "Formation personnalisée",
     ],
     recommended: false,
   },
@@ -118,59 +105,27 @@ const pricing = [
 const steps = [
   {
     number: "01",
-    title: "Creez votre compte",
+    title: "Créez votre compte",
     description: "Inscrivez-vous gratuitement et remplissez les informations de votre boutique.",
   },
   {
     number: "02",
-    title: "Verification",
-    description: "Notre equipe verifie vos documents sous 24-48h pour garantir la confiance.",
+    title: "Vérification",
+    description: "Notre équipe vérifie vos documents sous 24 à 48 h pour garantir la confiance.",
   },
   {
     number: "03",
     title: "Configurez votre boutique",
-    description: "Ajoutez vos produits, photos, descriptions et definissez vos prix.",
+    description: "Ajoutez vos produits, photos, descriptions et définissez vos prix.",
   },
   {
     number: "04",
-    title: "Commencez a vendre",
-    description: "Recevez vos premieres commandes et developpez votre activite.",
+    title: "Commencez à vendre",
+    description: "Recevez vos premières commandes et développez votre activité.",
   },
 ];
 
-const categories = [
-  "Electronique",
-  "Mode et vetements",
-  "Maison et decoration",
-  "Alimentation",
-  "Beaute et sante",
-  "Sport et loisirs",
-  "Artisanat",
-  "Autre",
-];
-
 export default function DevenirVendeurPage() {
-  const [formData, setFormData] = useState({
-    businessName: "",
-    ownerName: "",
-    email: "",
-    phone: "",
-    category: "",
-    description: "",
-    city: "",
-    acceptTerms: false,
-  });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setIsSubmitting(false);
-    setIsSubmitted(true);
-  };
-
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -185,18 +140,18 @@ export default function DevenirVendeurPage() {
                   Partenaire vendeur
                 </span>
                 <h1 className="mb-6 text-balance text-4xl font-bold tracking-tight text-foreground md:text-5xl">
-                  Developpez votre activite avec AStore
+                  Développez votre activité avec AStore
                 </h1>
                 <p className="mb-8 text-lg text-muted-foreground">
-                  Rejoignez plus de 5 000 vendeurs qui font confiance a AStore pour atteindre de
-                  nouveaux clients et developper leur chiffre d'affaires.
+                  Rejoignez les vendeurs qui font confiance à AStore pour atteindre de nouveaux
+                  clients à Kinshasa et développer leur chiffre d'affaires.
                 </p>
                 <div className="flex flex-wrap gap-4">
                   <Button asChild size="lg">
-                    <a href="/inscription?role=vendeur">
+                    <Link href="/inscription?role=vendeur">
                       Devenir vendeur
                       <ArrowRight className="ml-2 h-4 w-4" />
-                    </a>
+                    </Link>
                   </Button>
                   <Button asChild variant="outline" size="lg">
                     <Link href="/contact">En savoir plus</Link>
@@ -207,14 +162,14 @@ export default function DevenirVendeurPage() {
                 <Card className="border-0 bg-gradient-to-br from-primary/10 to-primary/5">
                   <CardContent className="p-6 text-center">
                     <Store className="mx-auto mb-2 h-8 w-8 text-primary" />
-                    <p className="text-3xl font-bold text-foreground">5K+</p>
+                    <p className="text-3xl font-bold text-foreground">500+</p>
                     <p className="text-sm text-muted-foreground">Vendeurs actifs</p>
                   </CardContent>
                 </Card>
                 <Card className="border-0 bg-gradient-to-br from-accent/10 to-accent/5">
                   <CardContent className="p-6 text-center">
                     <Users className="mx-auto mb-2 h-8 w-8 text-accent" />
-                    <p className="text-3xl font-bold text-foreground">50K+</p>
+                    <p className="text-3xl font-bold text-foreground">10K+</p>
                     <p className="text-sm text-muted-foreground">Clients potentiels</p>
                   </CardContent>
                 </Card>
@@ -245,7 +200,7 @@ export default function DevenirVendeurPage() {
                 Pourquoi vendre sur AStore ?
               </h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Profitez d'une plateforme complete pour developper votre activite sans contraintes
+                Profitez d'une plateforme complète pour développer votre activité sans contraintes
                 logistiques.
               </p>
             </div>
@@ -272,7 +227,7 @@ export default function DevenirVendeurPage() {
             <div className="mb-12 text-center">
               <h2 className="mb-4 text-3xl font-bold text-foreground">Comment commencer ?</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Lancez votre boutique en ligne en quelques etapes simples.
+                Lancez votre boutique en ligne en quelques étapes simples.
               </p>
             </div>
 
@@ -303,7 +258,7 @@ export default function DevenirVendeurPage() {
             <div className="mb-12 text-center">
               <h2 className="mb-4 text-3xl font-bold text-foreground">Tarification transparente</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
-                Pas de frais caches. Vous ne payez qu'une commission sur vos ventes reussies.
+                Pas de frais cachés. Vous ne payez qu'une commission sur vos ventes réussies.
               </p>
             </div>
 
@@ -315,7 +270,7 @@ export default function DevenirVendeurPage() {
                 >
                   {plan.recommended && (
                     <div className="absolute right-0 top-0 rounded-bl-lg bg-primary px-4 py-1 text-xs font-medium text-primary-foreground">
-                      Recommande
+                      Recommandé
                     </div>
                   )}
                   <CardContent className="p-6">
@@ -338,7 +293,7 @@ export default function DevenirVendeurPage() {
                       variant={plan.recommended ? "default" : "outline"}
                       asChild
                     >
-                      <a href="#inscription">Choisir {plan.name}</a>
+                      <Link href="/inscription?role=vendeur">Choisir {plan.name}</Link>
                     </Button>
                   </CardContent>
                 </Card>
@@ -347,187 +302,47 @@ export default function DevenirVendeurPage() {
           </div>
         </section>
 
-        {/* Registration Form Section */}
+        {/* CTA Section — remplace le formulaire factice */}
         <section id="inscription" className="bg-muted/30 py-16">
           <div className="container mx-auto px-4">
             <div className="mx-auto max-w-2xl">
-              <div className="mb-8 text-center">
-                <h2 className="mb-4 text-3xl font-bold text-foreground">
-                  Inscrivez-vous maintenant
-                </h2>
-                <p className="text-muted-foreground">
-                  Remplissez le formulaire ci-dessous pour commencer l'aventure AStore.
-                </p>
-              </div>
-
-              {isSubmitted ? (
-                <Card className="border-success/50 bg-success/10">
-                  <CardContent className="p-8 text-center">
-                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/20">
-                      <CheckCircle className="h-8 w-8 text-success" />
-                    </div>
-                    <h3 className="mb-2 text-xl font-semibold text-foreground">
-                      Demande envoyee !
-                    </h3>
-                    <p className="mb-6 text-muted-foreground">
-                      Merci pour votre interet ! Notre equipe va examiner votre demande et vous
-                      contactera sous 24-48h pour finaliser votre inscription.
-                    </p>
-                    <Button asChild>
-                      <Link href="/">Retour a l'accueil</Link>
+              <Card className="border-primary/30 bg-gradient-to-br from-primary/5 to-transparent">
+                <CardContent className="p-8 text-center">
+                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/15">
+                    <Store className="h-8 w-8 text-primary" />
+                  </div>
+                  <h2 className="mb-3 text-2xl font-bold text-foreground">
+                    Créez votre boutique en ligne
+                  </h2>
+                  <p className="mb-6 text-muted-foreground">
+                    L'inscription se fait en ligne, en quelques minutes. Vous créez votre compte
+                    vendeur, puis notre équipe vérifie votre dossier sous 24 à 48 heures pour
+                    activer votre boutique.
+                  </p>
+                  <div className="flex flex-col justify-center gap-3 sm:flex-row">
+                    <Button asChild size="lg">
+                      <Link href="/inscription?role=vendeur">
+                        Créer mon compte vendeur
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
                     </Button>
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card>
-                  <CardContent className="p-6">
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="businessName">Nom de la boutique</Label>
-                          <Input
-                            id="businessName"
-                            placeholder="Ma Boutique"
-                            value={formData.businessName}
-                            onChange={(e) =>
-                              setFormData({ ...formData, businessName: e.target.value })
-                            }
-                            required
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="ownerName">Nom du gerant</Label>
-                          <Input
-                            id="ownerName"
-                            placeholder="Votre nom complet"
-                            value={formData.ownerName}
-                            onChange={(e) =>
-                              setFormData({ ...formData, ownerName: e.target.value })
-                            }
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="email">Email professionnel</Label>
-                          <Input
-                            id="email"
-                            type="email"
-                            placeholder="contact@maboutique.com"
-                            value={formData.email}
-                            onChange={(e) =>
-                              setFormData({ ...formData, email: e.target.value })
-                            }
-                            required
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="phone">Telephone</Label>
-                          <Input
-                            id="phone"
-                            placeholder="+221 XX XXX XX XX"
-                            value={formData.phone}
-                            onChange={(e) =>
-                              setFormData({ ...formData, phone: e.target.value })
-                            }
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label htmlFor="category">Categorie principale</Label>
-                          <Select
-                            value={formData.category}
-                            onValueChange={(value) =>
-                              setFormData({ ...formData, category: value })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Selectionnez une categorie" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {categories.map((cat) => (
-                                <SelectItem key={cat} value={cat.toLowerCase()}>
-                                  {cat}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="city">Ville</Label>
-                          <Input
-                            id="city"
-                            placeholder="Dakar"
-                            value={formData.city}
-                            onChange={(e) =>
-                              setFormData({ ...formData, city: e.target.value })
-                            }
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="description">Decrivez votre activite</Label>
-                        <Textarea
-                          id="description"
-                          placeholder="Parlez-nous de vos produits, votre experience..."
-                          rows={4}
-                          value={formData.description}
-                          onChange={(e) =>
-                            setFormData({ ...formData, description: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="flex items-start space-x-3">
-                        <Checkbox
-                          id="terms"
-                          checked={formData.acceptTerms}
-                          onCheckedChange={(checked) =>
-                            setFormData({ ...formData, acceptTerms: checked as boolean })
-                          }
-                        />
-                        <Label htmlFor="terms" className="text-sm leading-relaxed">
-                          J'accepte les{" "}
-                          <Link href="/conditions" className="text-primary hover:underline">
-                            conditions generales
-                          </Link>{" "}
-                          et la{" "}
-                          <Link href="/confidentialite" className="text-primary hover:underline">
-                            politique de confidentialite
-                          </Link>{" "}
-                          de Astore.
-                        </Label>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        className="w-full"
-                        size="lg"
-                        disabled={!formData.acceptTerms || isSubmitting}
-                      >
-                        {isSubmitting ? (
-                          <>
-                            <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                            Envoi en cours...
-                          </>
-                        ) : (
-                          <>
-                            <Store className="mr-2 h-4 w-4" />
-                            Envoyer ma demande
-                          </>
-                        )}
-                      </Button>
-                    </form>
-                  </CardContent>
-                </Card>
-              )}
+                    <Button asChild variant="outline" size="lg">
+                      <Link href="/connexion">J'ai déjà un compte</Link>
+                    </Button>
+                  </div>
+                  <p className="mt-4 text-xs text-muted-foreground">
+                    En créant un compte, vous acceptez les{" "}
+                    <Link href="/legal/cgu" className="text-primary hover:underline">
+                      conditions générales
+                    </Link>{" "}
+                    et la{" "}
+                    <Link href="/legal/confidentialite" className="text-primary hover:underline">
+                      politique de confidentialité
+                    </Link>
+                    .
+                  </p>
+                </CardContent>
+              </Card>
             </div>
           </div>
         </section>

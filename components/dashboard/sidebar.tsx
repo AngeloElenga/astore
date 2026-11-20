@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 import {
-  BarChart3, MessageSquareWarning, Tag,  UserCircle, CheckCircle, ChevronLeft, Clock, ExternalLink, LayoutDashboard, LogOut, MapPin, Menu, Package,
+  BarChart3, TicketPercent, MessageSquareWarning, Tag,  UserCircle, CheckCircle, ChevronLeft, Clock, ExternalLink, LayoutDashboard, LogOut, MapPin, Menu, Package,
   Settings, Shield, ShoppingCart, Store, Truck, Users, Wallet,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -29,6 +29,7 @@ const MENU: Record<UserRole, Item[]> = {
     { name: "Réclamations", href: "/vendeur/reclamations", icon: MessageSquareWarning },
     { name: "Portefeuille", href: "/vendeur/portefeuille", icon: Wallet },
     { name: "Ma boutique", href: "/vendeur/boutique", icon: Store },
+    { name: "Codes promo", href: "/vendeur/promotions", icon: TicketPercent },
     { name: "Mon compte", href: "/compte/parametres", icon: Settings },
   ],
   livreur: [
@@ -48,9 +49,9 @@ const MENU: Record<UserRole, Item[]> = {
     { name: "Réclamations", href: "/admin/reclamations", icon: MessageSquareWarning },
     { name: "Finances", href: "/admin/finances", icon: Wallet },
     { name: "Catalogue", href: "/admin/catalogue", icon: Tag },
+    { name: "Codes promo", href: "/admin/promotions", icon: TicketPercent },
     { name: "Sécurité", href: "/admin/securite", icon: Shield },
     { name: "Paramètres", href: "/admin/parametres", icon: Settings },
-    
     
   ],
   client: [],

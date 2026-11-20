@@ -9,7 +9,7 @@ export const EMPTY_HOME: HomeFeed = { forYou: [], nearYou: [], popular: [], rece
 
 const FILTER_KEYS: ProductFilterKey[] = [
   'search', 'category', 'vendor', 'currency', 'min_price', 'max_price',
-  'in_stock', 'min_rating', 'lat', 'lng', 'radius_km', 'sort', 'page',
+  'in_stock', 'on_sale', 'min_rating', 'lat', 'lng', 'radius_km', 'sort', 'page',
 ]
 
 async function getJson<T>(path: string, fallback: T): Promise<T> {
@@ -44,7 +44,9 @@ export function pickFilters(params: Record<string, string | string[] | undefined
 
 export async function getProducts(filters: ProductFilterValues): Promise<{ page: Paginated<Product> | null; error: string | null }> {
   try {
-    const response = await laravelFetch(`/products?${new URLSearchParams(filters as Record<string, string>)}`)
+    // Les filtres vides sont retirés : sinon « search=undefined » ne trouverait aucun produit
+    const clean = Object.entries(filters).filter(([, v]) => v !== undefined && v !== null && v !== '') as [string, string][]
+    const response = await laravelFetch(`/products?${new URLSearchParams(clean)}`)
 
     if (response.ok) return { page: await response.json(), error: null }
 

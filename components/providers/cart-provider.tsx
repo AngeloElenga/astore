@@ -5,14 +5,19 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useAuth } from '@/components/providers/auth-provider'
 import { api, ApiError } from '@/lib/api'
-import type { Currency, Product } from '@/lib/api-types'
+import type { Currency, Product, ProductVariant } from '@/lib/api-types'
 
 const STORAGE_KEY = 'astore_cart_v1'
 const MAX_LINES = 50     // limite de l'API par commande
 const MAX_QUANTITY = 100
 
 export interface CartLine {
+  /** Identifiant de la ligne : produit + variante (« 12:0 », « 12:45 ») */
+  key: string
   productId: number
+  variantId: number | null
+  /** « M · Rouge » */
+  variantLabel: string | null
   quantity: number
   name: string
   price: number
@@ -28,29 +33,43 @@ interface CartContextValue {
   lines: CartLine[]
   count: number
   ready: boolean
-  add: (product: Product, quantity?: number) => void
-  setQuantity: (productId: number, quantity: number) => void
-  remove: (productId: number) => void
+  add: (product: Product, quantity?: number, variant?: ProductVariant | null) => void
+  setQuantity: (key: string, quantity: number) => void
+  remove: (key: string) => void
   clear: () => void
   refresh: () => Promise<void>
-  addMany: (items: { product: Product; quantity: number }[]) => void
+  addMany: (items: { product: Product; quantity: number; variant?: ProductVariant | null }[]) => void
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
 
-function toLine(product: Product, quantity: number): CartLine {
+export const lineKey = (productId: number, variantId?: number | null) => `${productId}:${variantId ?? 0}`
+
+function toLine(product: Product, quantity: number, variant?: ProductVariant | null): CartLine {
+  const stock = variant ? variant.stock : product.stock
   return {
+    key: lineKey(product.id, variant?.id),
     productId: product.id,
+    variantId: variant?.id ?? null,
+    variantLabel: variant?.label ?? null,
     quantity,
     name: product.name,
-    price: product.price,
+    price: variant ? variant.finalPrice : (product.finalPrice ?? product.price),
     currency: product.currency,
     image: product.thumbnails[0] ?? product.images[0] ?? null,
-    stock: product.stock,
+    stock,
     vendorId: product.vendor?.id ?? 0,
     vendorName: product.vendor?.name ?? 'Boutique',
-    unavailable: product.stock <= 0,
+    unavailable: stock <= 0 || (variant ? !variant.isActive : false),
   }
+}
+
+/** Panier enregistré avant les variantes : on complète les champs manquants. */
+function upgrade(saved: unknown): CartLine[] {
+  if (!Array.isArray(saved)) return []
+  return saved
+    .filter((l) => l && typeof l.productId === 'number')
+    .map((l) => ({ variantId: null, variantLabel: null, ...l, key: lineKey(l.productId, l.variantId) }))
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -66,10 +85,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed)) setLines(parsed)
-      }
+      if (saved) setLines(upgrade(JSON.parse(saved)))
     } catch {
       // stockage indisponible (navigation privée) : panier vide
     }
@@ -95,9 +111,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== STORAGE_KEY) return
       try {
-        const parsed = event.newValue ? JSON.parse(event.newValue) : []
         skipNextSave.current = true
-        setLines(Array.isArray(parsed) ? parsed : [])
+        setLines(upgrade(event.newValue ? JSON.parse(event.newValue) : []))
       } catch {
         // ignoré
       }
@@ -108,15 +123,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const add = useCallback(
-    (product: Product, quantity = 1) => {
+    (product: Product, quantity = 1, variant: ProductVariant | null = null) => {
       if (quantity <= 0) return
+
+      // Produit avec variantes : il faut choisir l'option sur la fiche produit
+      if (product.hasVariants && !variant) {
+        toast.info('Choisissez d’abord la taille, la couleur ou l’option.')
+        router.push(`/produits/${product.id}`)
+        return
+      }
+
+      const key = lineKey(product.id, variant?.id)
+      const stock = variant ? variant.stock : product.stock
 
       // On calcule sur l'état courant via le setter pour éviter les courses
       let outcome: 'added' | 'capped' | 'empty' | 'full' = 'added'
       let allowedQuantity = 0
 
       setLines((current) => {
-        const existing = current.find((line) => line.productId === product.id)
+        const existing = current.find((line) => line.key === key)
 
         if (!existing && current.length >= MAX_LINES) {
           outcome = 'full'
@@ -124,7 +149,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
 
         const wanted = (existing?.quantity ?? 0) + quantity
-        const allowed = Math.min(wanted, product.stock, MAX_QUANTITY)
+        const allowed = Math.min(wanted, stock, MAX_QUANTITY)
 
         if (allowed <= 0) {
           outcome = 'empty'
@@ -134,20 +159,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
         allowedQuantity = allowed
         if (allowed < wanted) outcome = 'capped'
 
-        const line = toLine(product, allowed)
-        return existing
-          ? current.map((l) => (l.productId === product.id ? line : l))
-          : [...current, line]
+        const line = toLine(product, allowed, variant)
+        return existing ? current.map((l) => (l.key === key ? line : l)) : [...current, line]
       })
 
       // Les toasts sont déclenchés en dehors du updater (sinon React peut l'appeler 2x en StrictMode)
       queueMicrotask(() => {
         if (outcome === 'full') {
-          toast.error(`Votre panier est plein (${MAX_LINES} produits différents au maximum).`)
+          toast.error(`Votre panier est plein (${MAX_LINES} articles différents au maximum).`)
           return
         }
         if (outcome === 'empty') {
-          toast.error('Ce produit est épuisé.')
+          toast.error(variant ? 'Cette option est épuisée.' : 'Ce produit est épuisé.')
           return
         }
         if (outcome === 'capped') {
@@ -163,42 +186,45 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [user, router],
   )
 
-  /** Ajoute plusieurs produits d'un coup (commander à nouveau), sans message par produit. */
-  const addMany = useCallback((items: { product: Product; quantity: number }[]) => {
+  /** Ajoute plusieurs articles d'un coup (commander à nouveau), sans message par article. */
+  const addMany = useCallback((items: { product: Product; quantity: number; variant?: ProductVariant | null }[]) => {
     if (items.length === 0) return
     setLines((current) => {
       const next = [...current]
 
-      for (const { product, quantity } of items) {
+      for (const { product, quantity, variant } of items) {
         if (quantity <= 0) continue
+        if (product.hasVariants && !variant) continue
 
-        const index = next.findIndex((line) => line.productId === product.id)
+        const key = lineKey(product.id, variant?.id)
+        const stock = variant ? variant.stock : product.stock
+        const index = next.findIndex((line) => line.key === key)
         const wanted = (index >= 0 ? next[index].quantity : 0) + quantity
-        const allowed = Math.min(wanted, product.stock, MAX_QUANTITY)
+        const allowed = Math.min(wanted, stock, MAX_QUANTITY)
 
         if (allowed <= 0) continue
         if (index < 0 && next.length >= MAX_LINES) continue
 
-        if (index >= 0) next[index] = toLine(product, allowed)
-        else next.push(toLine(product, allowed))
+        if (index >= 0) next[index] = toLine(product, allowed, variant)
+        else next.push(toLine(product, allowed, variant))
       }
 
       return next
     })
   }, [])
 
-  const setQuantity = useCallback((productId: number, quantity: number) => {
+  const setQuantity = useCallback((key: string, quantity: number) => {
     setLines((current) =>
       current.map((line) => {
-        if (line.productId !== productId) return line
+        if (line.key !== key) return line
         const max = Math.max(1, Math.min(line.stock || 1, MAX_QUANTITY))
         return { ...line, quantity: Math.max(1, Math.min(quantity, max)) }
       }),
     )
   }, [])
 
-  const remove = useCallback((productId: number) => {
-    setLines((current) => current.filter((line) => line.productId !== productId))
+  const remove = useCallback((key: string) => {
+    setLines((current) => current.filter((line) => line.key !== key))
   }, [])
 
   const clear = useCallback(() => setLines([]), [])
@@ -206,10 +232,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   /** Met à jour prix, stock et disponibilité depuis le serveur (à l'ouverture du panier). */
   const refresh = useCallback(async () => {
     // On lit l'état courant via le setter pour ne pas dépendre de `lines`
-    // (sinon `refresh` change à chaque modification du panier → value change → re-renders).
     let ids: number[] = []
     setLines((current) => {
-      ids = current.map((line) => line.productId)
+      ids = [...new Set(current.map((line) => line.productId))]
       return current
     })
 
@@ -231,11 +256,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const product = fresh.get(line.productId)
         if (!product) return { ...line, unavailable: true }
 
-        // Si le produit est en rupture, on marque la ligne indisponible
-        // mais on conserve la quantité choisie par l'utilisateur.
-        const quantity = Math.min(line.quantity, product.stock, MAX_QUANTITY)
-        const line2 = toLine(product, quantity > 0 ? quantity : line.quantity)
-        return line2
+        const variant = line.variantId ? product.variants?.find((v) => v.id === line.variantId) ?? null : null
+        if (line.variantId && !variant) return { ...line, unavailable: true }
+        if (!line.variantId && product.hasVariants) return { ...line, unavailable: true }
+
+        // En rupture : ligne indisponible, mais on garde la quantité choisie
+        const stock = variant ? variant.stock : product.stock
+        const quantity = Math.min(line.quantity, stock, MAX_QUANTITY)
+        return toLine(product, quantity > 0 ? quantity : line.quantity, variant)
       }),
     )
   }, [])

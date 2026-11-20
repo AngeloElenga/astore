@@ -157,7 +157,7 @@ export default function AdminFinancePage() {
                 <div className="flex items-center gap-2">
                   <Badge className={st.className}>{st.label}</Badge>
                   {p.status === "failed" && (
-                    <Button size="sm" variant="outline" className="gap-1 bg-transparent" disabled={busy === p.id} onClick={() => run(p.id, `/admin/payouts/${p.id}/retry`, "Retrait relancé.")}>
+                    <Button size="sm" variant="outline" className="gap-1 bg-transparent" disabled={busy === String(p.id)} onClick={() => run(String(p.id), `/admin/payouts/${p.id}/retry`, "Retrait relancé.")}>
                       <RefreshCw className="h-3 w-3" />Relancer
                     </Button>
                   )}

@@ -1,6 +1,7 @@
 "use client"
 
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { VendorPrice, VendorStock } from "@/components/vendor/vendor-price"
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { ChevronLeft, ChevronRight, Edit, Eye, EyeOff, Grid3X3, List, Loader2, MoreHorizontal, Package, Plus, Search, Trash2 } from "lucide-react"
@@ -177,8 +178,8 @@ export default function VendorProductsPage() {
                       <p className="line-clamp-1 text-sm text-muted-foreground">{product.description}</p>
                     </TableCell>
                     <TableCell>{product.category && <Badge variant="secondary">{product.category.name}</Badge>}</TableCell>
-                    <TableCell className="whitespace-nowrap font-medium">{formatMoney(product.price, product.currency)}</TableCell>
-                    <TableCell><span className={product.stock < 10 ? "font-medium text-destructive" : "text-foreground"}>{product.stock}</span></TableCell>
+                    <TableCell><VendorPrice product={product} /></TableCell>
+                    <TableCell><VendorStock product={product} /></TableCell>
                     <TableCell>{status(product)}</TableCell>
                     <TableCell>{actions(product)}</TableCell>
                   </TableRow>
@@ -202,7 +203,7 @@ export default function VendorProductsPage() {
                 <h3 className="line-clamp-1 font-semibold text-foreground">{product.name}</h3>
                 <p className={`mt-1 text-sm ${product.stock < 10 ? "font-medium text-destructive" : "text-muted-foreground"}`}>Stock : {product.stock}</p>
                 <div className="mt-4 flex items-center justify-between">
-                  <p className="truncate text-lg font-bold text-primary">{formatMoney(product.price, product.currency)}</p>
+                  <VendorPrice product={product} className="min-w-0" />
                   {actions(product)}
                 </div>
               </CardContent>

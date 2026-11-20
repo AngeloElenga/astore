@@ -90,7 +90,7 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
             <CardHeader><CardTitle>Articles et répartition</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
               {order.items?.map((item) => (
-                <div key={item.id} className="flex justify-between gap-3"><span>{item.quantity} × {item.name}</span><span>{formatMoney(item.total, c)}</span></div>
+                <div key={item.id} className="flex justify-between gap-3"><span>{item.quantity} × {item.name}{item.variant ? ` (${item.variant})` : ""}</span><span>{formatMoney(item.total, c)}</span></div>
               ))}
               <Separator />
               <div className="flex justify-between"><span className="text-muted-foreground">Articles</span><span>{formatMoney(order.subtotal, c)}</span></div>

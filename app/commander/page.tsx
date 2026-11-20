@@ -19,6 +19,7 @@ import { api, ApiError } from "@/lib/api"
 import type { Address, Checkout, Currency, MobileOperator, PaymentMethod } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { OPERATORS } from "@/lib/labels"
+import { MapPicker } from "@/components/maps/map-picker"
 
 const EMPTY_ADDRESS = { label: "Domicile", street: "", district: "", city: "Kinshasa" }
 
@@ -28,7 +29,7 @@ export default function CheckoutPage() {
   const { lines, ready } = useCart()
 
   const items = useMemo(
-    () => lines.filter((l) => !l.unavailable).map((l) => ({ product_id: l.productId, quantity: l.quantity })),
+    () => lines.filter((l) => !l.unavailable).map((l) => ({ product_id: l.productId, variant_id: l.variantId ?? undefined, quantity: l.quantity })),
     [lines],
   )
   const cartCurrencies = useMemo(
@@ -51,6 +52,11 @@ export default function CheckoutPage() {
   const [operator, setOperator] = useState<MobileOperator>("mpesa")
   const [phone, setPhone] = useState("")
   const [notes, setNotes] = useState("")
+
+  // Code promo
+  const [promoInput, setPromoInput] = useState("")
+  const [promoCode, setPromoCode] = useState<string | null>(null)
+  const [promoError, setPromoError] = useState<string | null>(null)
 
   // Devis
   const [quote, setQuote] = useState<Omit<Checkout, "id" | "payment"> | null>(null)
@@ -89,16 +95,27 @@ export default function CheckoutPage() {
     setQuoteError(null)
 
     try {
-      setQuote(await api.post("/checkouts/quote", {
-        address_id: addressId, items, payment_method: method, payment_currency: currency,
-      }))
+      const data = await api.post<Omit<Checkout, "id" | "payment">>("/checkouts/quote", {
+        address_id: addressId,
+        items,
+        payment_method: method,
+        payment_currency: currency,
+        promo_code: promoCode ?? undefined,
+      })
+      setQuote(data)
     } catch (error) {
+      // Erreur venant du code promo : on l'affiche sans bloquer la commande
+      if (error instanceof ApiError && error.errors.promo_code) {
+        setPromoError(error.errors.promo_code[0])
+        // On ne touche plus à promoCode
+        return
+      }
       setQuote(null)
       setQuoteError(errorLines(error))
     } finally {
       setQuoting(false)
     }
-  }, [addressId, items, method, currency])
+  }, [addressId, items, method, currency, promoCode])
 
   useEffect(() => {
     const timer = setTimeout(refreshQuote, 300)
@@ -131,7 +148,7 @@ export default function CheckoutPage() {
       return
     }
     if (!position) {
-      toast.error("Ajoutez la position : elle sert au livreur et au calcul de la livraison.")
+      toast.error("Placez le point sur la carte : il sert au livreur et au calcul de la livraison.")
       return
     }
 
@@ -166,6 +183,7 @@ export default function CheckoutPage() {
         payment_method: method,
         payment_currency: currency,
         ...(method === "mobile_money" ? { operator, phone } : {}),
+        promo_code: promoCode ?? undefined,
       })
       router.push(`/commander/paiement/${checkout.id}`)
     } catch (error) {
@@ -262,16 +280,9 @@ export default function CheckoutPage() {
                         <Input id="city" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
                       </div>
 
-                      <div className="flex flex-col gap-2 rounded-md bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="text-sm text-muted-foreground">
-                          {position
-                            ? `Position enregistrée (${position.latitude.toFixed(4)}, ${position.longitude.toFixed(4)})`
-                            : "Placez-vous à l'adresse de livraison, puis enregistrez la position."}
-                        </p>
-                        <Button type="button" variant="outline" size="sm" className="gap-2 bg-transparent" onClick={locate} disabled={locating}>
-                          <MapPin className="h-4 w-4" />
-                          {locating ? "Localisation…" : position ? "Recommencer" : "J'y suis maintenant"}
-                        </Button>
+                      <div className="space-y-2">
+                        <Label>Position exacte de livraison</Label>
+                        <MapPicker value={position} onChange={setPosition} />
                       </div>
 
                       <div className="flex justify-end gap-2">
@@ -402,9 +413,48 @@ export default function CheckoutPage() {
                       ))}
                       <Separator />
                       <div className="space-y-2 text-sm">
-                        <div className="flex justify-between"><span className="text-muted-foreground">Articles</span><span>{formatMoney(quote.subtotal, currency)}</span></div>
-                        <div className="flex justify-between"><span className="text-muted-foreground">Livraison</span><span>{formatMoney(quote.deliveryFee, currency)}</span></div>
-                        <div className="flex justify-between"><span className="text-muted-foreground">Frais de service</span><span>{formatMoney(quote.clientFee, currency)}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Articles</span><span>{formatMoney(quote.subtotal, quote.paymentCurrency)}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Livraison</span><span>{formatMoney(quote.deliveryFee, quote.paymentCurrency)}</span></div>
+                        <div className="flex justify-between"><span className="text-muted-foreground">Frais de service</span><span>{formatMoney(quote.clientFee, quote.paymentCurrency)}</span></div>
+
+                        {/* Code promo */}
+                        <div className="space-y-2 pt-2">
+                          <Label htmlFor="promo">Code promo</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              id="promo"
+                              placeholder="Entrez un code"
+                              value={promoInput}
+                              onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                              className={promoError ? "border-destructive" : ""}
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="bg-transparent"
+                                disabled={!promoInput.trim() || (promoInput.trim() === promoCode && !promoError)}
+                              onClick={() => {
+                                setPromoCode(promoInput.trim())
+                              }}
+                            >
+                              Appliquer
+                            </Button>
+                          </div>
+                          {promoError && <p className="text-xs text-destructive">{promoError}</p>}
+                          {promoCode && !promoError && quote.discount ? (
+                            <p className="text-xs text-green-700">
+                              Code <strong>{quote.promoCode ?? promoCode}</strong> appliqué.
+                            </p>
+                          ) : null}
+                        </div>
+
+                        {/* Remise */}
+                        {quote.discount ? (
+                          <div className="flex justify-between text-sm text-green-700">
+                            <span>Remise ({quote.promoCode ?? promoCode})</span>
+                            <span>-{formatMoney(quote.discount, quote.paymentCurrency)}</span>
+                          </div>
+                        ) : null}
                       </div>
                       <Separator />
                       <div className="flex justify-between">

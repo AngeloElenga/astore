@@ -13,7 +13,9 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'RapidLiv - Livraison rapide avec suivi GPS',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+  openGraph: { siteName: 'AStore', locale: 'fr_CD', type: 'website' },
+  title: 'Astore - Créer votre boutique en ligne, vendez facilement, achetez facilement et livrez rapidement avec suivi GPS en temps réel',
   description: 'Plateforme de vente en ligne et de livraison rapide avec suivi GPS en temps reel. Achetez facilement aupres de vendeurs locaux.',
   generator: 'v0.app',
   icons: {

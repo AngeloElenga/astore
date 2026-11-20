@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ChevronLeft, Loader2, MapPin, Plus, Star, Trash2 } from "lucide-react"
+import { ChevronLeft, Loader2, MapPin, Pencil, Plus, Star, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
@@ -16,6 +16,7 @@ import type { Address } from "@/lib/api-types"
 export default function AddressesPage() {
   const [addresses, setAddresses] = useState<Address[] | null>(null)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<number | null>(null)
 
   const load = () => api.get<Address[]>("/addresses").then(setAddresses).catch(() => toast.error("Impossible de charger vos adresses."))
 
@@ -44,7 +45,15 @@ export default function AddressesPage() {
 
           {!addresses && <Loader2 className="mx-auto h-8 w-8 animate-spin text-muted-foreground" />}
 
-          {addresses?.map((address) => (
+          {addresses?.map((address) => editing === address.id ? (
+            <AddressForm
+              key={address.id}
+              address={address}
+              isFirst={false}
+              onCancel={() => setEditing(null)}
+              onSaved={() => { setEditing(null); load(); toast.success("Adresse modifiée.") }}
+            />
+          ) : (
             <Card key={address.id}>
               <CardContent className="flex items-start justify-between gap-4 p-4">
                 <div className="flex items-start gap-3">
@@ -55,13 +64,14 @@ export default function AddressesPage() {
                       {address.isDefault && <Badge variant="secondary">Par défaut</Badge>}
                     </p>
                     <p className="text-sm text-muted-foreground">{[address.street, address.district, address.city].filter(Boolean).join(", ")}</p>
-                    {!address.location && <p className="mt-1 text-xs text-destructive">Position manquante : supprimez-la et recréez-la sur place.</p>}
+                    {!address.location && <p className="mt-1 text-xs text-destructive">Position manquante : modifiez l'adresse pour la placer sur la carte.</p>}
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-1">
                   {!address.isDefault && (
                     <Button variant="ghost" size="icon" onClick={() => makeDefault(address)} aria-label="Définir par défaut"><Star className="h-4 w-4" /></Button>
                   )}
+                  <Button variant="ghost" size="icon" onClick={() => setEditing(address.id)} aria-label="Modifier"><Pencil className="h-4 w-4" /></Button>
                   <Button variant="ghost" size="icon" className="hover:text-destructive" onClick={() => remove(address)} aria-label="Supprimer"><Trash2 className="h-4 w-4" /></Button>
                 </div>
               </CardContent>

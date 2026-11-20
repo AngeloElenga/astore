@@ -1,7 +1,6 @@
 "use client";
 
-import React from "react"
-
+import React, { useState } from "react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
@@ -17,28 +16,32 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MapPin, Phone, Mail, Clock, MessageSquare, Send } from "lucide-react";
-import { useState } from "react";
+import { MapEmbed } from "@/components/maps/map-embed";
+import { directionsUrl } from "@/lib/geo";
+
+// Coordonnées du bureau AStore à Kinshasa
+const OFFICE = { latitude: -4.325, longitude: 15.322 };
 
 const contactInfo = [
   {
     icon: MapPin,
     title: "Adresse",
-    content: "123 Avenue de la Republique, Dakar, Senegal",
+    content: "Kahemba 26, Ngampama, Nsele, Kinshasa, RDC",
   },
   {
     icon: Phone,
-    title: "Telephone",
-    content: "+221 33 123 45 67",
+    title: "Téléphone",
+    content: "+243 813 761 498",
   },
   {
     icon: Mail,
     title: "Email",
-    content: "contact@rapidliv.com",
+    content: "contact@cs-chandelier.com",
   },
   {
     icon: Clock,
     title: "Horaires",
-    content: "Lun - Ven: 8h - 20h, Sam: 9h - 18h",
+    content: "Lun - Ven : 8h - 18h, Sam : 9h - 14h",
   },
 ];
 
@@ -46,22 +49,22 @@ const faqItems = [
   {
     question: "Comment suivre ma commande ?",
     answer:
-      "Vous pouvez suivre votre commande en temps reel depuis votre espace client. Un lien de suivi GPS vous est egalement envoye par SMS.",
+      "Vous pouvez suivre votre commande en temps réel depuis votre espace client. Un lien de suivi GPS vous est également envoyé par WhatsApp.",
   },
   {
-    question: "Quels sont les modes de paiement acceptes ?",
+    question: "Quels sont les modes de paiement acceptés ?",
     answer:
-      "Nous acceptons le paiement en especes a la livraison, Orange Money, MTN Money, Wave, et les cartes bancaires Visa/Mastercard.",
+      "Nous acceptons le paiement en espèces à la livraison, par Mobile Money (M-Pesa, Orange Money, Airtel Money) et par carte bancaire Visa/Mastercard.",
   },
   {
     question: "Quelle est la zone de livraison ?",
     answer:
-      "Nous livrons actuellement dans les principales villes du Senegal. Verifiez la disponibilite en entrant votre adresse lors de la commande.",
+      "Nous livrons actuellement dans 12 communes de Kinshasa : Gombe, Limete, Lemba, Ngaliema, Masina, Kintambo, Bandalungwa, Kalamu, Kasa-Vubu, Ndjili, Matete et une partie de Maluku. Vérifiez la disponibilité en entrant votre adresse lors de la commande.",
   },
   {
     question: "Comment devenir vendeur ou livreur ?",
     answer:
-      "Inscrivez-vous sur notre plateforme en choisissant le role correspondant. Notre equipe validera votre demande sous 24-48h.",
+      "Inscrivez-vous sur notre plateforme en choisissant le rôle correspondant. Notre équipe validera votre demande sous 24 à 48 heures.",
   },
 ];
 
@@ -79,7 +82,6 @@ export default function ContactPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    // Simulate API call
     await new Promise((resolve) => setTimeout(resolve, 1500));
     setIsSubmitting(false);
     setIsSubmitted(true);
@@ -98,8 +100,8 @@ export default function ContactPage() {
                 Contactez-nous
               </h1>
               <p className="text-lg text-muted-foreground">
-                Une question, une suggestion ou besoin d'aide ? Notre equipe est la pour vous
-                accompagner.
+                Une question, une suggestion ou besoin d'aide ? Notre équipe à Kinshasa est là
+                pour vous accompagner.
               </p>
             </div>
           </div>
@@ -133,8 +135,8 @@ export default function ContactPage() {
                 <div className="mb-8">
                   <h2 className="mb-2 text-2xl font-bold text-foreground">Envoyez-nous un message</h2>
                   <p className="text-muted-foreground">
-                    Remplissez le formulaire ci-dessous et nous vous repondrons dans les plus brefs
-                    delais.
+                    Remplissez le formulaire ci-dessous et nous vous répondrons dans les plus brefs
+                    délais.
                   </p>
                 </div>
 
@@ -145,10 +147,10 @@ export default function ContactPage() {
                         <Send className="h-8 w-8 text-success" />
                       </div>
                       <h3 className="mb-2 text-xl font-semibold text-foreground">
-                        Message envoye !
+                        Message envoyé !
                       </h3>
                       <p className="text-muted-foreground">
-                        Merci pour votre message. Notre equipe vous repondra sous 24-48h.
+                        Merci pour votre message. Notre équipe vous répondra sous 24 à 48 heures.
                       </p>
                       <Button
                         className="mt-6 bg-transparent"
@@ -202,10 +204,10 @@ export default function ContactPage() {
 
                         <div className="grid gap-4 md:grid-cols-2">
                           <div className="space-y-2">
-                            <Label htmlFor="phone">Telephone</Label>
+                            <Label htmlFor="phone">Téléphone</Label>
                             <Input
                               id="phone"
-                              placeholder="+221 XX XXX XX XX"
+                              placeholder="+243 81 XXX XX XX"
                               value={formData.phone}
                               onChange={(e) =>
                                 setFormData({ ...formData, phone: e.target.value })
@@ -225,7 +227,7 @@ export default function ContactPage() {
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="commande">Question sur une commande</SelectItem>
-                                <SelectItem value="livraison">Probleme de livraison</SelectItem>
+                                <SelectItem value="livraison">Problème de livraison</SelectItem>
                                 <SelectItem value="paiement">Paiement et facturation</SelectItem>
                                 <SelectItem value="vendeur">Devenir vendeur</SelectItem>
                                 <SelectItem value="livreur">Devenir livreur</SelectItem>
@@ -240,7 +242,7 @@ export default function ContactPage() {
                           <Label htmlFor="message">Message</Label>
                           <Textarea
                             id="message"
-                            placeholder="Decrivez votre demande en detail..."
+                            placeholder="Décrivez votre demande en détail..."
                             rows={5}
                             value={formData.message}
                             onChange={(e) =>
@@ -272,9 +274,9 @@ export default function ContactPage() {
               {/* FAQ Section */}
               <div>
                 <div className="mb-8">
-                  <h2 className="mb-2 text-2xl font-bold text-foreground">Questions frequentes</h2>
+                  <h2 className="mb-2 text-2xl font-bold text-foreground">Questions fréquentes</h2>
                   <p className="text-muted-foreground">
-                    Trouvez rapidement des reponses aux questions les plus courantes.
+                    Trouvez rapidement des réponses aux questions les plus courantes.
                   </p>
                 </div>
 
@@ -300,13 +302,27 @@ export default function ContactPage() {
                   <CardContent className="p-6">
                     <h3 className="mb-2 font-semibold text-foreground">Besoin d'aide urgente ?</h3>
                     <p className="mb-4 text-sm text-muted-foreground">
-                      Pour les problemes urgents concernant une commande en cours, contactez notre
-                      service client par telephone.
+                      Pour les problèmes urgents concernant une commande en cours, contactez notre
+                      service client par téléphone ou WhatsApp.
                     </p>
-                    <Button variant="outline" className="w-full bg-transparent">
-                      <Phone className="mr-2 h-4 w-4" />
-                      +221 33 123 45 67
-                    </Button>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Button variant="outline" className="w-full bg-transparent" asChild>
+                        <a href="tel:+243813761498">
+                          <Phone className="mr-2 h-4 w-4" />
+                          +243 813 761 498
+                        </a>
+                      </Button>
+                      <Button variant="outline" className="w-full bg-transparent" asChild>
+                        <a
+                          href="https://wa.me/243813761498"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <MessageSquare className="mr-2 h-4 w-4" />
+                          WhatsApp
+                        </a>
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
               </div>
@@ -317,27 +333,49 @@ export default function ContactPage() {
         {/* Map Section */}
         <section className="py-12">
           <div className="container mx-auto px-4">
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold text-foreground">Nous trouver</h2>
+              <p className="mt-1 text-muted-foreground">
+                Nos bureaux sont situés à Nsele, Kinshasa. Passez nous voir pendant les heures
+                d'ouverture.
+              </p>
+            </div>
+
             <Card className="overflow-hidden">
-              <div className="relative h-80 w-full bg-muted">
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="text-center">
-                    <MapPin className="mx-auto mb-4 h-12 w-12 text-primary" />
-                    <p className="text-lg font-medium text-foreground">
-                      123 Avenue de la Republique, Dakar
-                    </p>
-                    <p className="text-muted-foreground">Senegal</p>
-                  </div>
-                </div>
-                {/* Simulated map background pattern */}
-                <div className="absolute inset-0 opacity-10">
-                  <div className="grid h-full w-full grid-cols-12 gap-px bg-border">
-                    {Array.from({ length: 48 }).map((_, i) => (
-                      <div key={i} className="bg-muted" />
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <CardContent className="p-0">
+                {/* Carte Google Maps — l'admin peut lancer l'itinéraire depuis sa position */}
+                <MapEmbed
+                  latitude={OFFICE.latitude}
+                  longitude={OFFICE.longitude}
+                  title="Bureaux AStore"
+                  originKind="office"
+                  showTraffic={false}
+                  height={384}
+                />
+              </CardContent>
             </Card>
+
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2 text-sm text-muted-foreground">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <span>
+                  Kahemba 26, Ngampama, Nsele, Kinshasa, RDC
+                </span>
+              </div>
+              <Button variant="outline" className="gap-2 bg-transparent" asChild>
+                <a
+                  href={directionsUrl({
+                    latitude: OFFICE.latitude,
+                    longitude: OFFICE.longitude,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MapPin className="h-4 w-4" />
+                  Itinéraire dans Google Maps
+                </a>
+              </Button>
+            </div>
           </div>
         </section>
       </main>

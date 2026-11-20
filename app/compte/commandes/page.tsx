@@ -136,7 +136,7 @@ export default function ClientOrdersPage() {
                           {items.length} article{items.length > 1 ? "s" : ""}
                         </p>
                         {items.slice(0, 2).map((item) => (
-                          <p key={item.id} className="truncate text-sm text-foreground">{item.quantity} × {item.name}</p>
+                          <p key={item.id} className="truncate text-sm text-foreground">{item.quantity} × {item.name}{item.variant ? ` (${item.variant})` : ""}</p>
                         ))}
                         {items.length > 2 && (
                           <p className="text-sm text-muted-foreground">+ {items.length - 2} autre{items.length - 2 > 1 ? "s" : ""}</p>

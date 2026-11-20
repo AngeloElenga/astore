@@ -1,91 +1,95 @@
 import Link from "next/link"
-import { Store, Truck, ArrowRight } from "lucide-react"
+import { Store, Truck, ArrowRight, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 
 export function CTASection() {
   return (
-    <section className="py-20 bg-muted/50">
+    <section className="bg-muted/50 py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl sm:text-4xl font-bold text-foreground">
+        <div className="mb-12 text-center">
+          <h2 className="text-3xl font-bold text-foreground sm:text-4xl">
             Rejoignez notre plateforme
           </h2>
-          <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">
-            Devenez partenaire et developpez votre activite avec RapidLiv
+          <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
+            Devenez partenaire et développez votre activité avec AStore à Kinshasa
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+        <div className="mx-auto grid max-w-4xl grid-cols-1 gap-8 md:grid-cols-2">
           {/* Vendor CTA */}
-          <Card className="relative overflow-hidden border-2 hover:border-primary transition-colors">
+          <Card className="relative overflow-hidden border-2 transition-colors hover:border-primary">
             <CardContent className="p-8">
               <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                 <Store className="h-8 w-8" />
               </div>
-              <h3 className="text-2xl font-bold text-foreground mb-3">
+              <h3 className="mb-3 text-2xl font-bold text-foreground">
                 Devenir vendeur
               </h3>
-              <p className="text-muted-foreground mb-6">
-                Vendez vos produits a des milliers de clients et beneficiez 
-                de notre reseau de livraison rapide.
+              <p className="mb-6 text-muted-foreground">
+                Vendez vos produits à des milliers de clients à Kinshasa et bénéficiez
+                de notre réseau de livraison rapide.
               </p>
-              <ul className="space-y-2 mb-8 text-sm text-muted-foreground">
+              <ul className="mb-8 space-y-2 text-sm text-muted-foreground">
                 <li className="flex items-center gap-2">
-                  <div className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  Inscription gratuite
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                  Inscription gratuite, en quelques minutes
                 </li>
                 <li className="flex items-center gap-2">
-                  <div className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  Gestion simplifiee des commandes
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                  Gestion simplifiée des commandes et du stock
                 </li>
                 <li className="flex items-center gap-2">
-                  <div className="h-1.5 w-1.5 rounded-full bg-primary" />
-                  Paiement securise et regulier
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                  Paiements sécurisés par Mobile Money, chaque semaine
                 </li>
               </ul>
-              <Link href="/devenir-vendeur">
-                <Button className="w-full gap-2">
+              <Button asChild className="w-full gap-2">
+                <Link href="/inscription?role=vendeur">
                   Commencer maintenant
                   <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </CardContent>
           </Card>
 
           {/* Driver CTA */}
-          <Card className="relative overflow-hidden border-2 hover:border-accent transition-colors">
+          <Card className="relative overflow-hidden border-2 transition-colors hover:border-accent">
             <CardContent className="p-8">
               <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-accent/10 text-accent">
                 <Truck className="h-8 w-8" />
               </div>
-              <h3 className="text-2xl font-bold text-foreground mb-3">
+              <h3 className="mb-3 text-2xl font-bold text-foreground">
                 Devenir livreur
               </h3>
-              <p className="text-muted-foreground mb-6">
-                Travaillez a votre rythme et gagnez de l&apos;argent en 
-                effectuant des livraisons dans votre ville.
+              <p className="mb-6 text-muted-foreground">
+                Travaillez à votre rythme et gagnez de l'argent en effectuant des
+                livraisons dans votre commune.
               </p>
-              <ul className="space-y-2 mb-8 text-sm text-muted-foreground">
+              <ul className="mb-8 space-y-2 text-sm text-muted-foreground">
                 <li className="flex items-center gap-2">
-                  <div className="h-1.5 w-1.5 rounded-full bg-accent" />
-                  Horaires flexibles
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" />
+                  Horaires flexibles, sans engagement
                 </li>
                 <li className="flex items-center gap-2">
-                  <div className="h-1.5 w-1.5 rounded-full bg-accent" />
-                  Revenus attractifs
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" />
+                  Revenus attractifs versés par Mobile Money
                 </li>
                 <li className="flex items-center gap-2">
-                  <div className="h-1.5 w-1.5 rounded-full bg-accent" />
-                  Application mobile dediee
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" />
+                  Application mobile avec navigation GPS intégrée
                 </li>
               </ul>
-              <Link href="/devenir-livreur">
-                <Button variant="outline" className="w-full gap-2 border-accent text-accent hover:bg-accent hover:text-accent-foreground bg-transparent">
-                  Rejoindre l&apos;equipe
+              <Button
+                asChild
+                variant="outline"
+                className="w-full gap-2 border-accent bg-transparent text-accent hover:bg-accent hover:text-accent-foreground"
+              >
+                <Link href="/inscription?role=livreur">
+                  Rejoindre l'équipe
                   <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         </div>

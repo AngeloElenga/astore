@@ -70,9 +70,29 @@ export interface Product {
   name: string
   description: string
   price: number
+  /** Prix payé aujourd'hui, promotion comprise */
+  finalPrice?: number
+  onSale?: boolean
+  salePercent?: number | null
+  salePrice?: number | null
+  saleStartsAt?: string | null
+  saleEndsAt?: string | null
   currency: Currency
   stock: number
   isActive: boolean
+  /** Caractéristiques : valeurs brutes et liste lisible (fiche produit) */
+  specs?: Record<string, string | number>
+  specList?: { label: string; value: string; unit: string | null }[]
+  /** Options qui créent des variantes (taille, couleur…) et variantes vendables */
+  variantAttributes?: CategoryAttribute[]
+  variants?: ProductVariant[]
+  hasVariants?: boolean
+  /** Produit à variantes : prix le plus bas et le plus haut, variante affichée par défaut */
+  priceFrom?: number
+  priceTo?: number
+  defaultVariantId?: number
+  /** Valeurs proposées par option : { contenance: ["33 cl", "1 L"] } */
+  optionValues?: Record<string, string[]>
   images: string[]
   thumbnails: string[]
   gallery?: { id: number; url: string }[]
@@ -97,7 +117,7 @@ export interface Address {
   isDefault: boolean
 }
 
-export interface OrderItem { id: number; productId: number; name: string; quantity: number; unitPrice: number; total: number }
+export interface OrderItem { id: number; productId: number; variantId?: number | null; variant?: string | null; name: string; quantity: number; unitPrice: number; total: number }
 export interface Person { id: number; name: string; phone?: string | null; rating?: Rating }
 
 export interface Delivery {
@@ -150,6 +170,8 @@ export interface Order {
   estimatedDelivery: string | null
   createdAt: string
   updatedAt: string
+  discountAmount?: number
+  discountFundedBy?: 'vendor' | 'platform' | null
 }
 export interface Checkout {
   id: string
@@ -165,6 +187,8 @@ export interface Checkout {
   paidAt: string | null
   payment: { id: string; status: PaymentStatus; operator: MobileOperator; failureReason: string | null } | null
   orders?: Order[]
+  discount?: number
+  promoCode?: string | null
 }
 
 export interface AppNotification {
@@ -187,7 +211,7 @@ export interface HomeFeed {
 
 export type ProductFilterKey =
   | 'search' | 'category' | 'vendor' | 'currency' | 'min_price' | 'max_price'
-  | 'in_stock' | 'min_rating' | 'lat' | 'lng' | 'radius_km' | 'sort' | 'page'
+  | 'in_stock' | 'min_rating' | 'lat' | 'lng' | 'radius_km' | 'sort' | 'page' | 'on_sale'
 
 export type ProductFilterValues = Partial<Record<ProductFilterKey, string>>
 
@@ -202,7 +226,26 @@ export interface VendorPublic {
   rating: Rating
   productsCount: number
   reviews: { score: number; comment: string | null; author: string; createdAt: string }[]
+  slogan?: string | null
+  logo?: string | null
+  banners?: string[]
+  openingHours?: OpeningHours
+  isOpenNow?: boolean | null
+  isTemporarilyClosed?: boolean
+  closedMessage?: string | null
+  whatsapp?: string | null
+  socials?: Socials
+  street?: string
+  location?: Location | null
+  memberSince?: string
+  deliveredOrders?: number
+  categories?: { id: number; name: string; count: number }[]
+  onSaleCount?: number
 }
+
+/** Horaires par jour ISO (1 = lundi … 7 = dimanche) ; null = fermé ce jour-là */
+export type OpeningHours = Partial<Record<'1' | '2' | '3' | '4' | '5' | '6' | '7', { open: string; close: string } | null>>
+export type Socials = { facebook?: string | null; instagram?: string | null; tiktok?: string | null }
 
 export interface ClientStats {
   ordersCount: number
@@ -267,6 +310,14 @@ export interface VendorProfileData {
     location: { latitude: number; longitude: number } | null
   }
   isValidated: boolean
+  slogan?: string | null
+  logo?: string | null
+  banners?: string[]
+  openingHours?: OpeningHours
+  whatsapp?: string | null
+  socials?: Socials
+  isTemporarilyClosed?: boolean
+  closedMessage?: string | null
 }
 
 export interface PickupPoint {
@@ -380,4 +431,45 @@ export interface Claim {
   adminResponse: string | null
   resolvedAt: string | null
   createdAt: string
+}
+
+export interface PromoCode {
+  id: number
+  code: string
+  type: 'percent' | 'fixed'
+  value: number
+  currency: Currency
+  minSubtotal: number | null
+  maxDiscount: number | null
+  startsAt: string | null
+  endsAt: string | null
+  maxUses: number | null
+  maxUsesPerClient: number
+  firstOrderOnly: boolean
+  isActive: boolean
+  uses: number
+  vendor: { id: number; name: string } | null
+  createdAt: string
+}
+export interface CategoryAttribute {
+  id: number
+  name: string
+  key: string
+  type: 'text' | 'number' | 'select'
+  options: string[]
+  unit: string | null
+  isRequired: boolean
+  isVariant: boolean
+  position: number
+}
+
+export interface ProductVariant {
+  id: number
+  options: Record<string, string>
+  label: string
+  sku: string | null
+  price: number | null
+  finalPrice: number
+  stock: number
+  isActive: boolean
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { VendorPrice } from "@/components/vendor/vendor-price"
 import Link from "next/link"
 import {
   AlertTriangle, ArrowRight, Clock, DollarSign, Package, Plus,
@@ -209,7 +210,7 @@ export default function VendorDashboard() {
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="font-semibold text-primary">{formatMoney(product.price, product.currency)}</p>
+                        <VendorPrice product={product} />
                         <Badge variant={product.isActive === false ? "secondary" : "default"} className="mt-1 text-xs">
                           {product.isActive === false ? "Inactif" : "Actif"}
                         </Badge>

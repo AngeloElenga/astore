@@ -17,6 +17,8 @@ import { Eye, EyeOff, Mail, Lock, UserCircle, Store, Bike, Phone, User } from "l
 import { useAuth } from "@/components/providers/auth-provider";
 import { ApiError } from "@/lib/api";
 import { applyFieldErrors } from "@/lib/forms";
+import { SocialLogin } from "@/components/auth/social-login";
+import { homeFor } from "@/lib/auth";
 
 // --- Validation ---
 const registerSchema = z
@@ -358,6 +360,10 @@ function RegisterForm() {
                 {isSubmitting ? "Inscription en cours…" : "S'inscrire"}
               </Button>
             </form>
+
+            <div className="mt-4">
+              <SocialLogin defaultRole={currentRole} onDone={(u) => router.replace(homeFor(u))} />
+            </div>
 
             <div className="mt-6 text-center">
               <p className="text-sm text-muted-foreground">

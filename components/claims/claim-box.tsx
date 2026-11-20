@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { AlertTriangle, ImagePlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -25,17 +25,19 @@ export function ClaimBox({ orderId }: { orderId: number }) {
   const [photos, setPhotos] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    api.get<Partial<Claim> | null>(`/orders/${orderId}/claim`)
+  const loadClaim = useCallback(() => {
+    return api.get<Partial<Claim> | null>(`/orders/${orderId}/claim`)
       .then((data) => setClaim(data && typeof data.id === 'number' ? (data as Claim) : null))
       .catch(() => setClaim(null))
   }, [orderId])
+
+  useEffect(() => { loadClaim() }, [loadClaim])
 
   if (claim === undefined) return null
 
   // Réclamation existante : on affiche son état, même si l'interrupteur a été coupé depuis
   if (claim) {
-    const status = CLAIM_STATUS[claim.status]
+    const status = CLAIM_STATUS[claim.status] ?? { label: claim.status, className: 'bg-muted' }
     return (
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
@@ -72,7 +74,8 @@ export function ClaimBox({ orderId }: { orderId: number }) {
     photos.forEach((p) => body.append('photos[]', p))
 
     try {
-      setClaim(await api.post<Claim>(`/orders/${orderId}/claims`, body))
+    await api.post(`/orders/${orderId}/claims`, body)
+      await loadClaim()   // on relit la réclamation, comme au rechargement de la page
       setOpen(false)
       toast.success('Merci. Notre équipe examine votre signalement.')
     } catch (e) {
