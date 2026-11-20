@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { RouteInfo } from "@/components/driver/route-info"
 import { useRouter } from "next/navigation"
 import { Banknote, Loader2, MapPin, Package, RefreshCw, Store } from "lucide-react"
 import { toast } from "sonner"
@@ -113,13 +114,19 @@ export default function AvailableOrdersPage() {
                   </p>
                 </div>
 
+                <RouteInfo orderId={order.id} />
+
                 <div className="flex flex-wrap gap-2">
+                  {order.lockedReason?.startsWith("Grosse") && <Badge className="bg-purple-100 text-purple-800">Grosse commande</Badge>}
                   {cash && <Badge className="gap-1 bg-amber-100 text-amber-900"><Banknote className="h-3 w-3" />Espèces à encaisser : {formatMoney(cash.amount, cash.currency)}</Badge>}
                   {order.traffic?.level && <Badge className={TRAFFIC[order.traffic.level].className}>{TRAFFIC[order.traffic.level].label}</Badge>}
                 </div>
 
-                <Button className="w-full" onClick={() => claim(order)} disabled={claiming !== null}>
-                  {claiming === order.id ? "Un instant…" : "Prendre cette commande"}
+                {order.lockedReason && (
+                  <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{order.lockedReason}</p>
+                )}
+                <Button className="w-full" onClick={() => claim(order)} disabled={claiming !== null || Boolean(order.lockedReason)}>
+                  {order.lockedReason ? "Indisponible pour vous" : claiming === order.id ? "Un instant…" : "Prendre cette commande"}
                 </Button>
               </CardContent>
             </Card>

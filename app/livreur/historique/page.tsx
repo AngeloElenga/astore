@@ -1,6 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { Star } from "lucide-react"
+import { RatingForm } from "@/components/account/rating-form"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Camera, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Package } from "lucide-react"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { Badge } from "@/components/ui/badge"
@@ -25,6 +28,7 @@ const minutes = (from: string | null, to: string | null) =>
 export default function DriverHistoryPage() {
   const [page, setPage] = useState(1)
   const [result, setResult] = useState<Paginated<DriverDelivery> | null>(null)
+  const [rating, setRating] = useState<DriverDelivery | null>(null)
 
   useEffect(() => {
     api.get<Paginated<DriverDelivery>>(`/driver/deliveries?page=${page}`).then(setResult).catch(() => null)
@@ -55,9 +59,16 @@ export default function DriverHistoryPage() {
                     {delivery.hasProofPhoto && <span className="flex items-center gap-1"><Camera className="h-3 w-3" />photo</span>}
                   </p>
                 </div>
-                {delivery.order.driverEarning !== undefined && (
-                  <p className="text-lg font-bold text-primary sm:text-right">+{formatMoney(delivery.order.driverEarning, delivery.order.currency)}</p>
-                )}
+                <div className="flex items-center gap-3 sm:flex-col sm:items-end">
+                  {delivery.order.driverEarning !== undefined && (
+                    <p className="text-lg font-bold text-primary sm:text-right">+{formatMoney(delivery.order.driverEarning, delivery.order.currency)}</p>
+                  )}
+                  {delivery.status === "confirmee" && (
+                    <Button variant="outline" size="sm" className="gap-1 bg-transparent" onClick={() => setRating(delivery)}>
+                      <Star className="h-3.5 w-3.5" />Noter le client
+                    </Button>
+                  )}
+                </div>
               </CardContent>
             </Card>
           )
@@ -71,6 +82,12 @@ export default function DriverHistoryPage() {
           <Button variant="outline" size="sm" className="bg-transparent" disabled={page >= result.meta.last_page} onClick={() => setPage(page + 1)}><ChevronRight className="h-4 w-4" /></Button>
         </nav>
       )}
+      <Dialog open={rating !== null} onOpenChange={(o) => !o && setRating(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Commande {rating?.order.orderNumber}</DialogTitle></DialogHeader>
+          {rating && <RatingForm orderId={rating.order.id} items={[]} title="Notez le client" thanks="Merci : votre avis protège les autres livreurs." />}
+        </DialogContent>
+      </Dialog>
     </DashboardShell>
   )
 }

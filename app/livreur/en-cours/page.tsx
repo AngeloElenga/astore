@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { RatingForm } from "@/components/account/rating-form"
 import Link from "next/link"
 import { AlertTriangle, Banknote, Camera, CheckCircle2, KeyRound, Loader2, MapPin, Navigation, Phone, Store, Truck, User } from "lucide-react"
 import { toast } from "sonner"
@@ -141,6 +142,9 @@ export default function ActiveDeliveryPage() {
             {done.order.driverEarning !== undefined && (
               <p>Vous gagnez <strong className="text-primary">{formatMoney(done.order.driverEarning, done.order.currency)}</strong>.</p>
             )}
+            <div className="text-left">
+              <RatingForm orderId={done.order.id} items={[]} title="Notez le client" thanks="Merci : votre avis protège les autres livreurs." />
+            </div>
             <div className="flex flex-col gap-2">
               {deliveries.length > 0 && (
                 <Button onClick={() => setDone(null)}>Livraison suivante ({deliveries.length} en cours)</Button>

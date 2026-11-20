@@ -179,7 +179,9 @@ export default function AdminSettingsPage() {
                       ) : (
                         <>
                           <Label>{field.label}</Label>
-                          {field.type === "select" ? (
+                          {field.type === "text" ? (
+                            <Textarea rows={3} value={String(value ?? "")} onChange={(e) => setDraft(setPath(draft, field.path, e.target.value))} />
+                          ) : field.type === "select" ? (
                             <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={String(value ?? "")}
                               onChange={(e) => setDraft(setPath(draft, field.path, e.target.value))}>
                               {field.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

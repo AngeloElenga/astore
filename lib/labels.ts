@@ -105,6 +105,7 @@ export const MONEY_KIND: Record<string, string> = {
   deposit_returned: 'Caution rendue',
   cash_collected: 'Espèces encaissées',
   cash_remitted: 'Espèces reversées',
+  cash_owed: 'Espèces encaissées (à reverser)',
 }
 
 export const CLAIM_REASON: Record<string, string> = {

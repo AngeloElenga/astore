@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import { DriverMoneyPanel } from "@/components/driver/driver-money-panel"
 import Link from "next/link"
 import { AlertTriangle, ArrowRight, CheckCircle2, DollarSign, MapPin, Navigation, Package, Route, Truck } from "lucide-react"
 import { toast } from "sonner"
@@ -78,13 +79,8 @@ export default function DriverDashboard() {
         </p>
       )}
 
-      {/* Espèces à reverser */}
-      {cashOwed.length > 0 && (
-        <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <p className="font-medium">Espèces à reverser à AStore : {cashOwed.map(([c, b]) => formatMoney(b.cashOwed ?? 0, c)).join(" et ")}</p>
-          <p className="mt-1">Au-delà de 100 USD d'espèces non reversées, vous ne pourrez plus prendre de commande payée en espèces.</p>
-        </div>
-      )}
+      {/* Espèces à reverser (jauge), caution et niveau */}
+      <div className="mb-6"><DriverMoneyPanel compact /></div>
 
       {/* Livraison en cours */}
       {active && (

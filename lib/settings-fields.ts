@@ -2,7 +2,7 @@ export type SettingField = {
   path: string
   label: string
   hint?: string
-  type: 'number' | 'boolean' | 'select'
+  type: 'number' | 'boolean' | 'select' | 'text'
   unit?: string
   options?: { value: string; label: string }[]
 }
@@ -57,6 +57,7 @@ export const SETTINGS_SECTIONS: { id: string; title: string; fields: SettingFiel
       { path: 'driver.trusted_after', label: 'Livraisons avant les grosses commandes', type: 'number' },
       { path: 'driver.high_value.USD', label: 'Grosse commande à partir de (dollars)', unit: 'USD', type: 'number' },
       { path: 'driver.high_value.CDF', label: 'Grosse commande à partir de (francs)', unit: 'FC', type: 'number' },
+      { path: 'driver.remit_instructions', label: 'Consignes de reversement des espèces (vues par les livreurs)', type: 'text' },
     ],
   },
   {

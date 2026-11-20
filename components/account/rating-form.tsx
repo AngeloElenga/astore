@@ -14,7 +14,7 @@ interface Pending { open: boolean; targets: string[]; products: number[] }
 
 const TARGET_LABEL: Record<string, string> = { vendeur: 'La boutique', livreur: 'Le livreur', client: 'Le client' }
 
-export function RatingForm({ orderId, items }: { orderId: number; items: OrderItem[] }) {
+export function RatingForm({ orderId, items, thanks = 'Merci pour votre avis : il aide les autres clients à choisir.', title = 'Donnez votre avis' }: { orderId: number; items: OrderItem[]; thanks?: string; title?: string }) {
   const [pending, setPending] = useState<Pending | null>(null)
   const [scores, setScores] = useState<Record<string, number>>({})
   const [comments, setComments] = useState<Record<string, string>>({})
@@ -32,7 +32,7 @@ export function RatingForm({ orderId, items }: { orderId: number; items: OrderIt
       <Card>
         <CardContent className="flex items-center gap-3 p-6 text-sm">
           <CheckCircle2 className="h-5 w-5 text-green-600" />
-          Merci pour votre avis : il aide les autres clients à choisir.
+          {thanks}
         </CardContent>
       </Card>
     )
@@ -79,7 +79,7 @@ export function RatingForm({ orderId, items }: { orderId: number; items: OrderIt
 
   return (
     <Card>
-      <CardHeader><CardTitle>Donnez votre avis</CardTitle></CardHeader>
+      <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         {pending.targets.map((target) => block(target, TARGET_LABEL[target] ?? target))}
         {products.map((p) => block(`p${p.productId}`, p.name))}

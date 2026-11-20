@@ -329,7 +329,7 @@ export interface PickupPoint {
 }
 
 /** Une commande vue par un livreur. */
-export type DriverOrder = Order & { pickup?: PickupPoint; driverEarning?: number }
+export type DriverOrder = Order & { pickup?: PickupPoint; driverEarning?: number; lockedReason?: string }
 
 export type DeliveryStatusValue = 'acceptee' | 'en_cours' | 'arrivee' | 'confirmee' | string
 
@@ -472,4 +472,17 @@ export interface ProductVariant {
   finalPrice: number
   stock: number
   isActive: boolean
+}
+
+/** Ce que voit le livreur sur son argent et son niveau (GET /driver/money) */
+export interface DriverOwnMoney {
+  balances: Record<Currency, { deposit: number; cashOwed: number }>
+  depositMin: Record<Currency, number>
+  cashLimit: Record<Currency, number>
+  warnPercent: number
+  remitInstructions: string | null
+  history: { id: number; account: string; kind: string; currency: Currency; amount: number; note: string | null; orderId: number | null; createdAt: string }[]
+  level: { confirmedDeliveries: number; trustedAfter: number; isTrusted: boolean; highValue: Record<Currency, number> }
+  rating: Rating
+  ratings: { score: number; comment: string | null; author: string; createdAt: string }[]
 }
