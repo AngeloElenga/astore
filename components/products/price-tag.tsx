@@ -1,5 +1,7 @@
+'use client'
+
 import type { Product, ProductVariant } from '@/lib/api-types'
-import { formatMoney } from '@/lib/format'
+import { useCurrency } from '@/components/providers/currency-provider'
 
 /**
  * Prix affiché au client.
@@ -8,16 +10,23 @@ import { formatMoney } from '@/lib/format'
  * - Variante choisie (fiche produit) : son prix exact.
  */
 export function PriceTag({ product, variant, size = 'md' }: { product: Product; variant?: ProductVariant | null; size?: 'md' | 'lg' }) {
+  const { price } = useCurrency()
   const big = size === 'lg'
+  // Prix d'origine de la boutique, rappelé quand on affiche une conversion
+  const origin = (text: string | null) => text && (
+    <span className={`basis-full text-muted-foreground ${big ? 'text-sm' : 'text-[11px]'}`}>{text} en boutique</span>
+  )
   const main = `font-bold text-primary ${big ? 'text-4xl' : 'truncate text-lg'}`
 
   // Produit à variantes, aucune choisie : fourchette
   if (product.hasVariants && !variant && product.priceFrom !== undefined) {
     const range = product.priceTo !== undefined && product.priceTo > product.priceFrom
+    const from = price(product.priceFrom, product.currency)
     return (
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
         {range && <span className={`text-muted-foreground ${big ? 'text-base' : 'text-xs'}`}>dès</span>}
-        <span className={main}>{formatMoney(product.priceFrom, product.currency)}</span>
+        <span className={main}>{from.text}</span>
+        {origin(from.original)}
       </span>
     )
   }
@@ -26,18 +35,21 @@ export function PriceTag({ product, variant, size = 'md' }: { product: Product; 
   const final = variant ? variant.finalPrice : (product.finalPrice ?? product.price)
   const regular = variant ? (variant.price ?? product.price) : product.price
   const discounted = final < regular
+  const now = price(final, product.currency)
+  const before = price(regular, product.currency)
 
   return (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-      <span className={main}>{formatMoney(final, product.currency)}</span>
+      <span className={main}>{now.text}</span>
       {discounted && (
         <>
-          <span className={`text-muted-foreground line-through ${big ? 'text-lg' : 'text-xs'}`}>{formatMoney(regular, product.currency)}</span>
+          <span className={`text-muted-foreground line-through ${big ? 'text-lg' : 'text-xs'}`}>{before.text.replace('≈ ', '')}</span>
           {big && (
             <span className="rounded-full bg-red-600 px-2 py-0.5 text-sm font-semibold text-white">-{Math.round((1 - final / regular) * 100)} %</span>
           )}
         </>
       )}
+      {origin(now.original)}
     </span>
   )
 }

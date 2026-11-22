@@ -4,7 +4,7 @@ export type OrderStatus = 'en_attente' | 'acceptee' | 'en_preparation' | 'prete'
 export type OrderPaymentStatus = 'unpaid' | 'paid' | 'cash_due' | 'refunded'
 export type CheckoutStatus = 'pending_payment' | 'paid' | 'cash_due' | 'expired'
 export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'expired' | 'review' | 'refunded'
-export type DeliveryStatus = 'assignee' | 'acceptee' | 'en_cours' | 'arrivee' | 'confirmee' | 'annulee'
+export type DeliveryStatus = 'assignee' | 'acceptee' | 'en_cours' | 'arrivee' | 'confirmee' | 'annulee' | 'retour' | 'retournee'
 export type PaymentMethod = 'mobile_money' | 'cash'
 export type MobileOperator = 'orange_money' | 'mpesa' | 'airtel_money' | 'afrimoney'
 export type VehicleType = 'velo' | 'moto' | 'voiture' | 'camionnette'
@@ -42,6 +42,15 @@ export interface User {
   role: UserRole
   avatar: string | null
   phoneVerified: boolean
+  /** false : compte créé à la commande (sans mot de passe) */
+  hasPassword?: boolean
+  displayCurrency?: Currency | null
+  /** Équipe admin */
+  isSuperAdmin?: boolean
+  adminTitle?: string | null
+  adminPermissions?: string[]
+  /** Employé d'une boutique */
+  staffOf?: { vendorId: number; businessName: string; role: 'manager' | 'preparer' | 'catalog'; roleLabel: string; areas: string[] } | null
   emailVerified: boolean
   whatsappOptIn: boolean
   pushEnabled: boolean
@@ -66,6 +75,8 @@ export interface Category {
 }
 
 export interface Product {
+  /** Le client peut proposer un prix (marchandage) */
+  negotiable?: boolean
   id: number
   name: string
   description: string
@@ -101,7 +112,11 @@ export interface Product {
   rating: Rating
   blocked: boolean
   blockedReason?: string | null
+  /** Signalement de l'IA (visible de l'équipe seulement) */
+  aiFlag?: { category: string; label: string; reason: string | null; confidence: number | null } | null
   distanceKm?: number
+  /** Vues de la fiche */
+  viewsCount?: number
   createdAt: string
 }
 
@@ -132,6 +147,14 @@ export interface Delivery {
   hasProofPhoto: boolean
   etaUpdatedAt: string | null
   order?: Order
+  /** Livraison ratée (client absent, refus…) et contrôle de remise */
+  failureReason?: string | null
+  failureLabel?: string | null
+  failureNote?: string | null
+  failedAt?: string | null
+  returnedAt?: string | null
+  handoverDistanceM?: number | null
+  handoverFlagged?: boolean
 }
 
 export interface Order {
@@ -210,12 +233,20 @@ export interface HomeFeed {
 }
 
 export type ProductFilterKey =
-  | 'search' | 'category' | 'vendor' | 'currency' | 'min_price' | 'max_price'
+  | 'search' | 'category' | 'vendor' | 'currency' | 'price_currency' | 'min_price' | 'max_price'
   | 'in_stock' | 'min_rating' | 'lat' | 'lng' | 'radius_km' | 'sort' | 'page' | 'on_sale'
 
 export type ProductFilterValues = Partial<Record<ProductFilterKey, string>>
 
-export interface ReviewItem { id: number; score: number; comment: string | null; author: string; createdAt: string }
+export interface ReviewItem {
+  id: number
+  score: number
+  comment: string | null
+  author: string
+  createdAt: string
+  photos?: { url: string; thumb: string }[]
+  reply?: { text: string; shop: string; at: string | null } | null
+}
 
 export interface VendorPublic {
   id: number
@@ -269,6 +300,9 @@ export type VendorProduct = Product & {
   blocked?: boolean
   blockedReason?: string | null
   gallery?: { id: number; url: string }[]
+  searchKeywords?: string | null
+  /** Prix accepté d'office (visible par la boutique seulement) */
+  autoAcceptPrice?: number | null
 }
 
 export interface WalletBalance { available: number; pending: number; cashOwed?: number }
@@ -343,6 +377,9 @@ export interface DriverDelivery {
   hasProofPhoto: boolean
   driver: { id: number; name: string; phone: string | null; vehicleType: string | null }
   order: DriverOrder
+  failureLabel?: string | null
+  failedAt?: string | null
+  handoverFlagged?: boolean
 }
 
 export interface DriverStats {
@@ -485,4 +522,28 @@ export interface DriverOwnMoney {
   level: { confirmedDeliveries: number; trustedAfter: number; isTrusted: boolean; highValue: Record<Currency, number> }
   rating: Rating
   ratings: { score: number; comment: string | null; author: string; createdAt: string }[]
+}
+
+export type OfferStatus = 'pending' | 'countered' | 'accepted' | 'used' | 'refused' | 'expired' | 'cancelled'
+
+export interface PriceOffer {
+  id: number
+  status: OfferStatus
+  product: { id: number; name: string; image: string | null; stock: number } | null
+  variant: { id: number; label: string } | null
+  vendor: { id: number; name: string }
+  client: { name: string } | null
+  quantity: number
+  currency: Currency
+  listPrice: number
+  clientPrice: number
+  vendorPrice: number | null
+  agreedPrice: number | null
+  rounds: number
+  maxRounds: number
+  clientNote: string | null
+  vendorNote: string | null
+  respondBy: string | null
+  validUntil: string | null
+  createdAt: string
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import { Suspense, useCallback, useEffect, useState } from "react"
+import { useLive } from "@/lib/live"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, Eye, Loader2, Package, Search, Truck, X, XCircle } from "lucide-react"
@@ -50,6 +51,9 @@ function OrdersContent() {
     const timer = setInterval(load, 30000)
     return () => clearInterval(timer)
   }, [load])
+
+  // Nouvelle commande ou changement : la liste se met à jour tout de suite
+  useLive(['astore:notification', 'astore:order'], () => load())
 
   async function accept(order: Order) {
     setBusyId(order.id)

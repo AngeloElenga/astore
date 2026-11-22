@@ -1,6 +1,5 @@
 import React from "react"
-import type { Metadata } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
 import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import { AuthProvider } from '@/components/providers/auth-provider'
@@ -8,16 +7,31 @@ import { CartProvider } from '@/components/providers/cart-provider'
 import { FavoritesProvider } from '@/components/providers/favorites-provider'
 import './globals.css'
 import { FeaturesProvider } from "@/components/providers/features-provider"
+import { RealtimeProvider } from "@/components/providers/realtime-provider"
+import { AppearanceProvider } from "@/components/providers/appearance-provider"
+import { CurrencyProvider } from "@/components/providers/currency-provider"
+import { WelcomeAppearance } from "@/components/layout/welcome-appearance"
+import { ReferralCapture } from "@/components/layout/referral-capture"
+import { PwaProvider } from "@/components/pwa/pwa-provider"
+import { PALETTE_BOOT_SCRIPT } from "@/lib/appearance"
+import { LANG_BOOT_SCRIPT, isLang } from "@/lib/i18n"
+import { LanguageProvider } from "@/components/providers/language-provider"
+import { cookies } from "next/headers"
+import { siteUrl } from "@/lib/server/site-url"
 
-const _geist = Geist({ subsets: ["latin"] });
-const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+// Adresse du site calculée à chaque requête : les aperçus WhatsApp pointent vers le tunnel ou le vrai domaine
+export async function generateMetadata(): Promise<Metadata> {
+  return { ...baseMetadata, metadataBase: await siteUrl() }
+}
+
+const baseMetadata: Metadata = {
   openGraph: { siteName: 'AStore', locale: 'fr_CD', type: 'website' },
   title: 'Astore - Créer votre boutique en ligne, vendez facilement, achetez facilement et livrez rapidement avec suivi GPS en temps réel',
   description: 'Plateforme de vente en ligne et de livraison rapide avec suivi GPS en temps reel. Achetez facilement aupres de vendeurs locaux.',
-  generator: 'v0.app',
+  applicationName: 'AStore',
+  appleWebApp: { capable: true, title: 'AStore', statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
   icons: {
     icon: [
       {
@@ -37,26 +51,56 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  // Couleur de la barre d'état : remplacée ensuite par la couleur choisie (AppearanceProvider)
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#d0392a' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b0f1a' },
+  ],
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const saved = (await cookies()).get('astore_lang')?.value
+  const lang = isLang(saved) ? saved : 'fr'
+
   return (
-    <html lang="fr">
-      <body className={/* tes classes actuelles */ ""}>
-      <FeaturesProvider>
-        <AuthProvider>
-          <FavoritesProvider>
-            <CartProvider>
-              {children}
-              <Toaster richColors position="top-center" />
-            </CartProvider>
-          </FavoritesProvider>
-        </AuthProvider>
-        <Analytics />
-      </FeaturesProvider>
-        
+    <html lang={lang} data-palette="rouge" suppressHydrationWarning>
+      <head>
+        {/* Couleur choisie appliquée avant l'affichage (pas de flash de rouge) */}
+        <script dangerouslySetInnerHTML={{ __html: PALETTE_BOOT_SCRIPT }} />
+        {/* Langue choisie : la page reste masquée le temps de la traduire (1,5 s au plus) */}
+        <script dangerouslySetInnerHTML={{ __html: LANG_BOOT_SCRIPT }} />
+      </head>
+      <body className="antialiased">
+        <AppearanceProvider>
+          <LanguageProvider>
+          <FeaturesProvider>
+            <AuthProvider>
+              <CurrencyProvider>
+              <FavoritesProvider>
+                <CartProvider>
+                  <RealtimeProvider>
+                    {children}
+                    <Toaster richColors position="top-center" />
+                  </RealtimeProvider>
+                </CartProvider>
+              </FavoritesProvider>
+              <WelcomeAppearance />
+              <ReferralCapture />
+              </CurrencyProvider>
+            </AuthProvider>
+            <Analytics />
+          </FeaturesProvider>
+          </LanguageProvider>
+          <PwaProvider />
+        </AppearanceProvider>
       </body>
     </html>
   )

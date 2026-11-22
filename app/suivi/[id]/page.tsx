@@ -1,6 +1,9 @@
 "use client"
 
 import { use, useCallback, useEffect, useState } from "react"
+import { useLive } from "@/lib/live"
+import { ContactShopButton } from "@/components/chat/contact-shop-button"
+import { useRealtime } from "@/components/providers/realtime-provider"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -47,20 +50,6 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
   const [missing, setMissing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [reordering, setReordering] = useState(false)
-  // Position du client lui-même, s'il veut se voir sur la carte (il n'est pas forcément chez lui)
-  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null)
-  const [locatingMe, setLocatingMe] = useState(false)
-
-  function showMe() {
-    if (!("geolocation" in navigator)) return toast.error("La localisation n'est pas disponible sur cet appareil.")
-    setLocatingMe(true)
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { setMe({ lat: coords.latitude, lng: coords.longitude }); setLocatingMe(false) },
-      () => { setLocatingMe(false); toast.error("Impossible de vous localiser. Autorisez la localisation.") },
-      { enableHighAccuracy: true, timeout: 15000 },
-    )
-  }
-
   const load = useCallback(async () => {
     try {
       setOrder(await api.get<Order>(`/orders/${id}`))
@@ -70,6 +59,20 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
   }, [id])
 
   const finished = order?.status === "livree" || order?.status === "annulee"
+
+  // Temps réel : abonnement au suivi de cette commande
+  const { watchOrder } = useRealtime()
+  useEffect(() => (finished ? undefined : watchOrder(Number(id))), [watchOrder, id, finished])
+  useLive(["astore:order"], () => load())
+  useLive(["astore:driver-moved"], (detail) => {
+    const d = detail as { orderId: number; latitude: number; longitude: number; estimatedDelivery?: string | null }
+    if (d.orderId !== Number(id)) return
+    setOrder((o) => o && o.delivery ? {
+      ...o,
+      estimatedDelivery: d.estimatedDelivery ?? o.estimatedDelivery,
+      delivery: { ...o.delivery, currentLocation: { latitude: d.latitude, longitude: d.longitude, updatedAt: new Date().toISOString() } },
+    } : o)
+  })
 
   useEffect(() => {
     load()
@@ -153,6 +156,7 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
 
   // Adresse de livraison : on peut afficher l'itinéraire livreur → client
   const dest = order.deliveryAddress.location
+  const shopPoint = order.pickup?.location ? { lat: order.pickup.location.latitude, lng: order.pickup.location.longitude } : null
 
   return (
     <Page>
@@ -274,60 +278,72 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
             </Card>
           )}
 
-          {/* Carte et heure d'arrivée */}
-          {order.status === "en_livraison" && (
+          {/* Livraison ratée : le client sait ce qui se passe */}
+          {delivery?.failedAt && order.status === "en_livraison" && (
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+              Livraison impossible{delivery.failureLabel ? ` : ${delivery.failureLabel}` : ""}. Le colis retourne à la boutique et la commande sera annulée.
+              Si vous aviez payé, vous serez remboursé{order.paymentStatus === "paid" ? " (hors frais de livraison si vous étiez absent ou avez refusé le colis)" : ""}.
+            </p>
+          )}
+
+          {/* Carte : boutique, livreur, adresse de livraison et la personne elle-même, à chaque étape */}
+          {["acceptee", "en_preparation", "prete", "en_livraison"].includes(order.status) && (dest || shopPoint || position) && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Navigation className="h-5 w-5 text-primary" />
-                  Position du livreur
+                  {order.status === "en_livraison" ? "Position du livreur" : position ? "Le livreur va à la boutique" : "Trajet de votre commande"}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {position ? (
-                  <>
-                    <MapEmbed
-                      latitude={position.latitude}
-                      longitude={position.longitude}
-                      destination={dest ? { lat: dest.latitude, lng: dest.longitude } : undefined}
-                      title="Votre livreur"
-                      originKind="driver"
-                      destinationTitle="Votre adresse"
-                      destinationKind="home"
-                      follow
-                      extraMarkers={[
-                        ...(order.pickup?.location
-                          ? [{ lat: order.pickup.location.latitude, lng: order.pickup.location.longitude, kind: "shop" as const, title: order.pickup.businessName ?? "Boutique" }]
-                          : []),
-                        ...(me ? [{ ...me, kind: "me" as const, title: "Vous êtes ici" }] : []),
-                      ]}
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span className="flex flex-wrap gap-x-3 gap-y-1">
-                        <span>🏪 Boutique</span>
-                        <span>🛵 Livreur</span>
-                        <span>🏠 Votre adresse</span>
-                        {me && <span>📍 Vous</span>}
-                      </span>
-                      <Button type="button" variant="outline" size="sm" className="h-7 bg-transparent" onClick={me ? () => setMe(null) : showMe} disabled={locatingMe}>
-                        {locatingMe ? "Localisation…" : me ? "Me retirer de la carte" : "Me situer sur la carte"}
-                      </Button>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    La position du livreur apparaîtra dès qu'il la partagera.
-                  </p>
+                  // Livreur en chemin : vers la boutique d'abord, puis vers vous
+                  <MapEmbed
+                    latitude={position.latitude}
+                    longitude={position.longitude}
+                    title="Votre livreur"
+                    originKind="driver"
+                    destination={
+                      order.status === "en_livraison"
+                        ? (dest ? { lat: dest.latitude, lng: dest.longitude } : undefined)
+                        : (shopPoint ?? undefined)
+                    }
+                    destinationTitle={order.status === "en_livraison" ? "Votre adresse" : order.pickup?.businessName ?? "Boutique"}
+                    destinationKind={order.status === "en_livraison" ? "home" : "shop"}
+                    follow
+                    extraMarkers={[
+                      ...(order.status === "en_livraison" && shopPoint ? [{ ...shopPoint, kind: "shop" as const, title: order.pickup?.businessName ?? "Boutique" }] : []),
+                      ...(order.status !== "en_livraison" && dest ? [{ lat: dest.latitude, lng: dest.longitude, kind: "home" as const, title: "Votre adresse" }] : []),
+                    ]}
+                  />
+                ) : shopPoint ? (
+                  // Pas encore de livreur : la boutique et votre adresse
+                  <MapEmbed
+                    latitude={shopPoint.lat}
+                    longitude={shopPoint.lng}
+                    title={order.pickup?.businessName ?? "Boutique"}
+                    originKind="shop"
+                    destination={dest ? { lat: dest.latitude, lng: dest.longitude } : undefined}
+                    destinationTitle="Votre adresse"
+                    destinationKind="home"
+                    showTraffic={false}
+                  />
+                ) : dest ? (
+                  <MapEmbed latitude={dest.latitude} longitude={dest.longitude} title="Votre adresse" originKind="home" showTraffic={false} />
+                ) : null}
+
+                {order.status === "en_livraison" && !position && (
+                  <p className="text-sm text-muted-foreground">La position du livreur apparaîtra dès qu&apos;il la partagera.</p>
                 )}
 
                 <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
-                  {order.estimatedDelivery && (
+                  {order.estimatedDelivery && order.status === "en_livraison" && (
                     <span className="flex items-center gap-2">
                       <Clock className="h-4 w-4 text-muted-foreground" />
                       Arrivée estimée : <strong>{formatTime(order.estimatedDelivery)}</strong>
                     </span>
                   )}
-                  {order.traffic?.level && (
+                  {order.traffic?.level && order.status === "en_livraison" && (
                     <span className={`rounded-full px-3 py-1 text-xs font-medium ${TRAFFIC[order.traffic.level].className}`}>
                       {TRAFFIC[order.traffic.level].label}
                     </span>
@@ -463,6 +479,8 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                 <Button className="w-full">Finaliser le paiement</Button>
               </Link>
             )}
+
+            {order.status !== "annulee" && <ContactShopButton orderId={order.id} className="mb-2 w-full" />}
 
             {order.paymentStatus !== "unpaid" && (
               <a href={fileUrl(`/orders/${order.id}/receipt`)} download>

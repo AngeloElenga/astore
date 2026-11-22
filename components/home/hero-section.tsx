@@ -13,18 +13,11 @@ const features = [
   { icon: Clock, title: "Service 7j/7", description: "Disponible à tout moment" },
 ]
 
-// ⚠️ REMPLACE ces 3 chemins par les tiens.
-// Ils doivent pointer vers des fichiers existants dans storage/app/public/products/
-// et être accessibles via /storage/products/<nom>
-const SLIDES = [
-  "/storage/products/image-1.jpg",
-  "/storage/products/image-2.jpg",
-  "/storage/products/image-3.jpg",
-]
-
 const SLIDE_INTERVAL = 5000
 
-export function HeroSection() {
+/** Fond animé : les photos des produits populaires du moment (aucune image fixe à maintenir). */
+export function HeroSection({ images = [] }: { images?: string[] }) {
+  const SLIDES = images
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
   const [current, setCurrent] = useState(0)
@@ -36,7 +29,7 @@ export function HeroSection() {
       setCurrent((i) => (i + 1) % SLIDES.length)
     }, SLIDE_INTERVAL)
     return () => clearInterval(timer)
-  }, [])
+  }, [SLIDES.length])
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault()
@@ -70,8 +63,7 @@ export function HeroSection() {
               loading={index === 0 ? "eager" : "lazy"}
               onLoad={() => setLoaded((s) => ({ ...s, [index]: true }))}
               onError={(e) => {
-                console.error("[HeroSection] image introuvable :", src)
-                e.currentTarget.style.display = "none"
+                e.currentTarget.style.display = "none"   // photo supprimée entre-temps : on garde le fond
               }}
             />
           </div>

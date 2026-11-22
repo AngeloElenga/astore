@@ -57,7 +57,7 @@ export function CatalogProductCard({ product }: { product: Product }) {
 
         {/* Nom : toujours 2 lignes */}
         <Link href={`/produits/${product.id}`}>
-          <h3 className="line-clamp-2 min-h-[2.75rem] font-semibold leading-snug text-foreground transition-colors hover:text-primary">
+          <h3 translate="no" className="line-clamp-2 min-h-[2.75rem] font-semibold leading-snug text-foreground transition-colors hover:text-primary">
             {product.name}
           </h3>
         </Link>

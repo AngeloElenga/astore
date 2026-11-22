@@ -10,6 +10,7 @@ const ENDPOINTS: Record<string, string> = {
   social: '/auth/social',
   otp: '/auth/otp/login',
   twofa: '/auth/2fa',
+  express: '/auth/express/confirm',   // commander sans compte
 }
 
 export async function POST(
@@ -38,6 +39,7 @@ export async function POST(
     const response = new NextResponse(null, { status: 204 })
     response.cookies.delete(TOKEN_COOKIE)
     response.cookies.delete(ROLE_COOKIE)
+    response.cookies.delete('astore_staff')
     return response
   }
 
@@ -84,5 +86,8 @@ export async function POST(
   const response = NextResponse.json({ user: data.user }, { status: upstream.status })
   response.cookies.set(TOKEN_COOKIE, data.token, COOKIE_OPTIONS)
   response.cookies.set(ROLE_COOKIE, data.user.role, COOKIE_OPTIONS)
+  // Employé d'une boutique : il peut ouvrir l'espace vendeur (Laravel vérifie chaque action)
+  if (data.user.staffOf) response.cookies.set('astore_staff', '1', COOKIE_OPTIONS)
+  else response.cookies.delete('astore_staff')
   return response
 }

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { Ban, Eye, EyeOff, ListChecks, Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react"
+import { Ban, Check, Eye, EyeOff, ListChecks, Loader2, Pencil, Plus, Sparkles, Star, Trash2 } from "lucide-react"
 import { CategoryAttributesDialog } from "@/components/admin/category-attributes-dialog"
+import { CategoryIconPicker } from "@/components/admin/category-icon-picker"
+import { CategoryIcon } from "@/components/categories/category-icon"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { Badge } from "@/components/ui/badge"
@@ -34,12 +36,13 @@ export default function AdminCatalogPage() {
   const [specsOf, setSpecsOf] = useState<AdminCategory | null>(null)
   const [blocking, setBlocking] = useState<VendorProduct | null>(null)
   const [reason, setReason] = useState("")
+  const [productFilter, setProductFilter] = useState("")
 
   const load = useCallback(() => {
     api.get<AdminCategory[]>("/admin/categories").then(setCategories).catch(() => setCategories([]))
-    api.get<Paginated<VendorProduct>>("/admin/products").then(setProducts).catch(() => null)
+    api.get<Paginated<VendorProduct>>(`/admin/products${productFilter ? `?status=${productFilter}` : ""}`).then(setProducts).catch(() => null)
     api.get<LaravelPage<Rating>>("/admin/ratings").then(setRatings).catch(() => null)
-  }, [])
+  }, [productFilter])
 
   useEffect(() => { load() }, [load])
 
@@ -57,7 +60,7 @@ export default function AdminCatalogPage() {
 
   async function saveCategory() {
     if (!editing) return
-    const body = { name: editing.name, description: editing.description || null, is_active: editing.isActive ?? true, position: editing.position ?? 0 }
+    const body = { name: editing.name, description: editing.description || null, icon: editing.icon || null, is_active: editing.isActive ?? true, position: editing.position ?? 0 }
     const ok = await call(
       editing.id ? api.patch(`/admin/categories/${editing.id}`, body) : api.post("/admin/categories", body),
       editing.id ? "Catégorie modifiée." : "Catégorie créée.",
@@ -88,9 +91,12 @@ export default function AdminCatalogPage() {
             {categories?.map((c) => (
               <Card key={c.id}>
                 <CardContent className="flex items-center justify-between gap-3 p-4">
-                  <div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><CategoryIcon icon={c.icon} className="h-5 w-5" /></span>
+                    <div className="min-w-0">
                     <p className="font-medium">{c.name} {!c.isActive && <Badge variant="secondary">Masquée</Badge>}</p>
                     <p className="text-sm text-muted-foreground">{c.productCount ?? 0} produit(s) · ordre {c.position}</p>
+                    </div>
                   </div>
                   <div className="flex">
                     <Button variant="ghost" size="icon" aria-label="Caractéristiques" title="Caractéristiques et variantes" onClick={() => setSpecsOf(c)}><ListChecks className="h-4 w-4" /></Button>
@@ -109,6 +115,14 @@ export default function AdminCatalogPage() {
 
         {/* Produits */}
         <TabsContent value="produits" className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {[["", "Tous"], ["ai_flagged", "Signalés par l'IA"], ["blocked", "Bloqués"], ["inactive", "Masqués par le vendeur"]].map(([value, label]) => (
+              <Button key={value} size="sm" variant={productFilter === value ? "default" : "outline"} className={productFilter === value ? "gap-1" : "gap-1 bg-transparent"} onClick={() => setProductFilter(value)}>
+                {value === "ai_flagged" && <Sparkles className="h-3 w-3" />}{label}
+              </Button>
+            ))}
+          </div>
+          {products?.data.length === 0 && <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">Aucun produit ici.</p>}
           {products?.data.map((p) => (
             <Card key={p.id}>
               <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
@@ -120,9 +134,20 @@ export default function AdminCatalogPage() {
                   <Link href={`/produits/${p.id}`} target="_blank" className="font-medium hover:text-primary">{p.name}</Link>
                   <p className="text-sm text-muted-foreground">{p.vendor?.name} · {formatMoney(p.price, p.currency)} · stock {p.stock}</p>
                   {p.blocked && <p className="text-sm text-destructive">Bloqué{p.blockedReason ? ` : ${p.blockedReason}` : ""}</p>}
+                  {p.aiFlag && (
+                    <p className="mt-1 flex items-start gap-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">
+                      <Sparkles className="mt-0.5 h-3 w-3 shrink-0" />
+                      <span><strong>IA : {p.aiFlag.label}</strong>{p.aiFlag.confidence !== null ? ` (${Math.round(p.aiFlag.confidence * 100)} %)` : ""}{p.aiFlag.reason ? ` — ${p.aiFlag.reason}` : ""}</span>
+                    </p>
+                  )}
                   {p.thumbnails.length === 0 && <p className="text-xs text-amber-700">Sans photo</p>}
                 </div>
                 <div className="flex gap-2">
+                  {p.aiFlag && !p.blocked && (
+                    <Button size="sm" variant="outline" className="gap-1 bg-transparent" onClick={() => call(api.post(`/admin/products/${p.id}/ai-clear`), "Signalement levé.")}>
+                      <Check className="h-3 w-3" />Rien à signaler
+                    </Button>
+                  )}
                   {p.blocked
                     ? <Button size="sm" variant="outline" className="bg-transparent" onClick={() => call(api.post(`/admin/products/${p.id}/unblock`), "Produit débloqué.")}>Débloquer</Button>
                     : <Button size="sm" variant="outline" className="gap-1 bg-transparent text-destructive" onClick={() => setBlocking(p)}><Ban className="h-3 w-3" />Bloquer</Button>}
@@ -163,6 +188,7 @@ export default function AdminCatalogPage() {
           <div className="space-y-4">
             <div className="space-y-2"><Label>Nom</Label><Input value={editing?.name ?? ""} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></div>
             <div className="space-y-2"><Label>Description</Label><Textarea rows={3} value={editing?.description ?? ""} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></div>
+            <CategoryIconPicker value={editing?.icon ?? null} onChange={(icon) => setEditing({ ...editing, icon })} />
             <div className="flex items-center gap-4">
               <div className="space-y-2"><Label>Ordre d'affichage</Label><Input type="number" className="w-24" value={editing?.position ?? 0} onChange={(e) => setEditing({ ...editing, position: Number(e.target.value) })} /></div>
               <div className="flex items-center gap-2 pt-6"><Switch checked={editing?.isActive ?? true} onCheckedChange={(v) => setEditing({ ...editing, isActive: v })} /><Label>Visible</Label></div>

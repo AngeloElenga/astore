@@ -2,16 +2,20 @@
 
 import { use, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { ChevronLeft, Loader2, MapPin, UserMinus, XCircle } from "lucide-react"
+import { ChevronLeft, Download, Loader2, MapPin, UserMinus, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { OrderLiveMap } from "@/components/orders/order-live-map"
+import { useRealtime } from "@/components/providers/realtime-provider"
+import { useLive } from "@/lib/live"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, fileUrl } from "@/lib/api"
 import type { Order } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS, PAYMENT_STATUS, formatDateTime, OPERATORS } from "@/lib/labels"
@@ -21,6 +25,7 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
   const [order, setOrder] = useState<Order | null>(null)
   const [missing, setMissing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [lost, setLost] = useState<{ reason: string; deduct: string } | null>(null)
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
   const [refunding, setRefunding] = useState(false)
@@ -31,6 +36,15 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
   }, [id])
 
   useEffect(() => { load() }, [load])
+
+  // Suivi en direct : statut, livreur et position se mettent à jour seuls
+  const { watchOrder } = useRealtime()
+  useEffect(() => watchOrder(Number(id)), [watchOrder, id])
+  useLive(["astore:order"], () => load())
+  useEffect(() => {
+    const timer = setInterval(load, 20000)
+    return () => clearInterval(timer)
+  }, [load])
 
   async function action(path: string, body: Record<string, unknown> | undefined, success: string) {
     setBusy(true)
@@ -121,6 +135,14 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
         </div>
 
         <div className="space-y-6">
+          <OrderLiveMap order={order} viewer="admin" />
+
+          {order.paymentStatus !== "unpaid" && (
+            <Button variant="outline" className="w-full gap-2 bg-transparent" asChild>
+              <a href={fileUrl(`/orders/${order.id}/receipt`)} download><Download className="h-4 w-4" />Reçu du client (PDF)</a>
+            </Button>
+          )}
+
           <Card>
             <CardHeader><CardTitle className="text-base">Livraison</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
@@ -133,6 +155,25 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
           <Card>
             <CardHeader><CardTitle className="text-base">Actions</CardTitle></CardHeader>
             <CardContent className="space-y-2">
+              {order.delivery?.status === "retour" && (
+                <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  <p>Livraison ratée{order.delivery.failureLabel ? ` : ${order.delivery.failureLabel}` : ""}{order.delivery.failureNote ? ` (« ${order.delivery.failureNote} »)` : ""}. Le colis doit revenir à la boutique.</p>
+                  <Button size="sm" className="w-full" disabled={busy}
+                    onClick={() => window.confirm("Confirmer que la boutique a récupéré le colis ? La commande sera annulée et l’argent réparti.") && action("return-received", undefined, "Retour confirmé : commande annulée, stock remis.")}>
+                    Confirmer le retour du colis
+                  </Button>
+                </div>
+              )}
+              {order.delivery?.handoverFlagged && (
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  Remise à vérifier : terminée {order.delivery.handoverDistanceM != null ? `à ${order.delivery.handoverDistanceM} m de l’adresse` : "sans position du livreur"} (photo fournie).
+                </p>
+              )}
+              {order.status === "en_livraison" && order.delivery?.status !== "retour" && (
+                <Button variant="outline" className="w-full bg-transparent text-destructive" onClick={() => setLost({ reason: "", deduct: "" })}>
+                  Déclarer le colis perdu ou abîmé
+                </Button>
+              )}
               {canUnassign && (
                 <Button variant="outline" className="w-full gap-2 bg-transparent" disabled={busy}
                   onClick={() => action("unassign-driver", undefined, "Livreur retiré : la commande est de nouveau disponible.")}>
@@ -147,7 +188,7 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
               {canCancel && (
                 <Button variant="destructive" className="w-full gap-2" onClick={() => setCancelling(true)}><XCircle className="h-4 w-4" />Annuler la commande</Button>
               )}
-              {!canCancel && !canUnassign && <p className="text-sm text-muted-foreground">Aucune action possible sur une commande {ORDER_STATUS[order.status].toLowerCase()}.</p>}
+              {!canCancel && !canUnassign && order.status !== "en_livraison" && <p className="text-sm text-muted-foreground">Aucune action possible sur une commande {ORDER_STATUS[order.status].toLowerCase()}.</p>}
             </CardContent>
           </Card>
         </div>
@@ -209,6 +250,35 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
                 }
               }}>
               Rembourser
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* Colis perdu ou abîmé */}
+      <Dialog open={lost !== null} onOpenChange={(o) => !o && setLost(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Colis perdu ou abîmé</DialogTitle>
+            <DialogDescription>Le client est remboursé en entier, la boutique reçoit sa part de la vente (payée par AStore), et vous pouvez retenir tout ou partie sur la caution du livreur.</DialogDescription>
+          </DialogHeader>
+          {lost && (
+            <div className="space-y-3">
+              <Textarea rows={3} placeholder="Ce qui s’est passé (visible par la boutique et le livreur)" value={lost.reason} onChange={(e) => setLost({ ...lost, reason: e.target.value })} />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Retenue sur la caution du livreur ({order.paymentCurrency ?? order.currency})</p>
+                <Input inputMode="decimal" placeholder="0 = aucune retenue" value={lost.deduct} onChange={(e) => setLost({ ...lost, deduct: e.target.value })} className="max-w-40" />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" className="bg-transparent" onClick={() => setLost(null)}>Retour</Button>
+            <Button variant="destructive" disabled={busy || !lost || lost.reason.trim().length < 5}
+              onClick={async () => {
+                if (!lost) return
+                await action("declare-lost", { reason: lost.reason.trim(), deduct_from_deposit: lost.deduct ? Number(lost.deduct.replace(",", ".")) : 0 }, "Colis déclaré perdu : client remboursé, boutique indemnisée.")
+                setLost(null)
+              }}>
+              Confirmer
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -19,3 +19,7 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
 export function useFeature(name: string): boolean {
   return useContext(FeaturesContext)[name] === true
 }
+/** Toutes les fonctionnalités (pour filtrer une liste, ex. le menu). */
+export function useFeatures(): Record<string, boolean> {
+  return useContext(FeaturesContext)
+}

@@ -1,9 +1,12 @@
 import type { User } from '@/lib/api-types'
+import { staffHome } from '@/lib/vendor-staff'
 
 /** Page d'arrivée après la connexion, selon le rôle. */
 export function homeFor(user: User): string {
   if (!user.phoneVerified) return '/verification'
   if ((user.role === 'vendeur' || user.role === 'livreur') && !user.emailVerified) return '/verification-email'
+
+  if (user.role === 'client' && user.staffOf) return staffHome(user)
 
   switch (user.role) {
     case 'admin': return '/admin'

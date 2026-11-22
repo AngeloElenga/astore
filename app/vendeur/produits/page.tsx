@@ -1,10 +1,11 @@
 "use client"
 
+import { useFeature } from "@/components/providers/features-provider"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { VendorPrice, VendorStock } from "@/components/vendor/vendor-price"
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { ChevronLeft, ChevronRight, Edit, Eye, EyeOff, Grid3X3, List, Loader2, MoreHorizontal, Package, Plus, Search, Trash2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, Edit, Eye, EyeOff, FileSpreadsheet, Grid3X3, List, Loader2, MoreHorizontal, Package, Plus, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -23,6 +24,7 @@ import { formatMoney } from "@/lib/format"
 
 
 export default function VendorProductsPage() {
+  const importOn = useFeature("product_import")
   const [viewMode, setViewMode] = useState<"grid" | "list">("list")
   const [search, setSearch] = useState("")
   const [term, setTerm] = useState("")   // recherche réellement envoyée (après une courte pause)
@@ -108,9 +110,16 @@ export default function VendorProductsPage() {
       title="Mes produits"
       description="Gérez votre catalogue de produits"
       actions={
-        <Link href="/vendeur/produits/nouveau">
-          <Button className="gap-2"><Plus className="h-4 w-4" />Ajouter un produit</Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {importOn && (
+            <Link href="/vendeur/produits/import">
+              <Button variant="outline" className="gap-2 bg-transparent"><FileSpreadsheet className="h-4 w-4" />Excel</Button>
+            </Link>
+          )}
+          <Link href="/vendeur/produits/nouveau">
+            <Button className="gap-2"><Plus className="h-4 w-4" />Ajouter un produit</Button>
+          </Link>
+        </div>
       }
     >
       {/* Recherche et affichage */}
@@ -175,7 +184,12 @@ export default function VendorProductsPage() {
                     </TableCell>
                     <TableCell>
                       <p className="line-clamp-1 font-medium text-foreground">{product.name}</p>
-                      <p className="line-clamp-1 text-sm text-muted-foreground">{product.description}</p>
+                     {/* Couper les mots de description s'il dépasse 50 caractères */}
+                      <p className="line-clamp-1 text-sm text-muted-foreground">
+                        {product.description && product.description.length > 50
+                          ? `${product.description.slice(0, 50).trim()}…`
+                          : product.description}
+                      </p>
                     </TableCell>
                     <TableCell>{product.category && <Badge variant="secondary">{product.category.name}</Badge>}</TableCell>
                     <TableCell><VendorPrice product={product} /></TableCell>

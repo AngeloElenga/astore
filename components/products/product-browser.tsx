@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { CatalogProductCard } from '@/components/products/catalog-product-card'
 import type { Category, Paginated, Product, ProductFilterValues } from '@/lib/api-types'
+import { useCurrency } from '@/components/providers/currency-provider'
 
 const SORTS = [
   { value: 'newest', label: 'Plus récents' },
@@ -36,6 +37,10 @@ export function ProductBrowser({
 }: Props) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
+  const { display, rate } = useCurrency()
+  // Les prix min / max se saisissent dans la devise choisie par la personne ; toutes les boutiques sont comparées au taux du jour
+  const priceUnit = current.price_currency ?? display ?? 'USD'
+  const crossOk = !!rate && !rate.isStale
 
   const [search, setSearch] = useState(current.search ?? '')
   const [minPrice, setMinPrice] = useState(current.min_price ?? '')
@@ -107,6 +112,8 @@ export function ProductBrowser({
   const isNear = Boolean(current.lat && current.lng)
   const products = result?.data ?? []
   const meta = result?.meta
+  // Recherche corrigée (orthographe ou IA) quand la recherche exacte ne trouvait rien
+  const correction = (result as (Paginated<Product> & { searchCorrection?: { original: string; used: string; source: 'spelling' | 'ai' } | null }) | null)?.searchCorrection ?? null
 
   // Variable JSX (et non composant) : les champs ne perdent pas le focus à chaque frappe
     // Variable JSX (et non composant) : les champs ne perdent pas le focus à chaque frappe
@@ -149,43 +156,40 @@ export function ProductBrowser({
       <div>
         <h3 className="mb-3 font-semibold text-foreground">Prix</h3>
         <div className="space-y-3">
-          <Select
-            value={current.currency ?? 'all'}
-            onValueChange={(value) =>
-              update(value === 'all'
-                ? { currency: undefined, min_price: undefined, max_price: undefined }
-                : { currency: value })
-            }
-          >
-            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Toutes les devises</SelectItem>
-              <SelectItem value="USD">Dollars (USD)</SelectItem>
-              <SelectItem value="CDF">Francs congolais (FC)</SelectItem>
-            </SelectContent>
-          </Select>
-
           <div className="grid grid-cols-2 gap-2">
             <Input
-              type="number" inputMode="decimal" min={0} placeholder="Min"
-              value={minPrice} onChange={(e) => setMinPrice(e.target.value)} disabled={!current.currency}
+              type="number" inputMode="decimal" min={0} placeholder={`Min (${priceUnit === 'CDF' ? 'FC' : '$'})`}
+              value={minPrice} onChange={(e) => setMinPrice(e.target.value)}
             />
             <Input
-              type="number" inputMode="decimal" min={0} placeholder="Max"
-              value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} disabled={!current.currency}
+              type="number" inputMode="decimal" min={0} placeholder={`Max (${priceUnit === 'CDF' ? 'FC' : '$'})`}
+              value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)}
             />
           </div>
 
-          {current.currency ? (
-            <Button
-              variant="secondary" className="w-full justify-center"
-              onClick={() => update({ min_price: minPrice || undefined, max_price: maxPrice || undefined })}
-            >
-              Appliquer le prix
-            </Button>
-          ) : (
-            <p className="px-1 text-xs text-muted-foreground">Choisissez une devise pour filtrer par prix.</p>
-          )}
+          <Button
+            variant="secondary" className="w-full justify-center"
+            onClick={() => update({ min_price: minPrice || undefined, max_price: maxPrice || undefined, price_currency: (minPrice || maxPrice) ? priceUnit : undefined })}
+          >
+            Appliquer le prix
+          </Button>
+          <p className="px-1 text-xs text-muted-foreground">
+            {crossOk
+              ? `En ${priceUnit === 'CDF' ? 'francs' : 'dollars'}, toutes boutiques confondues (converties au taux du jour).`
+              : `Seuls les produits vendus en ${priceUnit === 'CDF' ? 'francs' : 'dollars'} sont filtrés.`}
+          </p>
+
+          <Select
+            value={current.currency ?? 'all'}
+            onValueChange={(value) => update({ currency: value === 'all' ? undefined : value })}
+          >
+            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Vendus en toutes devises</SelectItem>
+              <SelectItem value="USD">Vendus en dollars seulement</SelectItem>
+              <SelectItem value="CDF">Vendus en francs seulement</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -240,8 +244,8 @@ export function ProductBrowser({
   const chips: { label: string; clear: ProductFilterValues }[] = [
     ...(current.search ? [{ label: `Recherche : ${current.search}`, clear: { search: undefined } }] : []),
         ...(activeCategory && !lockedCategory ? [{ label: activeCategory.name, clear: { category: undefined } }] : []),
-    ...(current.currency ? [{ label: current.currency === 'CDF' ? 'Francs congolais' : 'Dollars', clear: { currency: undefined, min_price: undefined, max_price: undefined } }] : []),
-    ...(current.min_price || current.max_price ? [{ label: `Prix : ${current.min_price ?? '0'} – ${current.max_price ?? '∞'}`, clear: { min_price: undefined, max_price: undefined } }] : []),
+    ...(current.currency ? [{ label: current.currency === 'CDF' ? 'Vendus en francs' : 'Vendus en dollars', clear: { currency: undefined } }] : []),
+    ...(current.min_price || current.max_price ? [{ label: `Prix : ${current.min_price ?? '0'} – ${current.max_price ?? '∞'} ${(current.price_currency ?? current.currency) === 'CDF' ? 'FC' : '$'}`, clear: { min_price: undefined, max_price: undefined, price_currency: undefined } }] : []),
     ...(current.min_rating ? [{ label: `${current.min_rating} étoiles et plus`, clear: { min_rating: undefined } }] : []),
     ...(current.in_stock ? [{ label: 'En stock', clear: { in_stock: undefined } }] : []),
     ...(isNear ? [{ label: `À moins de ${current.radius_km ?? 10} km`, clear: { lat: undefined, lng: undefined, radius_km: undefined, sort: undefined } }] : []),
@@ -328,6 +332,14 @@ export function ProductBrowser({
             <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-destructive">{error}</p>
           ) : (
             <>
+              {correction && (
+                <p className="mb-3 rounded-md border bg-muted/40 px-3 py-2 text-sm text-foreground">
+                  Aucun résultat pour « {correction.original} ».{' '}
+                  {correction.source === 'ai'
+                    ? <>Nous avons cherché ce qui correspond le mieux : <strong>{correction.used}</strong>.</>
+                    : <>Résultats pour <strong>{correction.used}</strong>.</>}
+                </p>
+              )}
               <p className="mb-6 text-sm text-muted-foreground">
                 {meta?.total ?? 0} produit{(meta?.total ?? 0) > 1 ? 's' : ''} trouvé{(meta?.total ?? 0) > 1 ? 's' : ''}
               </p>

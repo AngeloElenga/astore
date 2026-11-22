@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CheckCircle2 } from 'lucide-react'
+import { Camera, CheckCircle2, X } from 'lucide-react'
+import { useFeature } from '@/components/providers/features-provider'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,6 +21,8 @@ export function RatingForm({ orderId, items, thanks = 'Merci pour votre avis : i
   const [comments, setComments] = useState<Record<string, string>>({})
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
+  const [photos, setPhotos] = useState<Record<number, File[]>>({})
+  const photosOn = useFeature('review_photos')
 
   useEffect(() => {
     api.get<{ pending: Pending }>(`/orders/${orderId}/ratings`).then((r) => setPending(r.pending)).catch(() => null)
@@ -53,8 +56,16 @@ export function RatingForm({ orderId, items, thanks = 'Merci pour votre avis : i
           .filter((p) => scores[`p${p.productId}`])
           .map((p) => ({ product_id: p.productId, score: scores[`p${p.productId}`], comment: comments[`p${p.productId}`]?.trim() || null })),
       })
+      // Photos des produits notés (envoyées après l'avis, qui doit exister)
+      let failed = 0
+      for (const p of products.filter((p) => scores[`p${p.productId}`] && photos[p.productId]?.length)) {
+        const form = new FormData()
+        photos[p.productId].forEach((file) => form.append('photos[]', file))
+        await api.post(`/orders/${orderId}/products/${p.productId}/review-photos`, form).catch(() => { failed++ })
+      }
       setSent(true)
       toast.success('Merci pour votre avis !')
+      if (failed) toast.error("Certaines photos n'ont pas pu être envoyées.")
     } catch (error) {
       toast.error(error instanceof ApiError ? (Object.values(error.errors).flat()[0] ?? error.message) : 'Envoi impossible.')
     } finally {
@@ -67,12 +78,41 @@ export function RatingForm({ orderId, items, thanks = 'Merci pour votre avis : i
       <p className="font-medium text-foreground">{title}</p>
       <StarInput value={scores[key] ?? 0} onChange={(v) => setScores({ ...scores, [key]: v })} label={title} />
       {scores[key] ? (
+        <>
         <Textarea
           maxLength={500}
           placeholder="Un commentaire ? (facultatif)"
           value={comments[key] ?? ''}
           onChange={(e) => setComments({ ...comments, [key]: e.target.value })}
         />
+        {photosOn && key.startsWith('p') && (() => {
+          const id = Number(key.slice(1))
+          const files = photos[id] ?? []
+          return (
+            <div className="flex flex-wrap items-center gap-2">
+              {files.map((file, i) => (
+                <div key={i} className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={URL.createObjectURL(file)} alt="" className="h-16 w-16 rounded-md object-cover" />
+                  <button type="button" aria-label="Retirer la photo" onClick={() => setPhotos({ ...photos, [id]: files.filter((_, j) => j !== i) })}
+                    className="absolute -right-1.5 -top-1.5 rounded-full bg-foreground p-0.5 text-background"><X className="h-3 w-3" /></button>
+                </div>
+              ))}
+              {files.length < 3 && (
+                <label className="flex h-16 cursor-pointer items-center gap-1.5 rounded-md border border-dashed px-3 text-xs text-muted-foreground hover:bg-muted">
+                  <Camera className="h-4 w-4" />Ajouter une photo
+                  <input type="file" accept="image/*" multiple className="hidden"
+                    onChange={(e) => {
+                      const picked = Array.from(e.target.files ?? []).filter((f) => f.size <= 6 * 1024 * 1024)
+                      setPhotos({ ...photos, [id]: [...files, ...picked].slice(0, 3) })
+                      e.target.value = ''
+                    }} />
+                </label>
+              )}
+            </div>
+          )
+        })()}
+        </>
       ) : null}
     </div>
   )

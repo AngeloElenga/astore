@@ -238,7 +238,7 @@ export default function VendorDashboard() {
           <CardContent>
             <ul className="space-y-3">
               {stats.topProducts.map((p) => (
-                <li key={p.productId} className="flex items-center justify-between text-sm">
+                <li key={`${p.productId}-${p.currency}`} className="flex items-center justify-between text-sm">
                   <span className="truncate text-foreground">{p.name}</span>
                   <span className="ml-4 shrink-0 font-medium text-primary">
                     {parseInt(p.total_sold, 10)} vendu{parseInt(p.total_sold, 10) > 1 ? "s" : ""}

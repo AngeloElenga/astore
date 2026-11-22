@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Bell, Loader2 } from 'lucide-react'
@@ -11,6 +11,9 @@ import { useAuth } from '@/components/providers/auth-provider'
 import { api } from '@/lib/api'
 import type { AppNotification, Paginated } from '@/lib/api-types'
 import { notificationLink, timeAgo } from '@/lib/notifications'
+import { useRealtime } from '@/components/providers/realtime-provider'
+import { emitLive, useLive } from '@/lib/live'
+import { setSoundEnabled, soundEnabled } from '@/lib/sound'
 
 export function NotificationBell() {
   const router = useRouter()
@@ -19,15 +22,39 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<AppNotification[] | null>(null)
 
+  const { connected } = useRealtime()
+  const [sound, setSound] = useState(true)
+  const last = useRef<number | null>(null)
+
+  useEffect(() => setSound(soundEnabled()), [])
+
   const refreshCount = useCallback(() => {
-    api.get<{ count: number }>('/notifications/unread-count').then((r) => setCount(r.count)).catch(() => null)
-  }, [])
+    api.get<{ count: number }>('/notifications/unread-count').then((r) => {
+      // Sans temps réel : une hausse du compteur = nouvelle notification (son, message, pages rafraîchies)
+      if (!connected && last.current !== null && r.count > last.current) {
+        api.get<Paginated<AppNotification>>('/notifications?unread=1')
+          .then((page) => page.data[0] && emitLive('astore:notification', page.data[0]))
+          .catch(() => null)
+      }
+      last.current = r.count
+      setCount(r.count)
+    }).catch(() => null)
+  }, [connected])
+
+  // Avec le temps réel : le compteur monte tout de suite
+  useLive(['astore:notification'], () => {
+    if (connected) {
+      setCount((c) => c + 1)
+      last.current = (last.current ?? 0) + 1
+    }
+  })
 
   useEffect(() => {
     if (!user) return
 
     refreshCount()
-    const timer = setInterval(refreshCount, 30000)
+    // Temps réel actif : simple contrôle toutes les 2 min ; sinon toutes les 15 s
+    const timer = setInterval(refreshCount, connected ? 120000 : 15000)
     window.addEventListener('focus', refreshCount)
 
     return () => {
@@ -101,6 +128,14 @@ export function NotificationBell() {
           ))}
         </div>
 
+        <button
+          type="button"
+          onClick={() => { setSoundEnabled(!sound); setSound(!sound) }}
+          className="flex w-full items-center justify-between border-t px-4 py-2 text-xs text-muted-foreground hover:bg-muted"
+        >
+          <span>Son des alertes{connected ? ' · temps réel actif' : ''}</span>
+          <span className={sound ? 'font-medium text-primary' : ''}>{sound ? 'Activé 🔔' : 'Coupé 🔕'}</span>
+        </button>
         <Link href="/notifications" onClick={() => setOpen(false)} className="block border-t px-4 py-3 text-center text-sm font-medium text-primary hover:bg-muted">
           Voir toutes les notifications
         </Link>

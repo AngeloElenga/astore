@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useAuth } from '@/components/providers/auth-provider'
 import { api, ApiError } from '@/lib/api'
-import type { Currency, Product, ProductVariant } from '@/lib/api-types'
+import type { Currency, PriceOffer, Product, ProductVariant } from '@/lib/api-types'
 
 const STORAGE_KEY = 'astore_cart_v1'
 const MAX_LINES = 50     // limite de l'API par commande
@@ -27,6 +27,9 @@ export interface CartLine {
   vendorId: number
   vendorName: string
   unavailable: boolean
+  /** Prix négocié : l'offre acceptée et la quantité maximale à ce prix */
+  offerId?: number | null
+  offerQuantity?: number | null
 }
 
 interface CartContextValue {
@@ -39,11 +42,27 @@ interface CartContextValue {
   clear: () => void
   refresh: () => Promise<void>
   addMany: (items: { product: Product; quantity: number; variant?: ProductVariant | null }[]) => void
+  /** Ajoute (ou remplace) l'article au prix négocié */
+  addOffer: (offer: PriceOffer, product: Product) => void
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
 
 export const lineKey = (productId: number, variantId?: number | null) => `${productId}:${variantId ?? 0}`
+
+/** Garde le prix négocié lors d'une mise à jour (le meilleur des deux si une promotion est arrivée). */
+function keepOffer(line: CartLine, previous: CartLine): CartLine {
+  if (!previous.offerId) return line
+  const max = previous.offerQuantity ?? line.quantity
+  return {
+    ...line,
+    offerId: previous.offerId,
+    offerQuantity: previous.offerQuantity,
+    price: Math.min(line.price, previous.price),
+    quantity: Math.min(line.quantity, max),
+    stock: Math.min(line.stock, max),
+  }
+}
 
 function toLine(product: Product, quantity: number, variant?: ProductVariant | null): CartLine {
   const stock = variant ? variant.stock : product.stock
@@ -148,6 +167,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
           return current
         }
 
+        // Article déjà au prix négocié : on garde ce prix, dans la quantité convenue
+        if (existing?.offerId) {
+          const capped = Math.min(existing.quantity + quantity, existing.offerQuantity ?? existing.quantity, stock)
+          allowedQuantity = capped
+          if (capped < existing.quantity + quantity) outcome = 'capped'
+          return current.map((l) => (l.key === key ? { ...l, quantity: capped } : l))
+        }
+
         const wanted = (existing?.quantity ?? 0) + quantity
         const allowed = Math.min(wanted, stock, MAX_QUANTITY)
 
@@ -217,7 +244,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setLines((current) =>
       current.map((line) => {
         if (line.key !== key) return line
-        const max = Math.max(1, Math.min(line.stock || 1, MAX_QUANTITY))
+        const max = Math.max(1, Math.min(line.stock || 1, MAX_QUANTITY, line.offerQuantity ?? MAX_QUANTITY))
         return { ...line, quantity: Math.max(1, Math.min(quantity, max)) }
       }),
     )
@@ -263,10 +290,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
         // En rupture : ligne indisponible, mais on garde la quantité choisie
         const stock = variant ? variant.stock : product.stock
         const quantity = Math.min(line.quantity, stock, MAX_QUANTITY)
-        return toLine(product, quantity > 0 ? quantity : line.quantity, variant)
+        return keepOffer(toLine(product, quantity > 0 ? quantity : line.quantity, variant), line)
       }),
     )
   }, [])
+
+  const addOffer = useCallback((offer: PriceOffer, product: Product) => {
+    if (offer.status !== 'accepted' || offer.agreedPrice === null) return
+    const variant = offer.variant ? product.variants?.find((v) => v.id === offer.variant!.id) ?? null : null
+    const base = toLine(product, offer.quantity, variant)
+    const line: CartLine = {
+      ...base,
+      price: Math.min(base.price, offer.agreedPrice),
+      quantity: Math.min(offer.quantity, base.stock || offer.quantity),
+      offerId: offer.id,
+      offerQuantity: offer.quantity,
+    }
+    setLines((current) => [...current.filter((l) => l.key !== line.key), line])
+    queueMicrotask(() => toast.success('Ajouté au panier au prix négocié.', {
+      action: { label: 'Voir le panier', onClick: () => router.push('/panier') },
+    }))
+  }, [router])
 
   const value = useMemo(
     () => ({
@@ -279,8 +323,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       clear,
       refresh,
       addMany,
+      addOffer,
     }),
-    [lines, ready, add, setQuantity, remove, clear, refresh, addMany],
+    [lines, ready, add, setQuantity, remove, clear, refresh, addMany, addOffer],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

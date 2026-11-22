@@ -14,6 +14,7 @@ export interface RegisterInput {
   role: 'client' | 'vendeur' | 'livreur'
   accept_whatsapp: boolean
   accept_terms: boolean
+  referral_code?: string | null
 }
 
 interface AuthContextValue {
@@ -84,6 +85,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
+    // Cet appareil ne doit plus recevoir les notifications de ce compte
+    await import('@/lib/push').then((m) => m.unregisterPush()).catch(() => null)
     await api.post('/session/logout').catch(() => null)
     setUser(null)
   }, [])

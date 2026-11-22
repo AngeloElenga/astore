@@ -38,6 +38,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
   if (upstream.status === 401 && token) {
     response.cookies.delete(TOKEN_COOKIE)
     response.cookies.delete(ROLE_COOKIE)
+    response.cookies.delete('astore_staff')
   }
 
   return response

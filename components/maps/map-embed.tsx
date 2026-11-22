@@ -46,18 +46,22 @@ function FollowOrigin({ origin }: { origin: { lat: number; lng: number } }) {
   return null;
 }
 
-/** Cadre la carte pour voir tous les repères à la fois (une seule fois, puis l'utilisateur garde la main). */
-function FitAll({ points }: { points: { lat: number; lng: number }[] }) {
+/** Cadre la carte pour voir tous les repères à la fois (quand un repère apparaît, ou sur « Tout voir »). */
+function FitAll({ points, nonce }: { points: { lat: number; lng: number }[]; nonce: number }) {
   const map = useMap();
-  const done = useRef(0);
+  const done = useRef("");
   useEffect(() => {
-    // On recadre si un nouveau repère apparaît (ex. « Vous êtes ici »)
-    if (!map || points.length < 2 || done.current === points.length) return;
+    const key = `${points.length}-${nonce}`;
+    if (!map || done.current === key) return;
+    done.current = key;
+    if (points.length < 2) {
+      if (nonce > 0 && points[0]) map.panTo(points[0]);
+      return;
+    }
     const bounds = new google.maps.LatLngBounds();
     points.forEach((p) => bounds.extend(p));
     map.fitBounds(bounds, 60);
-    done.current = points.length;
-  }, [map, points]);
+  }, [map, points, nonce]);
   return null;
 }
 
@@ -144,6 +148,49 @@ function DirectionsLayer({
   return null;
 }
 
+// --- Position de la personne qui regarde la carte ---
+function useViewerPosition(enabled: boolean) {
+  const [on, setOn] = useState(false);
+  const [pos, setPos] = useState<{ lat: number; lng: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Si la localisation est déjà autorisée, on montre la personne tout de suite
+  useEffect(() => {
+    if (!enabled || typeof navigator === "undefined" || !navigator.permissions) return;
+    navigator.permissions
+      .query({ name: "geolocation" as PermissionName })
+      .then((status) => { if (status.state === "granted") setOn(true); })
+      .catch(() => null);
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled || !on) return;
+    if (!("geolocation" in navigator)) {
+      setError("Localisation indisponible sur cet appareil.");
+      setOn(false);
+      return;
+    }
+    const id = navigator.geolocation.watchPosition(
+      ({ coords }) => { setPos({ lat: coords.latitude, lng: coords.longitude }); setError(null); },
+      () => { setError("Autorisez la localisation pour vous voir sur la carte."); setOn(false); },
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 },
+    );
+    return () => navigator.geolocation.clearWatch(id);
+  }, [enabled, on]);
+
+  return {
+    on,
+    pos: on ? pos : null,
+    error,
+    locating: on && pos === null,
+    toggle: () => { setError(null); setOn((v) => !v); },
+  };
+}
+
+const LEGEND: Record<MarkerKind, string> = {
+  driver: "Livreur", shop: "Boutique", home: "Livraison", office: "AStore", me: "Vous", place: "Lieu",
+};
+
 // --- Composant principal ---
 interface MapEmbedProps {
   latitude: number;
@@ -163,8 +210,12 @@ interface MapEmbedProps {
   showRoute?: boolean;
   /** Suivre le départ quand il bouge (livreur en route) */
   follow?: boolean;
-  /** Autres repères à afficher (boutique, « vous êtes ici »…) */
+  /** Autres repères à afficher (boutique, client…) */
   extraMarkers?: ExtraMarker[];
+  /** Montrer la personne qui regarde la carte (bouton « Me situer ») ; à couper quand elle est déjà le départ */
+  locateViewer?: boolean;
+  /** Légende des repères sous la carte */
+  legend?: boolean;
 }
 
 export function MapEmbed({
@@ -182,11 +233,26 @@ export function MapEmbed({
   showRoute,
   follow = false,
   extraMarkers = [],
+  locateViewer = true,
+  legend = true,
 }: MapEmbedProps) {
   const origin = { lat: latitude, lng: longitude };
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
   const shouldShowRoute = showRoute ?? Boolean(destination);
   const [routeInfo, setRouteInfo] = useState<{ distance: string; duration: string } | null>(null);
+  const [fitNonce, setFitNonce] = useState(0);
+  const viewer = useViewerPosition(locateViewer);
+
+  const markers: ExtraMarker[] = [
+    ...extraMarkers,
+    ...(viewer.pos ? [{ ...viewer.pos, kind: "me" as const, title: "Vous êtes ici" }] : []),
+  ];
+  const kinds = Array.from(new Set<MarkerKind>([originKind, ...(destination ? [destinationKind] : []), ...markers.map((m) => m.kind)]));
+
+  // Sans itinéraire : distance à vol d'oiseau entre la personne et le lieu
+  const crowKm = viewer.pos && !destination
+    ? distanceKm({ latitude: viewer.pos.lat, longitude: viewer.pos.lng }, { latitude, longitude })
+    : null;
 
   if (!apiKey) {
     return (
@@ -197,34 +263,60 @@ export function MapEmbed({
   }
 
   return (
-    <div className={`relative w-full overflow-hidden rounded-lg border ${className}`} style={{ height }}>
-      <APIProvider apiKey={apiKey} region="CD" language="fr">
-        <Map
-          mapId={process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID"}
-          defaultCenter={origin}
-          defaultZoom={zoom}
-          gestureHandling="greedy"
-          streetViewControl={false}
-          mapTypeControl={false}
-          style={{ width: "100%", height: "100%" }}
-        >
-          <KindMarker position={origin} kind={originKind} title={title} />
-          {destination && <KindMarker position={destination} kind={destinationKind} title={destinationTitle} />}
-          <TrafficLayerManager show={showTraffic} />
-          {extraMarkers.map((m) => (
-            <KindMarker key={`${m.kind}-${m.title}`} position={{ lat: m.lat, lng: m.lng }} kind={m.kind} title={m.title} />
-          ))}
-          <FitAll points={[origin, ...(destination ? [destination] : []), ...extraMarkers.map((m) => ({ lat: m.lat, lng: m.lng }))]} />
-          {follow && <FollowOrigin origin={origin} />}
-          {destination && shouldShowRoute && <DirectionsLayer origin={origin} destination={destination} onRouteInfo={setRouteInfo} />}
-        </Map>
+    <div className={className}>
+      <div className="relative w-full overflow-hidden rounded-lg border" style={{ height }}>
+        <APIProvider apiKey={apiKey} region="CD" language="fr">
+          <Map
+            mapId={process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID"}
+            defaultCenter={origin}
+            defaultZoom={zoom}
+            gestureHandling="greedy"
+            streetViewControl={false}
+            mapTypeControl={false}
+            style={{ width: "100%", height: "100%" }}
+          >
+            <KindMarker position={origin} kind={originKind} title={title} />
+            {destination && <KindMarker position={destination} kind={destinationKind} title={destinationTitle} />}
+            <TrafficLayerManager show={showTraffic} />
+            {markers.map((m) => (
+              <KindMarker key={`${m.kind}-${m.title}`} position={{ lat: m.lat, lng: m.lng }} kind={m.kind} title={m.title} />
+            ))}
+            <FitAll nonce={fitNonce} points={[origin, ...(destination ? [destination] : []), ...markers.map((m) => ({ lat: m.lat, lng: m.lng }))]} />
+            {follow && <FollowOrigin origin={origin} />}
+            {destination && shouldShowRoute && <DirectionsLayer origin={origin} destination={destination} onRouteInfo={setRouteInfo} />}
+          </Map>
 
-        {routeInfo && (
-          <div className="absolute bottom-3 left-3 rounded-md bg-background/90 px-3 py-2 text-sm shadow">
-            <p><strong>{routeInfo.distance}</strong> · {routeInfo.duration}</p>
+          {(routeInfo || crowKm !== null) && (
+            <div className="absolute bottom-3 left-3 rounded-md bg-background/90 px-3 py-2 text-sm shadow">
+              {routeInfo
+                ? <p><strong>{routeInfo.distance}</strong> · {routeInfo.duration}</p>
+                : <p>À <strong>{crowKm! < 1 ? `${Math.round(crowKm! * 1000)} m` : `${crowKm!.toFixed(1)} km`}</strong> de vous (à vol d&apos;oiseau)</p>}
+            </div>
+          )}
+
+          <div className="absolute right-3 top-3 flex flex-col gap-2">
+            {locateViewer && (
+              <button
+                type="button"
+                onClick={viewer.toggle}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium shadow ${viewer.on ? "bg-cyan-600 text-white" : "bg-background/95 text-foreground"}`}
+              >
+                {viewer.locating ? "Localisation…" : viewer.on ? "📍 Vous êtes visible" : "📍 Me situer"}
+              </button>
+            )}
+            <button type="button" onClick={() => setFitNonce((n) => n + 1)} className="rounded-md bg-background/95 px-3 py-1.5 text-xs font-medium shadow">
+              ⤢ Tout voir
+            </button>
           </div>
-        )}
-      </APIProvider>
+        </APIProvider>
+      </div>
+
+      {(legend || viewer.error) && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {legend && kinds.map((k) => <span key={k}>{MARKERS[k].glyph} {LEGEND[k]}</span>)}
+          {viewer.error && <span className="text-destructive">{viewer.error}</span>}
+        </div>
+      )}
     </div>
   );
 }

@@ -30,7 +30,10 @@ export function proxy(request: NextRequest) {
 
   const role = request.cookies.get(ROLE_COOKIE)?.value
 
-  if (role && !rule[1].includes(role)) {
+  // Employé d'une boutique : l'espace vendeur lui est ouvert, dans les limites de son rôle
+  const staff = rule[0] === '/vendeur' && request.cookies.get('astore_staff')?.value === '1'
+
+  if (role && !rule[1].includes(role) && !staff) {
     return NextResponse.redirect(new URL('/', request.url))
   }
 

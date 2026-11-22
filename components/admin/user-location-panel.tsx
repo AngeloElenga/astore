@@ -119,6 +119,8 @@ export function UserLocationPanel({
           destinationTitle={label}
           destinationKind="place"
           height="100%"
+          locateViewer={false}
+          legend={false}
         />
       </div>
 

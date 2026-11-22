@@ -1,8 +1,12 @@
-import { MessageCircle } from 'lucide-react'
+'use client'
 
-/** Ouvre une discussion WhatsApp avec le support. Invisible tant que le numéro n'est pas configuré. */
+import { MessageCircle } from 'lucide-react'
+import { usePublicInfo } from '@/hooks/use-public-info'
+
+/** Ouvre une discussion WhatsApp avec le support (numéro réglé dans Admin → Paramètres → Entreprise). */
 export function SupportLink({ message = "Bonjour AStore, j'ai besoin d'aide." }: { message?: string }) {
-  const number = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP
+  const { company } = usePublicInfo()
+  const number = company.whatsapp ?? process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP
 
   if (!number) return null
 
@@ -13,7 +17,7 @@ export function SupportLink({ message = "Bonjour AStore, j'ai besoin d'aide." }:
       className="flex items-center justify-center gap-2 text-sm font-medium text-primary hover:underline"
     >
       <MessageCircle className="h-4 w-4" />
-      Besoin d'aide ? Écrivez-nous sur WhatsApp
+      Besoin d&apos;aide ? Écrivez-nous sur WhatsApp
     </a>
   )
 }

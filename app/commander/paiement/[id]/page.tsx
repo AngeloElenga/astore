@@ -14,9 +14,10 @@ import { useCart } from "@/components/providers/cart-provider"
 import { api, ApiError } from "@/lib/api"
 import type { Checkout, MobileOperator } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
-import { OPERATORS } from "@/lib/labels"
+import { useOperators } from "@/hooks/use-operators"
 
 export default function PaymentPage({ params }: { params: Promise<{ id: string }> }) {
+  const operators = useOperators()
   const { id } = use(params)
   const { clear } = useCart()
 
@@ -166,7 +167,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
                 </p>
                 <div className="space-y-3 text-left">
                   <div className="grid grid-cols-2 gap-2">
-                    {OPERATORS.map((op) => (
+                    {operators.map((op) => (
                       <button
                         key={op.value}
                         type="button"

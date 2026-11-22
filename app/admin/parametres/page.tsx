@@ -81,14 +81,30 @@ export default function AdminSettingsPage() {
     }
   }
 
-  async function saveRate() {
+  async function saveRate(confirm = false) {
+    const rate = Number(newRate.replace(/\s/g, "").replace(",", "."))
     try {
-      await api.post("/admin/exchange-rates", { rate: Number(newRate.replace(/\s/g, "").replace(",", ".")) })
+      await api.post("/admin/exchange-rates", { rate, confirm })
       toast.success("Nouveau taux enregistré.")
       setNewRate("")
       loadRates()
     } catch (error) {
-      toast.error(error instanceof ApiError ? (Object.values(error.errors).flat()[0] ?? error.message) : "Enregistrement impossible.")
+      const message = error instanceof ApiError ? (Object.values(error.errors).flat()[0] ?? error.message) : "Enregistrement impossible."
+      // Écart de plus de 10 % : on demande une confirmation (protection contre une faute de frappe)
+      if (!confirm && message.includes("10 %") && window.confirm(`${message.split(".")[0]}.\n\nConfirmer 1 $ = ${rate.toLocaleString("fr-FR")} FC ?`)) {
+        return saveRate(true)
+      }
+      toast.error(message)
+    }
+  }
+
+  async function marketRate() {
+    try {
+      const r = await api.post<Rate>("/admin/exchange-rates/refresh")
+      toast.success(`Taux du marché appliqué : 1 $ = ${r.usdToCdf.toLocaleString("fr-FR")} FC`)
+      loadRates()
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Service de taux injoignable.")
     }
   }
 
@@ -137,14 +153,17 @@ export default function AdminSettingsPage() {
             <p className="text-2xl font-bold">{currentRate ? `1 $ = ${currentRate.usdToCdf.toLocaleString("fr-FR")} FC` : "Aucun taux"}</p>
             {currentRate && (
               <p className={`text-sm ${rateAgeHours > n("fx.max_age_hours") ? "font-medium text-destructive" : "text-muted-foreground"}`}>
-                Saisi le {formatDateTime(currentRate.createdAt)}
+                {currentRate.setBy === "Automatique" ? "Relevé automatiquement" : "Saisi"} le {formatDateTime(currentRate.createdAt)}
                 {rateAgeHours > n("fx.max_age_hours") && " : périmé, les paiements entre devises sont bloqués"}
               </p>
             )}
             <div className="flex gap-2">
               <Input inputMode="decimal" placeholder="Ex. : 2850" value={newRate} onChange={(e) => setNewRate(e.target.value)} />
-              <Button onClick={saveRate} disabled={!newRate}>Mettre à jour</Button>
+              <Button onClick={() => saveRate()} disabled={!newRate}>Mettre à jour</Button>
             </div>
+            <Button variant="outline" size="sm" className="gap-2 bg-transparent" onClick={marketRate}>
+              <RefreshCw className="h-4 w-4" />Prendre le taux du marché
+            </Button>
           </div>
           <div className="space-y-1 text-sm">
             {rates.slice(1, 6).map((r) => (
@@ -181,6 +200,8 @@ export default function AdminSettingsPage() {
                           <Label>{field.label}</Label>
                           {field.type === "text" ? (
                             <Textarea rows={3} value={String(value ?? "")} onChange={(e) => setDraft(setPath(draft, field.path, e.target.value))} />
+                          ) : field.type === "string" ? (
+                            <Input value={String(value ?? "")} onChange={(e) => setDraft(setPath(draft, field.path, e.target.value))} />
                           ) : field.type === "select" ? (
                             <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={String(value ?? "")}
                               onChange={(e) => setDraft(setPath(draft, field.path, e.target.value))}>
@@ -188,7 +209,7 @@ export default function AdminSettingsPage() {
                             </select>
                           ) : (
                             <div className="flex items-center gap-2">
-                              <Input type="number" step="any" min={0} value={value ?? ""} className="max-w-40"
+                              <Input type="number" step="any" min={field.signed ? undefined : 0} value={value ?? ""} className="max-w-40"
                                 onChange={(e) => setDraft(setPath(draft, field.path, e.target.value === "" ? "" : Number(e.target.value)))} />
                               {field.unit && <span className="text-sm text-muted-foreground">{field.unit}</span>}
                             </div>

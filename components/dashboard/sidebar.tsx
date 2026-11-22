@@ -4,13 +4,16 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 import {
-  BarChart3, TicketPercent, MessageSquareWarning, Tag,  UserCircle, CheckCircle, ChevronLeft, Clock, ExternalLink, LayoutDashboard, LogOut, MapPin, Menu, Package,
-  Settings, Shield, ShoppingCart, Store, Truck, Users, Wallet,
-} from "lucide-react"
+  BarChart3, TicketPercent, MessageSquareWarning, Inbox, UserCog, History, Tag,  UserCircle, CheckCircle, ChevronLeft, Clock, ExternalLink, LayoutDashboard, LogOut, MapPin, Menu, Package,
+  Settings, Shield, ShoppingCart, Store, Truck, Users, Wallet, Activity, Star, MessagesSquare, HandCoins } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/components/providers/auth-provider"
 import type { UserRole } from "@/lib/api-types"
 import { cn } from "@/lib/utils"
+import { adminCan } from "@/lib/admin-permissions"
+import { canUseVendorArea, vendorPageArea } from "@/lib/vendor-staff"
+import { useFeatures } from "@/components/providers/features-provider"
+import { useChatUnread } from "@/hooks/use-chat-unread"
 
 interface SidebarProps {
   /** Anciennes propriétés, ignorées : tout vient du compte connecté. */
@@ -19,17 +22,23 @@ interface SidebarProps {
   businessName?: string
 }
 
-type Item = { name: string; href: string; icon: typeof Store }
+/** perm : l'une de ces permissions suffit (équipe admin) */
+type Item = { name: string; href: string; icon: typeof Store; perm?: string[]; feature?: string; badge?: "chat" }
 
 const MENU: Record<UserRole, Item[]> = {
   vendeur: [
     { name: "Tableau de bord", href: "/vendeur", icon: LayoutDashboard },
     { name: "Mes produits", href: "/vendeur/produits", icon: Package },
     { name: "Commandes", href: "/vendeur/commandes", icon: ShoppingCart },
+    { name: "Ventes", href: "/vendeur/statistiques", icon: BarChart3, feature: "sales_charts" },
+    { name: "Avis clients", href: "/vendeur/avis", icon: Star },
+    { name: "Messages", href: "/vendeur/messages", icon: MessagesSquare, badge: "chat" },
+    { name: "Offres de prix", href: "/vendeur/offres", icon: HandCoins, feature: "price_offers" },
     { name: "Réclamations", href: "/vendeur/reclamations", icon: MessageSquareWarning },
     { name: "Portefeuille", href: "/vendeur/portefeuille", icon: Wallet },
     { name: "Ma boutique", href: "/vendeur/boutique", icon: Store },
     { name: "Codes promo", href: "/vendeur/promotions", icon: TicketPercent },
+    { name: "Employés", href: "/vendeur/employes", icon: UserCog, feature: "vendor_staff" },
     { name: "Mon compte", href: "/compte/parametres", icon: Settings },
   ],
   livreur: [
@@ -43,16 +52,20 @@ const MENU: Record<UserRole, Item[]> = {
   ],    
   admin: [
     { name: "Tableau de bord", href: "/admin", icon: LayoutDashboard },
-    { name: "Validations", href: "/admin/validations", icon: Clock },
-    { name: "Utilisateurs", href: "/admin/utilisateurs", icon: Users },
-    { name: "Commandes", href: "/admin/commandes", icon: ShoppingCart },
-    { name: "Réclamations", href: "/admin/reclamations", icon: MessageSquareWarning },
-    { name: "Finances", href: "/admin/finances", icon: Wallet },
-    { name: "Catalogue", href: "/admin/catalogue", icon: Tag },
-    { name: "Codes promo", href: "/admin/promotions", icon: TicketPercent },
+    { name: "Validations", href: "/admin/validations", icon: Clock, perm: ["users.manage"] },
+    { name: "Utilisateurs", href: "/admin/utilisateurs", icon: Users, perm: ["users.view", "users.manage"] },
+    { name: "Commandes", href: "/admin/commandes", icon: ShoppingCart, perm: ["orders.view", "orders.manage"] },
+    { name: "Réclamations", href: "/admin/reclamations", icon: MessageSquareWarning, perm: ["claims.manage"] },
+    { name: "Discussions", href: "/admin/discussions", icon: MessagesSquare, feature: "chat_admin", badge: "chat" },
+    { name: "Messages", href: "/admin/messages", icon: Inbox, perm: ["messages.manage"] },
+    { name: "Finances", href: "/admin/finances", icon: Wallet, perm: ["finance.view", "finance.manage"] },
+    { name: "Catalogue", href: "/admin/catalogue", icon: Tag, perm: ["catalog.manage", "reviews.manage"] },
+    { name: "Codes promo", href: "/admin/promotions", icon: TicketPercent, perm: ["promo.manage"] },
+    { name: "Équipe", href: "/admin/equipe", icon: UserCog, perm: ["team.manage"] },
+    { name: "Journal d'audit", href: "/admin/journal", icon: History, perm: ["audit.view"] },
     { name: "Sécurité", href: "/admin/securite", icon: Shield },
-    { name: "Paramètres", href: "/admin/parametres", icon: Settings },
-    
+    { name: "Paramètres", href: "/admin/parametres", icon: Settings, perm: ["settings.manage"] },
+    { name: "Santé du système", href: "/admin/systeme", icon: Activity, perm: ["settings.manage"] },
   ],
   client: [],
 }
@@ -70,15 +83,24 @@ export function DashboardSidebar(_props: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { user, logout } = useAuth()
+  const features = useFeatures()
+  const chatUnread = useChatUnread()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   if (!user) return null
 
-  const items = MENU[user.role]
-  const RoleIcon = ROLE_ICON[user.role]
-  const displayName = user.vendorProfile?.businessName ?? user.name
-  const root = `/${user.role}`
+  // Employé d'une boutique : le menu vendeur, limité à son rôle
+  const staff = user.role === "client" && user.staffOf ? user.staffOf : null
+  const menuRole = staff ? "vendeur" : user.role
+  // Équipe admin et employés : chacun ne voit que ce que son rôle permet
+  const items = MENU[menuRole].filter((item) =>
+    (!item.perm || adminCan(user, ...item.perm))
+    && (!item.feature || features[item.feature])
+    && (!staff || item.href === "/compte/parametres" || canUseVendorArea(user, vendorPageArea(item.href))))
+  const RoleIcon = ROLE_ICON[menuRole]
+  const displayName = staff ? `${staff.businessName} · ${staff.roleLabel}` : (user.vendorProfile?.businessName ?? user.name)
+  const root = `/${menuRole}`
 
   // La page d'accueil de l'espace n'est active que sur son adresse exacte ; les autres le restent sur leurs sous-pages
   const isActive = (href: string) => (href === root ? pathname === href : pathname === href || pathname.startsWith(`${href}/`))
@@ -161,7 +183,10 @@ export function DashboardSidebar(_props: SidebarProps) {
             {items.map((item) => (
               <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className={linkClass(isActive(item.href))}>
                 <item.icon className="h-5 w-5 shrink-0" />
-                {!collapsed && <span>{item.name}</span>}
+                {!collapsed && <span className="flex-1">{item.name}</span>}
+                {item.badge === "chat" && chatUnread > 0 && (
+                  <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">{chatUnread}</span>
+                )}
               </Link>
             ))}
           </nav>

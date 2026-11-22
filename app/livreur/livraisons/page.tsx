@@ -1,6 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { useLive } from "@/lib/live"
+import { playAlert } from "@/lib/sound"
 import { RouteInfo } from "@/components/driver/route-info"
 import { useRouter } from "next/navigation"
 import { Banknote, Loader2, MapPin, Package, RefreshCw, Store } from "lucide-react"
@@ -23,18 +25,31 @@ export default function AvailableOrdersPage() {
   const [claiming, setClaiming] = useState<number | null>(null)
   const { position, error: gpsError } = useLocationSharing(true)
 
+  const seen = useRef<Set<number> | null>(null)
+
   const load = useCallback(() => {
     api.get<DriverOrder[] | Paginated<DriverOrder>>("/driver/orders/available")
-      .then((r) => { setOrders(Array.isArray(r) ? r : r.data); setError(null) })
+      .then((r) => {
+        const list = Array.isArray(r) ? r : r.data
+        // Une commande qu'on n'avait pas encore vue : alerte sonore
+        if (seen.current && list.some((o) => !seen.current!.has(o.id) && !o.lockedReason)) {
+          playAlert(true)
+          toast.success("Nouvelle commande disponible près de vous !")
+        }
+        seen.current = new Set(list.map((o) => o.id))
+        setOrders(list)
+        setError(null)
+      })
       .catch((e) => setError(e instanceof ApiError ? e.message : "Impossible de charger les commandes."))
   }, [])
 
-  // Rafraîchie toutes les 20 secondes : une commande peut être prise par un autre livreur
+  // Rafraîchie toutes les 20 secondes, et tout de suite quand une commande est prête ou prise
   useEffect(() => {
     load()
     const timer = setInterval(load, 20000)
     return () => clearInterval(timer)
   }, [load])
+  useLive(['astore:orders-available', 'astore:notification'], () => load())
 
   async function claim(order: DriverOrder) {
     setClaiming(order.id)

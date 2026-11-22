@@ -56,7 +56,7 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
       <CardContent className="flex flex-1 flex-col gap-1 p-3">
         {/* Nom : 2 lignes max, toujours la même hauteur */}
         <Link href={`/produits/${product.id}`}>
-          <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug transition-colors hover:text-primary">
+          <h3 translate="no" className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug transition-colors hover:text-primary">
             {product.name}
           </h3>
         </Link>

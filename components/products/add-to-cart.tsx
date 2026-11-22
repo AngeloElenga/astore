@@ -5,7 +5,7 @@ import { Minus, Plus, ShoppingCart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCart } from '@/components/providers/cart-provider'
 import type { Product, ProductVariant } from '@/lib/api-types'
-import { formatMoney } from '@/lib/format'
+import { useCurrency } from '@/components/providers/currency-provider'
 import { StockAlertButton } from './stock-alert-button'
 
 const COLORS: Record<string, string> = {
@@ -16,6 +16,7 @@ const COLORS: Record<string, string> = {
 
 export function AddToCart({ product, initialVariant = null, onVariantChange }: { product: Product; initialVariant?: ProductVariant | null; onVariantChange?: (v: ProductVariant | null) => void }) {
   const { add } = useCart()
+  const { price } = useCurrency()
   const [quantity, setQuantity] = useState(1)
 
   const axes = useMemo(
@@ -87,7 +88,7 @@ export function AddToCart({ product, initialVariant = null, onVariantChange }: {
       {selected && (
         <p className="text-sm text-muted-foreground">
           {selected.stock > 0 ? `${selected.stock} disponible(s)` : 'Épuisé dans cette option'}
-          {selected.price !== null && <> · <strong className="text-foreground">{formatMoney(selected.finalPrice, product.currency)}</strong></>}
+          {selected.price !== null && <> · <strong className="text-foreground">{price(selected.finalPrice, product.currency).text}</strong></>}
         </p>
       )}
 

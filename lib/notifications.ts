@@ -5,6 +5,20 @@ export function notificationLink(notification: AppNotification, role: UserRole):
     if (role === 'admin') return '/admin/reclamations'
     if (role === 'vendeur') return '/vendeur/reclamations'
   }
+  // Livreur : une course proposée s'ouvre dans la liste des courses, pas dans « en cours »
+  if (role === 'livreur' && notification.type === 'order.available') return '/livreur/livraisons'
+  if (role === 'livreur' && (notification.type === 'delivery.done' || notification.type.startsWith('cash.'))) return '/livreur/revenus'
+  if (notification.type.startsWith('contact.')) return '/admin/messages'
+  if (notification.type === 'chat.message' || notification.type === 'chat.reported') {
+    const c = (notification.data ?? {}).conversationId
+    const base = role === 'admin' ? '/admin/discussions' : role === 'vendeur' ? '/vendeur/messages' : '/compte/messages'
+    return c ? `${base}?c=${c}` : base
+  }
+  if (notification.type === 'review.new' && role === 'vendeur') return '/vendeur/avis'
+  if (notification.type.startsWith('offer.')) return role === 'vendeur' ? '/vendeur/offres' : '/compte/offres'
+  if (notification.type === 'system.backup_failed') return '/admin/systeme'
+  if (notification.type === 'product.ai_flag') return '/admin/catalogue'
+  if (notification.type.startsWith('fx.')) return '/admin/parametres'
   const data = notification.data ?? {}
   const orderId = data.orderId as number | undefined
   const productId = data.productId as number | undefined

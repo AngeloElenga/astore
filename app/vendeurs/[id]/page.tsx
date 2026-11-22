@@ -5,6 +5,7 @@ import {
   CalendarDays, ChevronLeft, ChevronRight, Clock, Facebook, Instagram, MapPin, MessageCircle, Navigation, Package, Star, Tag,
 } from "lucide-react"
 import { Header } from "@/components/layout/header"
+import { ContactShopButton } from "@/components/chat/contact-shop-button"
 import { Footer } from "@/components/layout/footer"
 import { MapEmbed } from "@/components/maps/map-embed"
 import { CatalogProductCard } from "@/components/products/catalog-product-card"
@@ -125,6 +126,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
               </div>
             </div>
             <div className="flex flex-wrap gap-2 pb-1">
+              <ContactShopButton vendorId={vendor.id} variant="default" />
               {whatsapp && (
                 <Button asChild className="gap-2 bg-green-600 hover:bg-green-700">
                   <a href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle className="h-4 w-4" />WhatsApp</a>

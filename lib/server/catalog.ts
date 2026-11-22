@@ -8,7 +8,7 @@ import { laravelFetch } from '@/lib/server/laravel'
 export const EMPTY_HOME: HomeFeed = { forYou: [], nearYou: [], popular: [], recentlyViewed: [], needsPreferences: false }
 
 const FILTER_KEYS: ProductFilterKey[] = [
-  'search', 'category', 'vendor', 'currency', 'min_price', 'max_price',
+  'search', 'category', 'vendor', 'currency', 'price_currency', 'min_price', 'max_price',
   'in_stock', 'on_sale', 'min_rating', 'lat', 'lng', 'radius_km', 'sort', 'page',
 ]
 

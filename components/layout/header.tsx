@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { LegalBanner } from "@/components/layout/legal-banner"
 import { NotificationBell } from "@/components/layout/notification-bell"
+import { AppearanceButton } from "@/components/layout/appearance-picker"
 import { UserMenu } from "@/components/layout/user-menu"
 import { useAuth } from "@/components/providers/auth-provider"
 import { useCart } from "@/components/providers/cart-provider"
@@ -24,6 +25,7 @@ const NAVIGATION = [
   { name: "Accueil", href: "/" },
   { name: "Produits", href: "/produits" },
   { name: "Catégories", href: "/categories" },
+  { name: "Boutiques", href: "/vendeurs" },
   { name: "Comment ça marche", href: "/comment-ca-marche" },
 ]
 
@@ -124,6 +126,7 @@ export function Header(_props: HeaderProps) {
 
           {/* Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
+            <AppearanceButton />
             <NotificationBell />
 
             {(!user || user.role === "client") && (

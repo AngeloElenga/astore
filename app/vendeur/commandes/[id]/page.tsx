@@ -1,16 +1,21 @@
 "use client"
 
 import { use, useCallback, useEffect, useState } from "react"
+import { useLive } from "@/lib/live"
+import { useRealtime } from "@/components/providers/realtime-provider"
 import Link from "next/link"
-import { ChevronLeft, KeyRound, Loader2, MapPin, Truck, User } from "lucide-react"
+import { ChevronLeft, Download, KeyRound, Loader2, MapPin, Printer, Truck, User } from "lucide-react"
+import { useFeature } from "@/components/providers/features-provider"
+import { ContactShopButton } from "@/components/chat/contact-shop-button"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { RefuseOrderDialog } from "@/components/vendor/refuse-order-dialog"
+import { OrderLiveMap } from "@/components/orders/order-live-map"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import { api, ApiError } from "@/lib/api"
+import { api, ApiError, fileUrl } from "@/lib/api"
 import type { Order } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS, VENDOR_NEXT_STEP, formatDateTime } from "@/lib/labels"
@@ -18,6 +23,7 @@ import { ORDER_STATUS, VENDOR_NEXT_STEP, formatDateTime } from "@/lib/labels"
 export default function VendorOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const [order, setOrder] = useState<Order | null>(null)
+  const pickingSlip = useFeature("picking_slip")
   const [missing, setMissing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refusing, setRefusing] = useState(false)
@@ -32,6 +38,11 @@ export default function VendorOrderPage({ params }: { params: Promise<{ id: stri
     const timer = setInterval(load, 15000)
     return () => clearInterval(timer)
   }, [load])
+
+  // Temps réel : le livreur qui prend ou récupère la commande apparaît tout de suite
+  const { watchOrder } = useRealtime()
+  useEffect(() => watchOrder(Number(id)), [watchOrder, id])
+  useLive(['astore:order', 'astore:notification'], () => load())
 
   async function next(action: string) {
     setBusy(true)
@@ -117,6 +128,35 @@ export default function VendorOrderPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <div className="space-y-6">
+          {order.delivery?.status === "retour" && (
+            <Card className="border-amber-300">
+              <CardContent className="space-y-3 p-4 text-sm">
+                <p className="font-medium text-foreground">Le colis vous revient</p>
+                <p className="text-muted-foreground">
+                  Livraison impossible{order.delivery.failureLabel ? ` : ${order.delivery.failureLabel}` : ""}. Le livreur vous rapporte le colis.
+                  Vérifiez-le, puis confirmez : la commande sera annulée et le stock remis.
+                </p>
+                <Button className="w-full" disabled={busy}
+                  onClick={() => window.confirm("Vous avez bien récupéré le colis, en bon état ?") && next("return-received")}>
+                  J’ai récupéré le colis
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          <OrderLiveMap order={order} viewer="vendor" />
+
+          <ContactShopButton orderId={order.id} label="Écrire au client" className="w-full" />
+
+          {pickingSlip && order.status !== "annulee" && (
+            <Button variant="outline" className="w-full gap-2 bg-transparent" asChild>
+              <a href={fileUrl(`/vendor/orders/${order.id}/picking-slip`)} download><Printer className="h-4 w-4" />Bon de préparation (à imprimer)</a>
+            </Button>
+          )}
+          <Button variant="outline" className="w-full gap-2 bg-transparent" asChild>
+            <a href={fileUrl(`/orders/${order.id}/receipt`)} download><Download className="h-4 w-4" />Télécharger le reçu (PDF)</a>
+          </Button>
+
           <Card>
             <CardHeader><CardTitle className="text-base">Client</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">

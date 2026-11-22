@@ -14,22 +14,25 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/components/providers/auth-provider"
+import { useFeature } from "@/components/providers/features-provider"
 import { useCart } from "@/components/providers/cart-provider"
 import { api, ApiError } from "@/lib/api"
+import { useCurrency } from "@/components/providers/currency-provider"
 import type { Address, Checkout, Currency, MobileOperator, PaymentMethod } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
-import { OPERATORS } from "@/lib/labels"
+import { useOperators } from "@/hooks/use-operators"
 import { MapPicker } from "@/components/maps/map-picker"
 
 const EMPTY_ADDRESS = { label: "Domicile", street: "", district: "", city: "Kinshasa" }
 
 export default function CheckoutPage() {
+  const operators = useOperators()
   const router = useRouter()
   const { user } = useAuth()
   const { lines, ready } = useCart()
 
   const items = useMemo(
-    () => lines.filter((l) => !l.unavailable).map((l) => ({ product_id: l.productId, variant_id: l.variantId ?? undefined, quantity: l.quantity })),
+    () => lines.filter((l) => !l.unavailable).map((l) => ({ product_id: l.productId, variant_id: l.variantId ?? undefined, quantity: l.quantity, offer_id: l.offerId ?? undefined })),
     [lines],
   )
   const cartCurrencies = useMemo(
@@ -57,6 +60,14 @@ export default function CheckoutPage() {
   const [promoInput, setPromoInput] = useState("")
   const [promoCode, setPromoCode] = useState<string | null>(null)
   const [promoError, setPromoError] = useState<string | null>(null)
+  // Bons personnels (parrainage) à proposer
+  const referralOn = useFeature("referral")
+  const [vouchers, setVouchers] = useState<{ code: string; amounts: Record<string, number> | null; minAmounts: Record<string, number> | null }[]>([])
+  useEffect(() => {
+    if (!referralOn || !user) return
+    api.get<{ data: typeof vouchers }>("/me/vouchers").then((r) => setVouchers(r.data)).catch(() => null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [referralOn, user?.id])
 
   // Devis
   const [quote, setQuote] = useState<Omit<Checkout, "id" | "payment"> | null>(null)
@@ -69,9 +80,12 @@ export default function CheckoutPage() {
     if (user?.phone) setPhone(`+${user.phone}`)
   }, [user?.phone])
 
+  // Devise proposée : celle que la personne a choisie pour voir les prix, sinon celle du panier
+  const { display: displayCurrency, rate } = useCurrency()
   useEffect(() => {
-    if (cartCurrencies.length === 1) setCurrency(cartCurrencies[0])
-  }, [cartCurrencies])
+    if (displayCurrency) setCurrency(displayCurrency)
+    else if (cartCurrencies.length === 1) setCurrency(cartCurrencies[0])
+  }, [cartCurrencies, displayCurrency])
 
   useEffect(() => {
     api.get<Address[]>("/addresses")
@@ -321,7 +335,11 @@ export default function CheckoutPage() {
                     </div>
                     {crossCurrency && (
                       <p className="text-xs text-muted-foreground">
-                        Une partie du panier est dans l'autre devise : elle sera convertie au taux du jour, indiqué dans le total.
+                        {rate?.isStale
+                          ? "Le paiement dans l'autre devise est momentanément indisponible : payez dans la devise de la boutique."
+                          : <>Une partie du panier est dans l&apos;autre devise : elle est convertie au taux du jour
+                            {rate ? <> (1 $ = {Math.round(rate.usdToCdf).toLocaleString("fr-FR")} FC{rate.marginPercent > 0 ? `, frais de conversion ${rate.marginPercent} %` : ""})</> : ""}.
+                            {cartCurrencies.length === 1 && <> Payer en {cartCurrencies[0] === "CDF" ? "francs" : "dollars"} évite toute conversion.</>}</>}
                       </p>
                     )}
                   </div>
@@ -351,7 +369,7 @@ export default function CheckoutPage() {
                       <div className="space-y-2">
                         <Label>Opérateur</Label>
                         <div className="space-y-2">
-                          {OPERATORS.map((op) => (
+                          {operators.map((op) => (
                             <button
                               key={op.value}
                               type="button"
@@ -440,6 +458,13 @@ export default function CheckoutPage() {
                               Appliquer
                             </Button>
                           </div>
+                          {vouchers.filter((v) => v.code !== promoCode).map((v) => (
+                            <button key={v.code} type="button" onClick={() => { setPromoInput(v.code); setPromoCode(v.code) }}
+                              className="flex w-full items-center justify-between rounded-md border border-dashed border-primary/50 bg-primary/5 px-3 py-2 text-left text-xs hover:bg-primary/10">
+                              <span>🎁 Votre bon <strong translate="no">{v.code}</strong> : {v.amounts?.USD ? `${v.amounts.USD} $` : ""}{v.amounts?.USD && v.amounts?.CDF ? " ou " : ""}{v.amounts?.CDF ? `${v.amounts.CDF.toLocaleString("fr-FR")} FC` : ""}</span>
+                              <span className="font-medium text-primary">Utiliser</span>
+                            </button>
+                          ))}
                           {promoError && <p className="text-xs text-destructive">{promoError}</p>}
                           {promoCode && !promoError && quote.discount ? (
                             <p className="text-xs text-green-700">

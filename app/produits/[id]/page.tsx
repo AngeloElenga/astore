@@ -3,6 +3,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ChevronLeft, MapPin, ShieldCheck, Smartphone, Store, Truck } from "lucide-react"
 import { Header } from "@/components/layout/header"
+import { ContactShopButton } from "@/components/chat/contact-shop-button"
 import { Footer } from "@/components/layout/footer"
 import { AddToCart } from "@/components/products/add-to-cart"
 import { CatalogProductCard } from "@/components/products/catalog-product-card"
@@ -13,12 +14,15 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { formatMoney } from "@/lib/format"
 import { ProductBuyBox } from "@/components/products/product-buy-box"
+import { MakeOffer } from "@/components/products/make-offer"
 import { priceLine } from "@/lib/share"
 import { getProduct, getProducts, getReviews, getVendor } from "@/lib/server/catalog"
 import { getHome } from "@/lib/server/catalog"
 import type { Product } from "@/lib/api-types"
 import { FavoriteButton } from "@/components/products/favorite-button"
 import { ShareButton } from "@/components/products/share-button"
+import { siteUrl } from "@/lib/server/site-url"
+import { ProductViews } from "@/components/products/product-views"
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -30,6 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // Ce que montre WhatsApp (ou Facebook) quand le lien est partagé : photo, nom, prix, boutique
   const description = `${priceLine(product)}${product.vendor?.name ? ` · ${product.vendor.name}` : ""} · ${product.description.slice(0, 120)}`
   return {
+    metadataBase: await siteUrl(),
     title: `${product.name} | AStore`,
     description,
     openGraph: { title: `${product.name} — ${priceLine(product)}`, description, type: "website", url: `/produits/${product.id}` },
@@ -93,19 +98,23 @@ export default async function ProductPage({ params }: Props) {
                     <Badge variant="secondary" className="mb-3">{product.category.name}</Badge>
                   </Link>
                 )}
-                <h1 className="text-3xl font-bold text-foreground">{product.name}</h1>
+                <h1 translate="no" className="text-3xl font-bold text-foreground">{product.name}</h1>
 
-                {product.rating.count > 0 && (
-                  <a href="#avis" className="mt-2 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-                    <Stars value={product.rating.average ?? 0} />
-                    {product.rating.average?.toFixed(1)} · {product.rating.count} avis
-                  </a>
-                )}
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {product.rating.count > 0 && (
+                    <a href="#avis" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                      <Stars value={product.rating.average ?? 0} />
+                      {product.rating.average?.toFixed(1)} · {product.rating.count} avis
+                    </a>
+                  )}
+                  <ProductViews count={product.viewsCount} />
+                </div>
 
-                <p className="mt-4 whitespace-pre-line text-lg text-muted-foreground">{product.description}</p>
+                <p translate="no" className="mt-4 whitespace-pre-line text-lg text-muted-foreground">{product.description}</p>
               </div>
 
               <ProductBuyBox product={product} />
+              <div className="mt-3"><MakeOffer product={product} /></div>
 
               {/* Caractéristiques du produit */}
               {product.specList && product.specList.length > 0 && (
@@ -174,9 +183,12 @@ export default async function ProductPage({ params }: Props) {
                           )}
                         </div>
                       </div>
-                      <Link href={`/vendeurs/${vendor.id}`} className="hidden sm:block">
-                        <Button variant="outline" size="sm">Voir la boutique</Button>
-                      </Link>
+                      <div className="flex flex-col gap-2 sm:items-end">
+                        <ContactShopButton vendorId={vendor.id} productId={product.id} label="Poser une question" />
+                        <Link href={`/vendeurs/${vendor.id}`} className="hidden sm:block">
+                          <Button variant="outline" size="sm">Voir la boutique</Button>
+                        </Link>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -198,8 +210,24 @@ export default async function ProductPage({ params }: Props) {
                           {new Date(review.createdAt).toLocaleDateString("fr-FR")}
                         </span>
                       </div>
-                      {review.comment && <p className="text-sm text-foreground">{review.comment}</p>}
+                      {review.comment && <p translate="no" className="text-sm text-foreground">{review.comment}</p>}
+                      {review.photos && review.photos.length > 0 && (
+                        <div className="flex gap-2">
+                          {review.photos.map((photo) => (
+                            <a key={photo.url} href={photo.url} target="_blank" rel="noreferrer">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={photo.thumb} alt={`Photo de ${review.author}`} className="h-20 w-20 rounded-md object-cover" loading="lazy" />
+                            </a>
+                          ))}
+                        </div>
+                      )}
                       <p className="text-xs text-muted-foreground">{review.author} · achat vérifié</p>
+                      {review.reply && (
+                        <div className="rounded-md border-l-2 border-primary bg-muted/50 p-3 text-sm">
+                          <p className="mb-1 text-xs font-medium text-muted-foreground">Réponse de {review.reply.shop}</p>
+                          <p translate="no" className="text-foreground">{review.reply.text}</p>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 ))}

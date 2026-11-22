@@ -13,10 +13,12 @@ import { useAuth } from '@/components/providers/auth-provider'
 import { api, ApiError } from '@/lib/api'
 import type { Currency, LaravelPage, MobileOperator, Payout, Wallet } from '@/lib/api-types'
 import { formatMoney } from '@/lib/format'
-import { LEDGER_KIND, OPERATORS, PAYOUT_STATUS, formatDateTime, operatorLabel } from '@/lib/labels'
+import { LEDGER_KIND, PAYOUT_STATUS, formatDateTime, operatorLabel } from '@/lib/labels'
+import { useOperators } from '@/hooks/use-operators'
 
 /** role : vendor ou driver (même API, même écran). */
 export function WalletView({ role }: { role: 'vendor' | 'driver' }) {
+  const operators = useOperators()
   const { user } = useAuth()
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [payouts, setPayouts] = useState<LaravelPage<Payout> | null>(null)
@@ -153,7 +155,7 @@ export function WalletView({ role }: { role: 'vendor' | 'driver' }) {
                 <div className="space-y-2">
                   <Label>Vers</Label>
                   <div className="space-y-2">
-                    {OPERATORS.map((op) => (
+                    {operators.map((op) => (
                       <button key={op.value} type="button" onClick={() => setOperator(op.value)}
                         className={`w-full rounded-md border px-4 py-2 text-left text-sm ${operator === op.value ? 'border-primary bg-primary/5 text-primary' : 'hover:bg-muted'}`}>
                         {op.label}

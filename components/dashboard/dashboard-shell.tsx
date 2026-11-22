@@ -7,12 +7,14 @@ import { Loader2 } from 'lucide-react'
 import { DashboardSidebar } from '@/components/dashboard/sidebar'
 import { LegalBanner } from '@/components/layout/legal-banner'
 import { NotificationBell } from '@/components/layout/notification-bell'
+import { AppearanceButton } from '@/components/layout/appearance-picker'
 import { VendorStatusBanner } from '@/components/vendor/vendor-status-banner'
 import { useAuth } from '@/components/providers/auth-provider'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { UserRole } from '@/lib/api-types'
 import { homeFor } from '@/lib/auth'
+import { canUseVendorArea, vendorPageArea } from '@/lib/vendor-staff'
 
 export function DashboardShell(props: {
   role: Exclude<UserRole, 'client'>
@@ -33,6 +35,9 @@ export function DashboardShell(props: {
     )
   }
 
+  // Employé d'une boutique : seulement les pages de son rôle (Laravel vérifie aussi chaque action)
+  const staffAllowed = props.role === 'vendeur' && !!user?.staffOf && canUseVendorArea(user, vendorPageArea(pathname ?? ''))
+
   useEffect(() => {
     if (loading) return
     if (!user) {
@@ -41,12 +46,12 @@ export function DashboardShell(props: {
       )
       return
     }
-    if (user.role !== props.role) {
+    if (user.role !== props.role && !staffAllowed) {
       router.replace(homeFor(user))
     }
-  }, [loading, user, props.role, router])
+  }, [loading, user, props.role, router, staffAllowed])
 
-  const unauthorized = !props.role || (user != null && user.role !== props.role)
+  const unauthorized = !props.role || (user != null && user.role !== props.role && !staffAllowed)
 
   if (loading || !user || unauthorized) {
     return (
@@ -70,6 +75,7 @@ export function DashboardShell(props: {
         <LegalBanner />
 
         <div className="flex h-14 items-center justify-end border-b border-border px-6 lg:px-8">
+          <AppearanceButton />
           <NotificationBell />
         </div>
 

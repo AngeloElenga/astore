@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Eye, EyeOff, Mail, Lock, UserCircle, Store, Bike, Phone, User } from "lucide-react";
+import { clearReferral, storedReferral } from "@/lib/referral"
 import { useAuth } from "@/components/providers/auth-provider";
 import { ApiError } from "@/lib/api";
 import { applyFieldErrors } from "@/lib/forms";
@@ -120,7 +121,8 @@ function RegisterForm() {
     setFormError(null);
 
     try {
-      await register(values);
+      await register({ ...values, referral_code: values.role === "client" ? storedReferral() : null });
+      clearReferral();
       toast.success("Compte créé. Un code vous a été envoyé sur WhatsApp.");
       router.replace("/verification");
     } catch (error) {

@@ -29,6 +29,7 @@ function firstError(error: unknown): string {
 export default function AccountSettingsPage() {
   const router = useRouter()
   const { user, refresh } = useAuth()
+  const noPassword = user?.hasPassword === false
   const { clear } = useCart()
 
   // Profil
@@ -124,15 +125,23 @@ export default function AccountSettingsPage() {
   const changePassword = () => run("password", async () => {
     if (passwords.next !== passwords.confirm) throw new Error()
     await api.patch("/me/password", {
-      current_password: passwords.current,
+      current_password: passwords.current || null,
       password: passwords.next,
       password_confirmation: passwords.confirm,
     })
     setPasswords({ current: "", next: "", confirm: "" })
-    toast.success("Mot de passe changé. Vos autres appareils ont été déconnectés.")
+    toast.success(noPassword ? "Mot de passe créé : vous pouvez aussi vous connecter avec." : "Mot de passe changé. Vos autres appareils ont été déconnectés.")
+    if (noPassword) await refresh()
   }).catch(() => null)
 
   const toggle = (setting: "whatsapp" | "push", value: boolean) => run(setting, async () => {
+    // Activer les notifications : on demande aussi l'autorisation de cet appareil
+    if (setting === "push" && value) {
+      const { registerPush } = await import("@/lib/push")
+      const result = await registerPush()
+      if (result === "denied") toast.error("Notifications refusées par le navigateur : autorisez-les dans les réglages du site.")
+      if (result === "unsupported") toast.message("Cet appareil ou ce navigateur ne reçoit pas les notifications application fermée. Les alertes restent visibles dans AStore.")
+    }
     await api.patch("/me/notifications", { [setting]: value })
     await refresh()
   })
@@ -200,14 +209,14 @@ export default function AccountSettingsPage() {
                     ? <Badge variant="secondary" className="gap-1"><CheckCircle2 className="h-3 w-3" />Vérifiée</Badge>
                     : <Badge variant="destructive">Non vérifiée</Badge>}
                 </Label>
-                <p className="text-sm">{user.email}</p>
+                <p className="text-sm">{user.email || "Aucune adresse email pour l’instant"}</p>
                 <p className="text-xs text-muted-foreground">Vos reçus et documents officiels sont envoyés à cette adresse, une fois vérifiée.</p>
                 {!user.emailVerified && (
                   <Button variant="outline" size="sm" className="bg-transparent" onClick={() => router.push("/verification-email")}>Vérifier mon adresse</Button>
                 )}
                 <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                   <Input type="email" placeholder="Nouvelle adresse email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
-                  <Input type="password" placeholder="Mot de passe actuel" value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} />
+                  {!noPassword && <Input type="password" placeholder="Mot de passe actuel" value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} />}
                   <Button variant="outline" className="bg-transparent" onClick={changeEmail} disabled={busy === "email" || !newEmail.includes("@")}>Changer</Button>
                 </div>
               </div>
@@ -252,12 +261,16 @@ export default function AccountSettingsPage() {
 
           {/* Mot de passe */}
           <Card>
-            <CardHeader><CardTitle>Mot de passe</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{noPassword ? "Créer un mot de passe" : "Mot de passe"}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="current">Mot de passe actuel</Label>
-                <Input id="current" type="password" autoComplete="current-password" value={passwords.current} onChange={(e) => setPasswords({ ...passwords, current: e.target.value })} />
-              </div>
+              {noPassword ? (
+                <p className="text-sm text-muted-foreground">Votre compte a été créé à la commande, avec votre numéro. Un mot de passe vous permet aussi de vous connecter sans code.</p>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="current">Mot de passe actuel</Label>
+                  <Input id="current" type="password" autoComplete="current-password" value={passwords.current} onChange={(e) => setPasswords({ ...passwords, current: e.target.value })} />
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="next">Nouveau mot de passe</Label>
@@ -273,9 +286,9 @@ export default function AccountSettingsPage() {
               )}
               <Button
                 onClick={changePassword}
-                disabled={busy === "password" || !passwords.current || passwords.next.length < 8 || passwords.next !== passwords.confirm}
+                disabled={busy === "password" || (!noPassword && !passwords.current) || passwords.next.length < 8 || passwords.next !== passwords.confirm}
               >
-                Changer le mot de passe
+                {noPassword ? "Créer mon mot de passe" : "Changer le mot de passe"}
               </Button>
             </CardContent>
           </Card>

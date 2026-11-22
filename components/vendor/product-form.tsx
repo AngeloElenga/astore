@@ -15,6 +15,8 @@ import { api, ApiError } from '@/lib/api'
 import type { Category, CategoryAttribute, Currency, VendorProduct } from '@/lib/api-types'
 import { ProductDetailsEditor, type VariantRow } from '@/components/vendor/product-details-editor'
 import { compressImage } from '@/lib/image'
+import { AiProductHelper } from '@/components/vendor/ai-product-helper'
+import { useFeature } from '@/components/providers/features-provider'
 
 const MAX_IMAGES = 5
 
@@ -34,7 +36,12 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
     sale_price: product?.salePrice != null ? String(product.salePrice) : '',
     sale_starts_at: product?.saleStartsAt ? product.saleStartsAt.slice(0, 10) : '',
     sale_ends_at: product?.saleEndsAt ? product.saleEndsAt.slice(0, 10) : '',
+    search_keywords: product?.searchKeywords ?? '',
+    negotiable: product?.negotiable ?? false,
+    auto_accept_price: product?.autoAcceptPrice != null ? String(product.autoAcceptPrice) : '',
   })
+  const aiAssistant = useFeature('ai_product_assistant')
+  const offersOn = useFeature('price_offers')
   const [attributes, setAttributes] = useState<CategoryAttribute[]>([])
   const [specs, setSpecs] = useState<Record<string, string>>(
     Object.fromEntries(Object.entries(product?.specs ?? {}).map(([k, v]) => [k, String(v)])),
@@ -116,6 +123,7 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
       sale_price: form.sale_price.trim() ? Number(form.sale_price.replace(',', '.')) : null,
       sale_starts_at: form.sale_price.trim() && form.sale_starts_at ? form.sale_starts_at : null,
       sale_ends_at: form.sale_price.trim() && form.sale_ends_at ? `${form.sale_ends_at} 23:59:59` : null,
+      auto_accept_price: form.negotiable && form.auto_accept_price.trim() ? Number(form.auto_accept_price.replace(',', '.')) : null,
       specs: Object.fromEntries(Object.entries(specs).filter(([, v]) => v.trim() !== '')),
       variants: useVariants
         ? variantRows.map((r) => ({
@@ -173,6 +181,27 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
           </p>
         )}
 
+        {aiAssistant && (
+          <AiProductHelper
+            name={form.name}
+            categoryId={form.category_id}
+            photo={newFiles[0] ?? null}
+            photoUrl={gallery[0]?.url ?? null}
+            attributes={attributes}
+            onApply={(draft) => {
+              setForm((f) => ({
+                ...f,
+                name: draft.name || f.name,
+                description: draft.description || f.description,
+                category_id: f.category_id || (draft.categoryId ? String(draft.categoryId) : ''),
+                search_keywords: draft.keywords.join(', ') || f.search_keywords,
+              }))
+              setSpecs((s) => ({ ...s, ...draft.specs }))
+              toast.success('Proposition appliquée : relisez et complétez avant d’enregistrer.')
+            }}
+          />
+        )}
+
         <Card>
           <CardHeader><CardTitle>Informations</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -185,6 +214,12 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
               <Label htmlFor="description">Description</Label>
               <Textarea id="description" rows={6} placeholder="Marque, taille, état, ce qui est inclus…" value={form.description} onChange={field('description')} />
               {error('description')}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="search_keywords">Mots-clés de recherche <span className="font-normal text-muted-foreground">(facultatif)</span></Label>
+              <Input id="search_keywords" maxLength={300} placeholder="Ex. : loso, riz long, riz thaï" value={form.search_keywords} onChange={field('search_keywords')} />
+              <p className="text-xs text-muted-foreground">Les mots que vos clients taperaient, même en lingala : ils aident à trouver votre produit.</p>
+              {error('search_keywords')}
             </div>
             <div className="space-y-2">
               <Label htmlFor="category">Catégorie</Label>
@@ -320,6 +355,25 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
               </div>
               <Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} />
             </div>
+            {offersOn && (
+              <div className="space-y-3 border-t pt-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium">Prix négociable</p>
+                    <p className="text-xs text-muted-foreground">Les clients peuvent vous proposer un prix ; vous acceptez, refusez ou contre-proposez.</p>
+                  </div>
+                  <Switch checked={form.negotiable} onCheckedChange={(v) => setForm({ ...form, negotiable: v })} />
+                </div>
+                {form.negotiable && (
+                  <div className="space-y-1">
+                    <Label htmlFor="auto_accept_price">Accepter tout de suite à partir de (facultatif)</Label>
+                    <Input id="auto_accept_price" inputMode="decimal" placeholder="Ex. 28" value={form.auto_accept_price} onChange={field('auto_accept_price')} />
+                    <p className="text-xs text-muted-foreground">Toute offre à ce prix ou plus est acceptée sans attendre. Ce prix n’est jamais montré au client.</p>
+                    {error('auto_accept_price')}
+                  </div>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 

@@ -10,14 +10,19 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { useAuth } from "@/components/providers/auth-provider"
+import { useFeature } from "@/components/providers/features-provider"
 import { useCart, type CartLine } from "@/components/providers/cart-provider"
 import type { Currency } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
+import { useCurrency } from "@/components/providers/currency-provider"
+import { convert } from "@/lib/currency"
 
 export default function CartPage() {
   const router = useRouter()
   const { user } = useAuth()
+  const guestCheckout = useFeature("guest_checkout")
   const { lines, ready, setQuantity, remove, refresh } = useCart()
+  const { price, display, rate } = useCurrency()
   const refreshed = useRef(false)
 
   // Vérifie une fois les prix et stocks à jour
@@ -47,7 +52,7 @@ export default function CartPage() {
   const itemCount = available.reduce((sum, line) => sum + line.quantity, 0)
 
   function checkout() {
-    router.push(user ? "/commander" : "/connexion?redirect=/commander")
+    router.push(user ? "/commander" : guestCheckout ? "/commande-express" : "/connexion?redirect=/commander")
   }
 
   if (!ready) {
@@ -137,8 +142,12 @@ export default function CartPage() {
                             </Link>
                             {line.variantLabel && <p className="text-sm text-muted-foreground">{line.variantLabel}</p>}
                             <p className="mt-2 text-lg font-semibold text-primary">
-                              {formatMoney(line.price, line.currency)}
+                              {price(line.price, line.currency).text}
                             </p>
+                            {price(line.price, line.currency).original && (
+                              <p className="text-xs text-muted-foreground">{price(line.price, line.currency).original} en boutique</p>
+                            )}
+                            {line.offerId && <p className="text-xs font-medium text-green-700">🤝 Prix négocié (× {line.offerQuantity} max.)</p>}
                             {line.unavailable && <p className="text-sm text-destructive">Plus disponible</p>}
                           </div>
                           <div className="flex flex-col items-end gap-2">
@@ -202,6 +211,19 @@ export default function CartPage() {
                         <span className="font-medium">{formatMoney(amount, currency)}</span>
                       </div>
                     ))}
+                    {(() => {
+                      // Total indicatif dans la devise choisie (ou en dollars si le panier mélange les devises)
+                      const entries = Object.entries(subtotals) as [Currency, number][]
+                      const target: Currency | null = display ?? (entries.length > 1 ? "USD" : null)
+                      if (!target || !rate || rate.isStale || (entries.length === 1 && entries[0][0] === target)) return null
+                      const total = entries.reduce((sum, [c, amount]) => sum + convert(amount, c, target, rate), 0)
+                      return (
+                        <div className="flex justify-between rounded-md bg-muted/60 px-2 py-1.5 text-sm">
+                          <span className="text-muted-foreground">Soit environ</span>
+                          <span className="font-semibold">{formatMoney(total, target)}</span>
+                        </div>
+                      )
+                    })()}
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Livraison</span>
                       <span className="text-muted-foreground">selon votre adresse</span>

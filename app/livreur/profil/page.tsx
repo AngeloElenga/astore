@@ -13,11 +13,13 @@ import { useAuth } from "@/components/providers/auth-provider"
 import { api, ApiError } from "@/lib/api"
 import type { DriverProfileData } from "@/lib/api-types"
 import { compressImage } from "@/lib/image"
-import { ID_DOCUMENTS, OPERATORS, VEHICLE_TYPES } from "@/lib/labels"
+import { ID_DOCUMENTS, VEHICLE_TYPES } from "@/lib/labels"
+import { useOperators } from "@/hooks/use-operators"
 
 const show = (phone: string | null) => (phone ? `+${phone}` : "")
 
 export default function DriverProfilePage() {
+  const operators = useOperators()
   const { refresh } = useAuth()
   const photoInput = useRef<HTMLInputElement>(null)
   const [profile, setProfile] = useState<DriverProfileData | null>(null)
@@ -154,7 +156,7 @@ export default function DriverProfilePage() {
             <div className="space-y-2">
               <Label htmlFor="mobile_money_provider">Opérateur</Label>
               <select id="mobile_money_provider" className={select} value={form.mobile_money_provider} onChange={field("mobile_money_provider")}>
-                {OPERATORS.map((op) => <option key={op.value} value={op.value}>{op.label}</option>)}
+                {operators.map((op) => <option key={op.value} value={op.value}>{op.label}</option>)}
               </select>
               {error("mobile_money_provider")}
             </div>

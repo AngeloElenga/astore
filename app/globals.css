@@ -82,9 +82,105 @@
   --warning-foreground: oklch(0.15 0.02 80);
 }
 
+
+/* ── Couleurs de l'application, au choix de chaque personne (data-palette sur <html>) ──
+   « rouge » est la couleur d'origine (valeurs ci-dessus). */
+:root[data-palette="bleu"] {
+  --primary: oklch(0.546 0.215 262.9);
+  --ring: oklch(0.546 0.215 262.9);
+  --chart-1: oklch(0.546 0.215 262.9);
+  --sidebar-primary: oklch(0.546 0.215 262.9);
+  --sidebar-ring: oklch(0.546 0.215 262.9);
+}
+:root.dark[data-palette="bleu"] {
+  --primary: oklch(0.63 0.19 262);
+  --ring: oklch(0.63 0.19 262);
+  --chart-1: oklch(0.63 0.19 262);
+  --sidebar-primary: oklch(0.63 0.19 262);
+  --sidebar-ring: oklch(0.63 0.19 262);
+}
+:root[data-palette="vert"] {
+  --primary: oklch(0.55 0.15 155);
+  --ring: oklch(0.55 0.15 155);
+  --chart-1: oklch(0.55 0.15 155);
+  --sidebar-primary: oklch(0.55 0.15 155);
+  --sidebar-ring: oklch(0.55 0.15 155);
+}
+:root.dark[data-palette="vert"] {
+  --primary: oklch(0.66 0.15 155);
+  --ring: oklch(0.66 0.15 155);
+  --chart-1: oklch(0.66 0.15 155);
+  --sidebar-primary: oklch(0.66 0.15 155);
+  --sidebar-ring: oklch(0.66 0.15 155);
+}
+:root[data-palette="violet"] {
+  --primary: oklch(0.53 0.22 295);
+  --ring: oklch(0.53 0.22 295);
+  --chart-1: oklch(0.53 0.22 295);
+  --sidebar-primary: oklch(0.53 0.22 295);
+  --sidebar-ring: oklch(0.53 0.22 295);
+}
+:root.dark[data-palette="violet"] {
+  --primary: oklch(0.64 0.2 295);
+  --ring: oklch(0.64 0.2 295);
+  --chart-1: oklch(0.64 0.2 295);
+  --sidebar-primary: oklch(0.64 0.2 295);
+  --sidebar-ring: oklch(0.64 0.2 295);
+}
+:root[data-palette="orange"] {
+  --primary: oklch(0.64 0.19 48);
+  --ring: oklch(0.64 0.19 48);
+  --chart-1: oklch(0.64 0.19 48);
+  --sidebar-primary: oklch(0.64 0.19 48);
+  --sidebar-ring: oklch(0.64 0.19 48);
+}
+:root.dark[data-palette="orange"] {
+  --primary: oklch(0.7 0.17 50);
+  --ring: oklch(0.7 0.17 50);
+  --chart-1: oklch(0.7 0.17 50);
+  --sidebar-primary: oklch(0.7 0.17 50);
+  --sidebar-ring: oklch(0.7 0.17 50);
+}
+
+/* ── Mode sombre : les pastilles colorées (badges, encadrés) restent lisibles ── */
+.dark .bg-amber-50, .dark .bg-amber-100 { background-color: color-mix(in oklch, oklch(76.9% 0.188 70.08) 18%, transparent); }
+.dark .text-amber-700, .dark .text-amber-800, .dark .text-amber-900 { color: oklch(87.9% 0.169 91.605); }
+.dark .text-amber-600 { color: oklch(82.8% 0.189 84.429); }
+.dark .border-amber-200, .dark .border-amber-300 { border-color: color-mix(in oklch, oklch(76.9% 0.188 70.08) 45%, transparent); }
+.dark .bg-yellow-50, .dark .bg-yellow-100 { background-color: color-mix(in oklch, oklch(79.5% 0.184 86.047) 18%, transparent); }
+.dark .text-yellow-700, .dark .text-yellow-800, .dark .text-yellow-900 { color: oklch(90.5% 0.182 98.111); }
+.dark .text-yellow-600 { color: oklch(85.2% 0.199 91.936); }
+.dark .border-yellow-200, .dark .border-yellow-300 { border-color: color-mix(in oklch, oklch(79.5% 0.184 86.047) 45%, transparent); }
+.dark .bg-green-50, .dark .bg-green-100 { background-color: color-mix(in oklch, oklch(72.3% 0.219 149.579) 18%, transparent); }
+.dark .text-green-700, .dark .text-green-800, .dark .text-green-900 { color: oklch(87.1% 0.15 154.449); }
+.dark .text-green-600 { color: oklch(79.2% 0.209 151.711); }
+.dark .border-green-200, .dark .border-green-300 { border-color: color-mix(in oklch, oklch(72.3% 0.219 149.579) 45%, transparent); }
+.dark .bg-blue-50, .dark .bg-blue-100 { background-color: color-mix(in oklch, oklch(62.3% 0.214 259.815) 18%, transparent); }
+.dark .text-blue-700, .dark .text-blue-800, .dark .text-blue-900 { color: oklch(80.9% 0.105 251.813); }
+.dark .text-blue-600 { color: oklch(70.7% 0.165 254.624); }
+.dark .border-blue-200, .dark .border-blue-300 { border-color: color-mix(in oklch, oklch(62.3% 0.214 259.815) 45%, transparent); }
+.dark .bg-red-50, .dark .bg-red-100 { background-color: color-mix(in oklch, oklch(63.7% 0.237 25.331) 18%, transparent); }
+.dark .text-red-700, .dark .text-red-800, .dark .text-red-900 { color: oklch(80.8% 0.114 19.571); }
+.dark .text-red-600 { color: oklch(70.4% 0.191 22.216); }
+.dark .border-red-200, .dark .border-red-300 { border-color: color-mix(in oklch, oklch(63.7% 0.237 25.331) 45%, transparent); }
+.dark .bg-orange-50, .dark .bg-orange-100 { background-color: color-mix(in oklch, oklch(70.5% 0.213 47.604) 18%, transparent); }
+.dark .text-orange-700, .dark .text-orange-800, .dark .text-orange-900 { color: oklch(83.7% 0.128 66.29); }
+.dark .text-orange-600 { color: oklch(75% 0.183 55.934); }
+.dark .border-orange-200, .dark .border-orange-300 { border-color: color-mix(in oklch, oklch(70.5% 0.213 47.604) 45%, transparent); }
+.dark .bg-purple-50, .dark .bg-purple-100 { background-color: color-mix(in oklch, oklch(62.7% 0.265 303.9) 18%, transparent); }
+.dark .text-purple-700, .dark .text-purple-800, .dark .text-purple-900 { color: oklch(82.7% 0.119 306.383); }
+.dark .text-purple-600 { color: oklch(71.4% 0.203 305.504); }
+.dark .border-purple-200, .dark .border-purple-300 { border-color: color-mix(in oklch, oklch(62.7% 0.265 303.9) 45%, transparent); }
+.dark .bg-emerald-50, .dark .bg-emerald-100 { background-color: color-mix(in oklch, oklch(69.6% 0.17 162.48) 18%, transparent); }
+.dark .text-emerald-700, .dark .text-emerald-800, .dark .text-emerald-900 { color: oklch(84.5% 0.143 164.978); }
+.dark .text-emerald-600 { color: oklch(76.5% 0.177 163.223); }
+.dark .border-emerald-200, .dark .border-emerald-300 { border-color: color-mix(in oklch, oklch(69.6% 0.17 162.48) 45%, transparent); }
+.dark .bg-yellow-50\/50 { background-color: color-mix(in oklch, oklch(79.5% 0.184 86.047) 10%, transparent); }
+
 @theme inline {
-  --font-sans: 'Geist', 'Geist Fallback';
-  --font-mono: 'Geist Mono', 'Geist Mono Fallback';
+  /* Polices du téléphone ou de l'ordinateur : rien à télécharger (rapide en 3G, marche sans Google Fonts) */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -138,3 +234,5 @@
     touch-action: manipulation;
   }
 }
+/* Langue autre que le français : rien n'apparaît avant la traduction (le script la retire au bout de 1,5 s au pire) */
+html[data-i18n-pending] body { visibility: hidden; }

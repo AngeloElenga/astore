@@ -1,12 +1,14 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { useLive } from "@/lib/live"
 import { RatingForm } from "@/components/account/rating-form"
 import Link from "next/link"
 import { AlertTriangle, Banknote, Camera, CheckCircle2, KeyRound, Loader2, MapPin, Navigation, Phone, Store, Truck, User } from "lucide-react"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { MapEmbed } from "@/components/maps/map-embed"
+import { FailDeliveryDialog } from "@/components/driver/fail-delivery-dialog"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -29,7 +31,7 @@ const STEPS = [
   { key: "arrivee", label: "Remise", icon: CheckCircle2 },
 ]
 
-const STEP_LABEL: Record<string, string> = { acceptee: "À récupérer", en_cours: "En route", arrivee: "Arrivé" }
+const STEP_LABEL: Record<string, string> = { acceptee: "À récupérer", en_cours: "En route", arrivee: "Arrivé", retour: "À rapporter" }
 
 /** Lettres et chiffres seulement, en majuscules (le code peut contenir les deux). */
 const cleanCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "")
@@ -110,11 +112,19 @@ export default function ActiveDeliveryPage() {
   }
 
   async function confirm() {
-    const updated = await act("confirm", { code })
+    // Position au moment de la remise : contrôle anti-fraude (si l'équipe l'a activé)
+    const updated = await act("confirm", { code, ...(myPosition ? { latitude: myPosition.latitude, longitude: myPosition.longitude } : {}) })
     if (updated) {
       setDone(updated)
       setDeliveries((list) => list.filter((d) => d.id !== updated.id))
     }
+  }
+
+  async function fail(reason: string, note: string): Promise<boolean> {
+    const updated = await act("fail", { reason, note: note || null, ...(myPosition ? { latitude: myPosition.latitude, longitude: myPosition.longitude } : {}) },
+      "Signalé. Rapportez maintenant le colis à la boutique.")
+    if (updated) replace(updated)
+    return Boolean(updated)
   }
 
   async function release() {
@@ -130,6 +140,8 @@ export default function ActiveDeliveryPage() {
       setBusy(false)
     }
   }
+
+  useLive(["astore:notification", "astore:order"], () => load())
 
   // Livraison terminée
   if (done) {
@@ -178,7 +190,7 @@ export default function ActiveDeliveryPage() {
   const client = order.deliveryAddress
   const cash = cashToCollect(order)
   const stepIndex = Math.max(0, STEPS.findIndex((s) => s.key === delivery.status))
-  const target = delivery.status === "acceptee" ? shop?.location : client.location
+  const target = delivery.status === "acceptee" || delivery.status === "retour" ? shop?.location : client.location
 
   return (
     <DashboardShell role="livreur" title="Livraison en cours" description={`${deliveries.length} livraison${deliveries.length > 1 ? "s" : ""} en cours`}>
@@ -238,6 +250,7 @@ export default function ActiveDeliveryPage() {
               {delivery.status === "acceptee" && "1. Récupérez le colis"}
               {delivery.status === "en_cours" && "2. Livrez le client"}
               {delivery.status === "arrivee" && "3. Remettez le colis"}
+              {delivery.status === "retour" && "Rapportez le colis à la boutique"}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -269,6 +282,16 @@ export default function ActiveDeliveryPage() {
               </>
             )}
 
+            {delivery.status === "retour" && (
+              <div className="space-y-3 text-sm">
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900">
+                  Livraison impossible{delivery.failureLabel ? ` : ${delivery.failureLabel}` : ""}. Rapportez le colis {order.orderNumber} à <strong>{shop?.businessName ?? "la boutique"}</strong>.
+                </p>
+                <p className="text-muted-foreground">{[shop?.street, shop?.district, shop?.city].filter(Boolean).join(", ")}</p>
+                <p className="text-muted-foreground">La boutique confirme la réception dans son espace : la course est alors close{cash ? " (rien à encaisser)" : ""}.</p>
+              </div>
+            )}
+
             {delivery.status === "en_cours" && (
               <>
                 <p className="text-sm text-muted-foreground">Le client suit votre position. Prévenez-le en arrivant.</p>
@@ -277,6 +300,7 @@ export default function ActiveDeliveryPage() {
                 <Button size="lg" className="w-full gap-2" disabled={busy} onClick={arrived}>
                   <MapPin className="h-5 w-5" />Je suis arrivé chez le client
                 </Button>
+                <FailDeliveryDialog busy={busy} onSubmit={fail} />
               </>
             )}
 
@@ -302,13 +326,14 @@ export default function ActiveDeliveryPage() {
                     <Button onClick={confirm} disabled={busy || code.length < 4}>Terminer</Button>
                   </div>
                 </div>
+                <FailDeliveryDialog busy={busy} onSubmit={fail} />
               </>
             )}
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><Navigation className="h-5 w-5 text-primary" />{delivery.status === "acceptee" ? "Vers la boutique" : "Vers le client"}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2"><Navigation className="h-5 w-5 text-primary" />{delivery.status === "acceptee" || delivery.status === "retour" ? "Vers la boutique" : "Vers le client"}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {target ? (
               <>
@@ -319,21 +344,29 @@ export default function ActiveDeliveryPage() {
                     title="Vous"
                     originKind="driver"
                     destination={{ lat: target.latitude, lng: target.longitude }}
-                    destinationTitle={delivery.status === "acceptee" ? "Boutique" : "Client"}
-                    destinationKind={delivery.status === "acceptee" ? "shop" : "home"}
+                    destinationTitle={(delivery.status === "acceptee" || delivery.status === "retour") ? "Boutique" : "Client"}
+                    destinationKind={(delivery.status === "acceptee" || delivery.status === "retour") ? "shop" : "home"}
                     follow
+                    locateViewer={false}
                     extraMarkers={
-                      delivery.status === "acceptee"
+                      (delivery.status === "acceptee" || delivery.status === "retour")
                         ? (client.location ? [{ lat: client.location.latitude, lng: client.location.longitude, kind: "home" as const, title: "Client (étape suivante)" }] : [])
                         : (shop?.location ? [{ lat: shop.location.latitude, lng: shop.location.longitude, kind: "shop" as const, title: "Boutique" }] : [])
                     }
                   />
                 ) : (
+                  // GPS pas encore reçu : la boutique et le client, et le bouton « Me situer »
                   <MapEmbed
                     latitude={target.latitude}
                     longitude={target.longitude}
-                    title={delivery.status === "acceptee" ? "Boutique" : "Client"}
-                    originKind={delivery.status === "acceptee" ? "shop" : "home"}
+                    title={(delivery.status === "acceptee" || delivery.status === "retour") ? "Boutique" : "Client"}
+                    originKind={(delivery.status === "acceptee" || delivery.status === "retour") ? "shop" : "home"}
+                    showRoute={false}
+                    extraMarkers={
+                      (delivery.status === "acceptee" || delivery.status === "retour")
+                        ? (client.location ? [{ lat: client.location.latitude, lng: client.location.longitude, kind: "home" as const, title: "Client (étape suivante)" }] : [])
+                        : (shop?.location ? [{ lat: shop.location.latitude, lng: shop.location.longitude, kind: "shop" as const, title: "Boutique" }] : [])
+                    }
                   />
                 )}
                 

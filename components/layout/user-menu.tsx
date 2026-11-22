@@ -7,9 +7,13 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
+  MessagesSquare,
+  Gift,
+  HandCoins,
   Package,
   Settings,
   ShieldCheck,
+  Store,
   User as UserIcon,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -23,13 +27,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/components/providers/auth-provider"
+import { useFeatures } from "@/components/providers/features-provider"
+import { useChatUnread } from "@/hooks/use-chat-unread"
 import { homeFor } from "@/lib/auth"
 import { ROLE } from "@/lib/labels"
 import { cn } from "@/lib/utils"
+import { staffHome } from '@/lib/vendor-staff'
 
 export function UserMenu() {
   const router = useRouter()
   const { user, loading, logout } = useAuth()
+  const features = useFeatures()
+  const chatUnread = useChatUnread()
 
   // Pendant le chargement : placeholder pour éviter un flash
   if (loading) return <div className="h-9 w-24" />
@@ -85,11 +94,21 @@ export function UserMenu() {
 
         {/* Tableau de bord : libellé dépend du rôle */}
         <DropdownMenuItem asChild>
-          <Link href={homeFor(user)} className="flex items-center gap-2">
+          <Link href={user.staffOf ? "/compte" : homeFor(user)} className="flex items-center gap-2">
             <LayoutDashboard className="h-4 w-4" />
             {user.role === "client" ? "Mon espace" : "Mon tableau de bord"}
           </Link>
         </DropdownMenuItem>
+
+        {/* Employé d'une boutique : accès à l'espace boutique */}
+        {user.staffOf && (
+          <DropdownMenuItem asChild>
+            <Link href={staffHome(user)} className="flex items-center gap-2">
+              <Store className="h-4 w-4" />
+              {user.staffOf.businessName} ({user.staffOf.roleLabel})
+            </Link>
+          </DropdownMenuItem>
+        )}
 
         {/* Liens spécifiques au client */}
         {user.role === "client" && (
@@ -100,6 +119,31 @@ export function UserMenu() {
                 Mes commandes
               </Link>
             </DropdownMenuItem>
+            {(features.chat_shop || (user.staffOf && features.chat_vendor_team)) && (
+              <DropdownMenuItem asChild>
+                <Link href="/compte/messages" className="flex items-center gap-2">
+                  <MessagesSquare className="h-4 w-4" />
+                  Mes messages
+                  {chatUnread > 0 && <span className="ml-auto rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">{chatUnread}</span>}
+                </Link>
+              </DropdownMenuItem>
+            )}
+            {features.price_offers && (
+              <DropdownMenuItem asChild>
+                <Link href="/compte/offres" className="flex items-center gap-2">
+                  <HandCoins className="h-4 w-4" />
+                  Mes offres de prix
+                </Link>
+              </DropdownMenuItem>
+            )}
+            {features.referral && (
+              <DropdownMenuItem asChild>
+                <Link href="/compte/parrainage" className="flex items-center gap-2">
+                  <Gift className="h-4 w-4" />
+                  Parrainer un ami
+                </Link>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem asChild>
               <Link href="/compte/adresses" className="flex items-center gap-2">
                 <MapPin className="h-4 w-4" />

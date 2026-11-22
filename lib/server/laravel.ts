@@ -1,5 +1,5 @@
 import 'server-only'
-import { cookies } from 'next/headers'
+import { cookies, headers as requestHeaders } from 'next/headers'
 
 export const TOKEN_COOKIE = 'astore_token'
 export const ROLE_COOKIE = 'astore_role'
@@ -50,12 +50,16 @@ export function isForeignOrigin(request: Request): boolean {
 /** Pour les composants serveur : appel direct à Laravel avec le token du cookie. */
 export async function laravelFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const token = (await cookies()).get(TOKEN_COOKIE)?.value
+  // Adresse du visiteur (posée par le serveur web) : les limites anti-abus de Laravel restent par personne
+  const incoming = await requestHeaders().catch(() => null)
+  const forwardedFor = incoming?.get('x-forwarded-for') ?? incoming?.get('x-real-ip') ?? null
 
   return fetch(laravelUrl(path), {
     ...init,
     headers: {
       Accept: 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(forwardedFor ? { 'X-Forwarded-For': forwardedFor } : {}),
       ...(init.headers as Record<string, string> | undefined),
     },
     cache: 'no-store',

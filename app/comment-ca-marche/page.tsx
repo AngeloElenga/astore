@@ -1,355 +1,86 @@
-"use client";
-
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import type { Metadata } from "next"
+import Link from "next/link"
 import {
-  Search,
-  ShoppingCart,
-  CreditCard,
-  Truck,
-  MapPin,
-  Package,
-  CheckCircle,
-  ArrowRight,
-  Store,
-  Users,
-  Clock,
-  Shield,
-  Phone,
-} from "lucide-react";
-import Link from "next/link";
+  BadgeCheck, Bell, Bike, CreditCard, KeyRound, MapPin, MapPinned, MessageSquareWarning, PackageCheck,
+  Search, ShieldCheck, ShoppingCart, Star, Store, Wallet,
+} from "lucide-react"
+import { CtaBand, FactTable, Features, PageHero, PublicPage, Section, Steps, type Step } from "@/components/public/blocks"
+import { getPublicInfo } from "@/lib/server/public-info"
+import { both } from "@/lib/public-info"
+import { formatMoney } from "@/lib/format"
 
-const clientSteps = [
-  {
-    icon: Search,
-    title: "Parcourez le catalogue",
-    description:
-      "Des milliers de produits de vendeurs locaux à Kinshasa : alimentation, téléphones, mode, maison. Filtrez par quartier ou par catégorie pour trouver ce qu'il vous faut.",
-  },
-  {
-    icon: ShoppingCart,
-    title: "Ajoutez au panier",
-    description:
-      "Sélectionnez vos articles. Vous pouvez commander chez plusieurs vendeurs en une seule fois : nous regroupons les livraisons pour vous faire économiser.",
-  },
-  {
-    icon: CreditCard,
-    title: "Payez comme vous voulez",
-    description:
-      "Mobile Money (M-Pesa, Orange Money, Airtel Money), espèces à la livraison ou carte bancaire. Vous choisissez, en dollars ou en francs congolais.",
-  },
-  {
-    icon: Truck,
-    title: "Recevez votre commande",
-    description:
-      "Un livreur récupère votre colis chez le vendeur et vous le remet à domicile. Livraison en moins de 2 heures dans les zones couvertes de Kinshasa.",
-  },
-  {
-    icon: MapPin,
-    title: "Suivez en temps réel",
-    description:
-      "Suivez votre livreur sur la carte, du départ de la boutique jusqu'à votre porte. Vous savez exactement quand il arrive, sans appeler personne.",
-  },
-];
+export const metadata: Metadata = {
+  title: "Comment ça marche | AStore",
+  description: "Commander, payer, suivre son livreur et recevoir son colis à Kinshasa : tout le parcours AStore, étape par étape.",
+}
 
-const vendorSteps = [
-  {
-    icon: Store,
-    title: "Créez votre boutique",
-    description:
-      "Inscrivez-vous gratuitement, renseignez le nom de votre boutique, sa localisation et ajoutez votre logo. Votre vitrine est en ligne en quelques minutes.",
-  },
-  {
-    icon: Package,
-    title: "Publiez vos produits",
-    description:
-      "Ajoutez photos, descriptions et prix en dollars ou en francs congolais. Gérez votre stock directement depuis votre tableau de bord.",
-  },
-  {
-    icon: Users,
-    title: "Recevez des commandes",
-    description:
-      "Chaque nouvelle commande vous est notifiée instantanément par WhatsApp et dans l'application. Acceptez-la en un clic.",
-  },
-  {
-    icon: CheckCircle,
-    title: "Préparez et remettez",
-    description:
-      "Préparez le colis, remettez-le au livreur avec le code de retrait. Vous êtes payé dès la livraison confirmée.",
-  },
-];
+export default async function HowItWorksPage() {
+  const { rules: r, company } = await getPublicInfo()
+  const operators = r.operators.map((o) => o.label).join(", ")
 
-const driverSteps = [
-  {
-    icon: Users,
-    title: "Inscrivez-vous",
-    description:
-      "Rejoignez notre réseau de livreurs à Kinshasa. Fournissez votre pièce d'identité, un garant et les informations de votre véhicule (moto, vélo, voiture).",
-  },
-  {
-    icon: MapPin,
-    title: "Activez votre disponibilité",
-    description:
-      "Indiquez quand vous êtes disponible et dans quelles communes vous livrez : Gombe, Limete, Lemba, Ngaliema, Masina… Vous travaillez à votre rythme.",
-  },
-  {
-    icon: Truck,
-    title: "Acceptez des livraisons",
-    description:
-      "Recevez des propositions de livraison proches de votre position. Acceptez celles qui vous conviennent et suivez l'itinéraire fourni.",
-  },
-  {
-    icon: CreditCard,
-    title: "Gagnez et retirez",
-    description:
-      "Chaque livraison vous rapporte un montant fixe plus une prime de distance. Retirez votre argent par Mobile Money quand vous le souhaitez.",
-  },
-];
+  const clientSteps: Step[] = [
+    { icon: Search, title: "Trouvez votre produit", text: "Cherchez par nom ou par catégorie, voyez les boutiques proches de chez vous, comparez les prix, les variantes (taille, couleur, contenance) et les avis des autres clients." },
+    { icon: ShoppingCart, title: "Remplissez votre panier", text: "Vous pouvez acheter chez plusieurs boutiques à la fois. Chaque boutique prépare sa propre commande et a son propre livreur : les frais de livraison sont calculés pour chacune." },
+    { icon: MapPin, title: "Placez votre adresse", text: "Indiquez votre adresse et posez l'épingle sur la carte : le livreur arrive à la bonne porte, et les frais sont calculés sur la vraie distance." },
+    {
+      icon: CreditCard, title: "Payez",
+      text: <>Par mobile money ({operators}) : vous avez {r.paymentMinutes} minutes pour valider sur votre téléphone.{r.cashEnabled && <> Ou en espèces à la livraison, jusqu&apos;à {both(r.cashMaxPerOrder)} par commande{r.cashMinOrders > 0 ? `, après ${r.cashMinOrders} commande(s) déjà reçue(s)` : ""}.</>}</>,
+    },
+    { icon: Bell, title: "Suivez chaque étape", text: "Vous êtes prévenu à chaque étape : commande acceptée, en préparation, prête, livreur trouvé, colis récupéré, livreur arrivé. Avec son nom, son téléphone et l'heure d'arrivée prévue." },
+    { icon: MapPinned, title: "Voyez votre livreur en direct", text: "Sur la carte : la boutique, votre adresse et votre livreur qui avance. Vous savez quand sortir, sans appeler personne." },
+    { icon: KeyRound, title: "Donnez votre code à la réception", text: "Vérifiez le colis, puis donnez votre code de livraison au livreur. Sans ce code, la livraison ne peut pas être validée : personne ne peut prétendre vous avoir livré." },
+    { icon: Star, title: "Donnez votre avis", text: `Vous avez ${r.reviewDays} jours pour noter la boutique et le livreur. Les notes sont publiques et aident tout le monde à choisir.` },
+  ]
 
-const features = [
-  {
-    icon: Clock,
-    title: "Livraison en moins de 2h",
-    description: "Dans les communes couvertes de Kinshasa, votre colis arrive en moins de 2 heures.",
-  },
-  {
-    icon: Shield,
-    title: "Paiement sécurisé",
-    description: "Mobile Money, espèces ou carte. Votre argent est protégé jusqu'à la livraison.",
-  },
-  {
-    icon: MapPin,
-    title: "Suivi GPS en direct",
-    description: "Suivez votre livreur sur la carte jusqu'à votre porte, en temps réel.",
-  },
-  {
-    icon: Users,
-    title: "Vendeurs vérifiés",
-    description: "Chaque boutique est contrôlée par notre équipe avant sa mise en ligne.",
-  },
-];
+  const protections = [
+    { icon: ShieldCheck, title: "Votre argent est protégé", text: "Quand vous payez par mobile money, l'argent est mis de côté par AStore. Le vendeur ne le reçoit qu'après la livraison, quand vous avez donné votre code." },
+    { icon: BadgeCheck, title: "Boutiques et livreurs vérifiés", text: "Chaque vendeur et chaque livreur est contrôlé par notre équipe avant de pouvoir travailler. Les livreurs laissent une caution et un garant." },
+    { icon: PackageCheck, title: "Remise contrôlée", text: `Le vendeur remet le colis au livreur avec un code de remise, puis vous le recevez avec votre code de livraison.${r.proofPhoto ? " Le livreur prend aussi une photo de la remise." : ""}` },
+    ...(r.claimsEnabled
+      ? [{ icon: MessageSquareWarning, title: "Un problème ? Signalez-le", text: `Colis abîmé, article manquant ou différent : vous avez ${r.claimDays} jours après la livraison pour le signaler depuis votre commande, photos à l'appui. Notre équipe tranche.` }]
+      : [{ icon: MessageSquareWarning, title: "Un problème ? Écrivez-nous", text: "Colis abîmé, article manquant ou différent : contactez-nous depuis la page Contact ou par WhatsApp, avec le numéro de commande." }]),
+  ]
 
-export default function CommentCaMarchePage() {
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <PublicPage>
+      <PageHero
+        eyebrow="Le parcours, étape par étape"
+        title={`Comment fonctionne ${company.name} ?`}
+        intro="Vous commandez chez les commerçants de Kinshasa, un livreur vérifié récupère votre colis et vous l'apporte. Vous suivez tout en direct, et votre argent reste protégé jusqu'à ce que vous ayez votre colis en main."
+        actions={[{ label: "Voir les produits", href: "/produits" }, { label: "Questions fréquentes", href: "/faq", variant: "outline" }]}
+      />
 
-      <main>
-        {/* Hero Section */}
-        <section className="bg-gradient-to-br from-primary/10 via-background to-accent/10 py-16 md:py-24">
-          <div className="container mx-auto px-4">
-            <div className="mx-auto max-w-3xl text-center">
-              <h1 className="mb-6 text-balance text-4xl font-bold tracking-tight text-foreground md:text-5xl">
-                Comment ça marche ?
-              </h1>
-              <p className="text-lg text-muted-foreground md:text-xl">
-                AStore connecte clients, vendeurs et livreurs à Kinshasa pour une expérience
-                d'achat simple, rapide et fiable. Découvrez comment utiliser la plateforme,
-                que vous soyez acheteur, commerçant ou livreur.
-              </p>
-            </div>
-          </div>
-        </section>
+      <Section title="Pour commander" intro="Huit étapes, de la recherche à la réception.">
+        <Steps steps={clientSteps} />
+      </Section>
 
-        {/* Features Grid */}
-        <section className="py-16">
-          <div className="container mx-auto px-4">
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-              {features.map((feature) => (
-                <Card key={feature.title} className="border-0 bg-muted/50">
-                  <CardContent className="p-6">
-                    <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
-                      <feature.icon className="h-6 w-6 text-primary" />
-                    </div>
-                    <h3 className="mb-2 font-semibold text-foreground">{feature.title}</h3>
-                    <p className="text-sm text-muted-foreground">{feature.description}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
+      <Section id="frais" title="Ce que vous payez" intro="Pas de frais cachés : tout est affiché dans votre panier avant de payer." muted>
+        <FactTable rows={[
+          { label: "Prix des articles", value: "Le prix affiché par la boutique", note: "Les promotions et codes promo sont déduits directement." },
+          { label: "Livraison", value: `${both(r.deliveryBaseFee)} + ${formatMoney(r.deliveryPerKm.USD, "USD")} (${formatMoney(r.deliveryPerKm.CDF, "CDF")}) par km`, note: `Calculée sur la distance entre la boutique et votre adresse, jusqu'à ${r.maxDistanceKm} km. Une livraison par boutique.` },
+          { label: "Frais de service", value: `${r.clientFeePercent} % du panier`, note: `Minimum ${both(r.clientFeeMinimum)}. Ils financent la protection du paiement, le suivi et le support.` },
+          { label: "Annulation", value: "Gratuite tant que le vendeur n'a pas accepté", note: "Si vous aviez payé par mobile money, vous êtes remboursé sur le même numéro." },
+        ]} />
+      </Section>
 
-        {/* Client Steps */}
-        <section className="bg-muted/30 py-16">
-          <div className="container mx-auto px-4">
-            <div className="mb-12 text-center">
-              <span className="mb-4 inline-block rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
-                Pour les clients
-              </span>
-              <h2 className="mb-4 text-3xl font-bold text-foreground">Commandez en quelques clics</h2>
-              <p className="mx-auto max-w-2xl text-muted-foreground">
-                Achetez auprès des commerçants de votre quartier et faites-vous livrer à domicile,
-                au bureau ou chez un proche.
-              </p>
-            </div>
+      <Section title="Ce qui vous protège">
+        <Features items={protections} columns={2} />
+      </Section>
 
-            <div className="relative">
-              <div className="absolute left-1/2 top-0 hidden h-full w-0.5 -translate-x-1/2 bg-border md:block" />
-              <div className="space-y-8">
-                {clientSteps.map((step, index) => (
-                  <div
-                    key={step.title}
-                    className={`flex flex-col gap-8 md:flex-row ${index % 2 === 1 ? "md:flex-row-reverse" : ""}`}
-                  >
-                    <div className="flex-1">
-                      <Card className={`h-full ${index % 2 === 0 ? "md:mr-8" : "md:ml-8"}`}>
-                        <CardContent className="p-6">
-                          <div className="mb-4 flex items-center gap-4">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                              <step.icon className="h-6 w-6" />
-                            </div>
-                            <span className="text-sm font-medium text-muted-foreground">
-                              Étape {index + 1}
-                            </span>
-                          </div>
-                          <h3 className="mb-2 text-xl font-semibold text-foreground">{step.title}</h3>
-                          <p className="text-muted-foreground">{step.description}</p>
-                        </CardContent>
-                      </Card>
-                    </div>
-                    <div className="relative hidden w-8 items-center justify-center md:flex">
-                      <div className="z-10 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-                        {index + 1}
-                      </div>
-                    </div>
-                    <div className="flex-1" />
-                  </div>
-                ))}
-              </div>
-            </div>
+      <Section title="Et de l'autre côté ?" intro="Deux autres métiers rendent la livraison possible." muted>
+        <Features columns={2} items={[
+          { icon: Store, title: "Les vendeurs", text: <>Ils ouvrent leur boutique gratuitement, préparent les commandes et sont payés après la livraison, moins {r.vendorCommission} % de commission. <Link href="/devenir-vendeur" className="font-medium text-primary hover:underline">Devenir vendeur →</Link></> },
+          { icon: Bike, title: "Les livreurs", text: <>Indépendants, ils choisissent les courses proches d&apos;eux et gardent {r.driverSharePercent} % des frais de livraison. <Link href="/devenir-livreur" className="font-medium text-primary hover:underline">Devenir livreur →</Link></> },
+          { icon: Wallet, title: "L'argent, en clair", text: "Client → AStore (mis de côté) → livraison confirmée → la boutique et le livreur sont crédités sur leur portefeuille, puis retirent sur leur mobile money." },
+          { icon: Bell, title: "Tout le monde est prévenu", text: "Chaque étape envoie une notification, avec un son, au client, à la boutique et au livreur concernés." },
+        ]} />
+      </Section>
 
-            <div className="mt-12 text-center">
-              <Button asChild size="lg">
-                <Link href="/produits">
-                  Commencer mes achats
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </section>
-
-        {/* Vendor Steps */}
-        <section className="py-16">
-          <div className="container mx-auto px-4">
-            <div className="mb-12 text-center">
-              <span className="mb-4 inline-block rounded-full bg-accent/10 px-4 py-1.5 text-sm font-medium text-accent">
-                Pour les vendeurs
-              </span>
-              <h2 className="mb-4 text-3xl font-bold text-foreground">Vendez vos produits facilement</h2>
-              <p className="mx-auto max-w-2xl text-muted-foreground">
-                Rejoignez la marketplace et touchez des milliers de clients à Kinshasa, sans vous
-                soucier de la livraison ni des paiements.
-              </p>
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-              {vendorSteps.map((step, index) => (
-                <Card key={step.title} className="relative overflow-hidden">
-                  <div className="absolute right-4 top-4 text-6xl font-bold text-muted/20">
-                    {index + 1}
-                  </div>
-                  <CardContent className="p-6">
-                    <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-accent/10">
-                      <step.icon className="h-6 w-6 text-accent" />
-                    </div>
-                    <h3 className="mb-2 text-lg font-semibold text-foreground">{step.title}</h3>
-                    <p className="text-sm text-muted-foreground">{step.description}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-
-            <div className="mt-12 text-center">
-              <Button asChild variant="outline" size="lg">
-                <Link href="/devenir-vendeur">
-                  Devenir vendeur
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </section>
-
-        {/* Driver Steps */}
-        <section className="bg-muted/30 py-16">
-          <div className="container mx-auto px-4">
-            <div className="mb-12 text-center">
-              <span className="mb-4 inline-block rounded-full bg-success/10 px-4 py-1.5 text-sm font-medium text-success">
-                Pour les livreurs
-              </span>
-              <h2 className="mb-4 text-3xl font-bold text-foreground">Livrez et gagnez de l'argent</h2>
-              <p className="mx-auto max-w-2xl text-muted-foreground">
-                Travaillez à votre rythme et générez un revenu complémentaire en livrant dans
-                votre commune. Inscription gratuite, paiement rapide.
-              </p>
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-              {driverSteps.map((step, index) => (
-                <Card key={step.title} className="relative overflow-hidden">
-                  <div className="absolute right-4 top-4 text-6xl font-bold text-muted/20">
-                    {index + 1}
-                  </div>
-                  <CardContent className="p-6">
-                    <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-success/10">
-                      <step.icon className="h-6 w-6 text-success" />
-                    </div>
-                    <h3 className="mb-2 text-lg font-semibold text-foreground">{step.title}</h3>
-                    <p className="text-sm text-muted-foreground">{step.description}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-
-            <div className="mt-12 text-center">
-              <Button asChild variant="outline" size="lg">
-                <Link href="/devenir-livreur">
-                  Devenir livreur
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </section>
-
-        {/* CTA Section */}
-        <section className="py-16">
-          <div className="container mx-auto px-4">
-            <Card className="overflow-hidden bg-gradient-to-r from-primary to-primary/80">
-              <CardContent className="p-8 md:p-12">
-                <div className="mx-auto max-w-2xl text-center">
-                  <h2 className="mb-4 text-3xl font-bold text-primary-foreground">
-                    Prêt à commencer ?
-                  </h2>
-                  <p className="mb-8 text-primary-foreground/90">
-                    Rejoignez les milliers d'utilisateurs à Kinshasa qui achètent, vendent et livrent
-                    chaque jour avec AStore.
-                  </p>
-                  <div className="flex flex-col justify-center gap-4 sm:flex-row">
-                    <Button asChild size="lg" variant="secondary">
-                      <Link href="/inscription">Créer un compte</Link>
-                    </Button>
-                    <Button
-                      asChild
-                      size="lg"
-                      variant="outline"
-                      className="border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
-                    >
-                      <Link href="/produits">Explorer les produits</Link>
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </section>
-      </main>
-
-      <Footer />
-    </div>
-  );
+      <CtaBand
+        title="Prêt à commander ?"
+        text="Créez votre compte en une minute avec votre numéro de téléphone."
+        actions={[{ label: "Créer mon compte", href: "/inscription" }, { label: "Parcourir les produits", href: "/produits", variant: "outline" }]}
+      />
+    </PublicPage>
+  )
 }

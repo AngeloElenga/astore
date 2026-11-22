@@ -12,9 +12,10 @@ import { CategoryCard } from "@/components/products/category-card"
 import { Button } from "@/components/ui/button"
 import { toLegacyCategory } from "@/lib/adapters"
 import { getCategories, getHome } from "@/lib/server/catalog"
+import { getPublicInfo } from "@/lib/server/public-info"
 
 export default async function HomePage() {
-  const [home, categories] = await Promise.all([getHome(), getCategories()])
+  const [home, categories, info] = await Promise.all([getHome(), getCategories(), getPublicInfo()])
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -22,9 +23,15 @@ export default async function HomePage() {
       <Header cartItemCount={0} />
 
       <main className="flex-1">
-        <HeroSection />
+        <HeroSection
+          images={[...home.popular, ...home.forYou]
+            .map((p) => p.images?.[0])
+            .filter((src): src is string => Boolean(src))
+            .filter((src, i, all) => all.indexOf(src) === i)
+            .slice(0, 5)}
+        />
 
-        <StatsSection />
+        <StatsSection info={info} />
 
         {/* Invitation à choisir ses catégories (personne connectée, sans préférences) */}
         {home.needsPreferences && (
