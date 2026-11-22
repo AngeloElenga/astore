@@ -49,6 +49,10 @@ class User extends Authenticatable
             'two_factor_secret'         => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at'   => 'datetime',
+            'is_super_admin'            => 'boolean',
+            'admin_permissions'         => 'array',
+            'admin_refund_limit'        => 'decimal:2',
+            'passwordless'              => 'boolean',
         ];
     }
 
@@ -60,6 +64,59 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin;
+    }
+
+    /** Rôles de l'équipe admin activés ? Sinon, tout admin a tous les droits (comme au début). */
+    public static function adminRolesEnabled(): bool
+    {
+        return (bool) (app(\App\Services\PlatformSettings::class)->all()['features']['admin_roles'] ?? false);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->isAdmin() && ($this->is_super_admin || ! self::adminRolesEnabled());
+    }
+
+    /** L'admin a-t-il cette permission ? (« team.manage » : Super Admin seulement) */
+    public function adminCan(string $permission): bool
+    {
+        if (! $this->isAdmin()) {
+            return false;
+        }
+        if ($this->is_super_admin || ! self::adminRolesEnabled()) {
+            return true;
+        }
+        if ($permission === 'team.manage') {
+            return false;
+        }
+
+        return in_array($permission, $this->admin_permissions ?? [], true);
+    }
+
+    /** Admins actifs qui ont cette permission : chacun ne reçoit que les alertes de son rôle. */
+    /** A-t-il un mot de passe qu'il connaît ? (pas pour un compte Google/Apple ni un compte express) */
+    public function hasOwnPassword(): bool
+    {
+        return ! $this->passwordless && ! \App\Models\SocialAccount::where('user_id', $this->id)->exists();
+    }
+
+    public static function adminsWho(string $permission): \Illuminate\Support\Collection
+    {
+        return self::where('role', UserRole::Admin->value)->where('is_active', true)->get()
+            ->filter(fn (self $u) => $u->adminCan($permission))
+            ->values();
+    }
+
+    /** Liste complète des droits effectifs (pour l'interface). */
+    public function effectiveAdminPermissions(): array
+    {
+        if (! $this->isAdmin()) {
+            return [];
+        }
+
+        $all = [...array_keys(config('admin_permissions.permissions')), 'team.manage'];
+
+        return array_values(array_filter($all, fn ($p) => $this->adminCan($p)));
     }
 
     public function products(): HasMany

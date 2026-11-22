@@ -36,11 +36,12 @@ class StoreCheckoutRequest extends FormRequest
             'items.*.product_id' => ['required', 'integer'],
             'items.*.variant_id' => ['nullable', 'integer'],
             'items.*.quantity'   => ['required', 'integer', 'min:1', 'max:100'],
+            'items.*.offer_id'   => ['nullable', 'integer'],
             'notes'              => ['nullable', 'string', 'max:500'],
 
             'payment_method'   => ['required', Rule::enum(PaymentMethod::class)],
             'payment_currency' => ['required', Rule::enum(Currency::class)],
-            'operator'         => [Rule::requiredIf($mobile), 'nullable', Rule::enum(MobileOperator::class)],
+            'operator'         => [Rule::requiredIf($mobile), 'nullable', Rule::enum(MobileOperator::class), Rule::in(app(\App\Payments\PaymentGateway::class)->operators())],
             'phone'            => [Rule::requiredIf($mobile), 'nullable', 'regex:/^243[0-9]{9}$/'],
 
             'promo_code' => ['nullable', 'string', 'max:20'],

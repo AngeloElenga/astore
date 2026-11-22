@@ -22,6 +22,8 @@ class PromoCode extends Model
             'ends_at'          => 'datetime',
             'is_active'        => 'boolean',
             'first_order_only' => 'boolean',
+            'amounts'          => 'array',
+            'min_amounts'      => 'array',
         ];
     }
 
@@ -29,4 +31,7 @@ class PromoCode extends Model
     public function orders(): HasMany { return $this->hasMany(Order::class); }
 
     public function isPlatform(): bool { return $this->vendor_id === null; }
+
+    /** Bon personnel (parrainage) : utilisable seulement par son titulaire. */
+    public function isPersonal(): bool { return $this->user_id !== null; }
 }

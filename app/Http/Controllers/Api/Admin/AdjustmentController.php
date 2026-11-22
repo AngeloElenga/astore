@@ -45,6 +45,10 @@ class AdjustmentController extends Controller
             'phone'           => ['nullable', 'string'],
         ]);
 
+        // Plafond du sous-admin : sur le total remboursé au client
+        \App\Support\AdminLimits::assertCanMove($request->user(),
+            (float) $data['vendor_amount'] + (float) $data['driver_amount'] + (float) $data['platform_amount'], $order->currency);
+
         $phone = isset($data['phone']) ? Phone::normalize($data['phone']) : null;
 
         if ($phone !== null && ! preg_match('/^243[0-9]{9}$/', $phone)) {
@@ -74,6 +78,8 @@ class AdjustmentController extends Controller
             'reason'   => ['required', 'string', 'min:5', 'max:300'],
             'order_id' => ['nullable', 'integer', 'exists:orders,id'],
         ]);
+
+        \App\Support\AdminLimits::assertCanMove($request->user(), (float) $data['amount'], Currency::from($data['currency']));
 
         $adjustment = $adjustments->adjustWallet(
             $request->user(),

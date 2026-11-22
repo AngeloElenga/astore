@@ -38,6 +38,9 @@ class ProductResource extends JsonResource
             'saleEndsAt'   => $this->sale_ends_at?->toIso8601String(),
             'stock'       => $this->stock,
             'isActive'    => $this->is_active,
+            'negotiable'  => (bool) $this->negotiable,   // l'interrupteur « price_offers » est vérifié par le site et par l'API
+            // Prix accepté d'office : seulement pour la boutique elle-même
+            'autoAcceptPrice' => $this->when((int) $request->user()?->id === (int) $this->vendor_id, fn () => $this->auto_accept_price !== null ? (float) $this->auto_accept_price : null),
             'images'      => $this->whenLoaded('images', fn () => $this->images->map->url->all()),
             'category'    => new CategoryResource($this->whenLoaded('category')),
             'vendor' => $this->whenLoaded('vendor', fn () => [
@@ -58,10 +61,19 @@ class ProductResource extends JsonResource
 
             'thumbnails'    => $this->whenLoaded('images', fn () => $this->images->map->thumb_url->all()),
             'blocked'       => $this->blocked_at !== null,
+            'viewsCount'    => (int) ($this->views_count ?? 0),
             'blockedReason' => $this->when(
                 $request->user() && ($request->user()->isAdmin() || (int) $request->user()->id === (int) $this->vendor_id),
                 $this->blocked_reason
             ),
+            // Signalement de l'IA : visible de l'équipe seulement
+            'aiFlag' => $this->when($request->user()?->isAdmin() === true, fn () => $this->ai_flag ? [
+                'category'   => $this->ai_flag,
+                'label'      => \App\Services\Ai\ProductModerator::CATEGORIES[$this->ai_flag] ?? $this->ai_flag,
+                'reason'     => $this->ai_reason,
+                'confidence' => $this->ai_confidence !== null ? (float) $this->ai_confidence : null,
+            ] : null),
+            'searchKeywords' => $this->when($this->isOwnerOrAdmin($request), $this->search_keywords),
             'distanceKm'    => $this->when(
                 $this->resource->getAttribute('distance_sq') !== null,
                 fn () => round(sqrt((float) $this->resource->getAttribute('distance_sq')) * 111.32, 1)

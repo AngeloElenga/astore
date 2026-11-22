@@ -6,7 +6,7 @@ use App\Models\Setting;
 
 class PlatformSettings
 {
-    private const KEYS = ['fees', 'fx', 'payment', 'cash', 'delivery', 'payout', 'driver', 'reviews', 'history', 'routing', 'otp', 'features', 'claims'];
+    private const KEYS = ['fees', 'fx', 'payment', 'cash', 'delivery', 'payout', 'driver', 'reviews', 'history', 'routing', 'otp', 'features', 'claims', 'notifications', 'company', 'ai', 'referral', 'offers'];
 
     /** Valeurs par défaut (config) recouvertes par celles enregistrées en base. */
     public function all(): array
@@ -31,6 +31,8 @@ class PlatformSettings
 
             Setting::updateOrCreate(['key' => $key], ['value' => $value]);
         }
+
+        \Illuminate\Support\Facades\Cache::forget('public_info');   // les pages publiques reprennent les nouvelles valeurs
 
         return $this->all();
     }

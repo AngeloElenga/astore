@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
-    private const RELATIONS = ['items', 'client:id,name,phone,rating_average,rating_count', 'statusHistory', 'delivery.driver.driverProfile'];
+    private const RELATIONS = ['items', 'client:id,name,phone,rating_average,rating_count', 'statusHistory', 'delivery.driver.driverProfile', 'vendor.vendorProfile'];
 
     public function index(Request $request)
     {
@@ -35,6 +35,17 @@ class OrderController extends Controller
         return new OrderResource($order->load(self::RELATIONS));
     }
 
+    /** Bon de préparation à imprimer (liste à cocher, sans prix ni code de livraison). */
+    public function pickingSlip(Order $order)
+    {
+        $this->authorize('view', $order);
+
+        $order->load(['items', 'client:id,name', 'vendor.vendorProfile', 'checkout']);
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.picking', ['order' => $order])
+            ->download("preparation-{$order->order_number}.pdf");
+    }
+
     public function accept(Request $request, Order $order, OrderWorkflow $workflow)
     {
         return $this->move($request, $order, $workflow, OrderStatus::Acceptee, 'accept');
@@ -55,6 +66,19 @@ class OrderController extends Controller
         return $this->move(
             $request, $order, $workflow, OrderStatus::Annulee, 'cancel', $request->validated('reason')
         );
+    }
+
+    /** Le colis d'une livraison ratée est revenu : la commande est annulée, le stock remis, l'argent réparti. */
+    public function returnReceived(Request $request, Order $order, OrderWorkflow $workflow)
+    {
+        abort_unless((int) $order->vendor_id === (int) $request->user()->id, 404);
+        $delivery = $order->delivery()->where('status', \App\Enums\DeliveryStatus::Retour->value)->first();
+        abort_unless($delivery, 409, 'Aucun colis en retour pour cette commande.');
+
+        $label = \App\Services\FailedDeliveryService::REASONS[$delivery->failure_reason]['label'] ?? 'Livraison impossible';
+        $order = $workflow->transition($order, OrderStatus::Annulee, $request->user(), null, "Livraison ratée : {$label}. Colis rendu à la boutique.");
+
+        return new OrderResource($order->load(self::RELATIONS));
     }
 
     private function move(

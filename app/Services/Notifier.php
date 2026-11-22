@@ -26,6 +26,7 @@ class Notifier
         private LedgerService $ledger,
         private PlatformSettings $settings,
         private PushService $push,
+        private DistanceCalculator $distance,
     ) {}
 
     /** Notification dans l'application (gratuite) et, si un modèle est donné, message WhatsApp (payant). */
@@ -47,38 +48,93 @@ class Notifier
         ]);
 
         $this->push->send($user, $notification);
+        \App\Support\Realtime::send(new \App\Events\NotificationCreated($notification));
 
         if ($template !== null) {
             $this->whatsapp->queue($user, $template, $variables);
         }
 
+        $this->copyToStaff($user, $type, $title, $body, $data);
+
         return $notification;
     }
 
-    /** WhatsApp n°1 : nouvelle commande, au vendeur. */
+    /** Boutique avec employés : chacun reçoit aussi les alertes de son espace (commandes, catalogue, boutique). */
+    private function copyToStaff(User $vendor, string $type, string $title, string $body, array $data): void
+    {
+        if ($vendor->role !== UserRole::Vendeur || ! \App\Models\VendorStaff::enabled()) {
+            return;
+        }
+
+        $area = match (true) {
+            str_starts_with($type, 'order.'), str_starts_with($type, 'delivery.') => 'orders',
+            str_starts_with($type, 'stock.'), str_starts_with($type, 'product.') => 'catalog',
+            str_starts_with($type, 'claim.'), str_starts_with($type, 'rating.')  => 'shop',
+            default => null,   // argent, retraits : propriétaire seulement
+        };
+        if ($area === null) {
+            return;
+        }
+
+        $staff = \App\Models\VendorStaff::active()->with('user')->where('vendor_id', $vendor->id)->get()
+            ->filter(fn ($s) => $s->can($area) && $s->user?->is_active);
+
+        foreach ($staff as $member) {
+            $copy = UserNotification::create([
+                'user_id' => $member->user_id, 'type' => $type, 'title' => $title, 'body' => $body,
+                'data' => $data + ['vendorId' => $vendor->id],
+            ]);
+            $this->push->send($member->user, $copy);
+            \App\Support\Realtime::send(new \App\Events\NotificationCreated($copy));
+        }
+    }
+
+    /** WhatsApp n°1 : nouvelle commande, au vendeur (et confirmation d'envoi au client pour les espèces). */
     public function newOrder(Order $order): void
     {
+        $order->loadMissing(['vendor.vendorProfile', 'client', 'items']);
         $vendor = $order->vendor;
         $amount = $this->money($order->subtotal, $order->currency);
+        $cash   = $order->payment_status === OrderPaymentStatus::CashDue;
 
         $this->notify(
-            $vendor, 'order.new', 'Nouvelle commande',
-            "Commande {$order->order_number} d'un montant de {$amount}. Ouvrez l'application pour l'accepter.",
-            ['orderId' => $order->id],
+            $vendor, 'order.new', "Nouvelle commande {$order->order_number}",
+            "{$this->items($order)}. Montant : {$amount}. "
+                . ($cash ? 'Paiement en espèces à la livraison. ' : 'Déjà payée par mobile money. ')
+                . "Livraison : {$this->place($order)}. Acceptez-la dans l'application.",
+            $this->data($order),
             'new_order', [$vendor->name, $order->order_number, $amount],
         );
+
+        if ($cash && $order->client) {
+            $this->notify(
+                $order->client, 'order.placed', "Commande {$order->order_number} envoyée",
+                "Votre commande chez {$this->shop($order)} est envoyée : {$this->items($order)}. "
+                    . "À payer en espèces à la livraison : {$this->due($order)}. Nous vous prévenons dès que le vendeur l'accepte.",
+                $this->data($order),
+            );
+        }
+
+        $this->admins($order, 'order.new', "Nouvelle commande {$order->order_number}",
+            "{$this->shop($order)} · {$this->due($order)} · " . ($cash ? 'espèces' : 'mobile money') . " · {$this->place($order)}.");
     }
 
     /** WhatsApp n°2 : le livreur a récupéré le colis, avec le code de livraison, au client. */
     public function driverOnTheWay(Order $order, User $driver): void
     {
+        $order->loadMissing(['client', 'vendor.vendorProfile']);
+        $driver->loadMissing('driverProfile');
         $client      = $order->client;
         $includeCode = (bool) config('whatsapp.client_code_in_message');
+        $eta         = $this->eta($order);
 
         $this->notify(
             $client, 'delivery.on_the_way', 'Votre livreur est en route',
-            "{$driver->name} est en route avec la commande {$order->order_number}. Votre code de livraison est dans la commande : ne le donnez qu'après réception.",
-            ['orderId' => $order->id],
+            "{$this->driverLine($driver)} a récupéré votre commande {$order->order_number} chez {$this->shop($order)} et vient vers vous"
+                . ($eta ? ", arrivée prévue vers {$eta}" : '') . '. '
+                . ($order->payment_status === OrderPaymentStatus::CashDue ? "Préparez {$this->due($order)} en espèces. " : '')
+                . "Votre code de livraison est dans la commande : ne le donnez qu'après réception.",
+            $this->data($order),
             $includeCode ? 'driver_on_the_way' : 'driver_on_the_way_nocode',
             $includeCode
                 ? [$client->name, $driver->name, $order->order_number, $order->delivery_code]
@@ -121,18 +177,29 @@ class Notifier
         );
     }
 
-    /** WhatsApp n°4 : le livreur est arrivé, au client. */
+    /** WhatsApp n°4 : le livreur est arrivé, au client (et le vendeur suit la remise). */
     public function driverArrived(Order $order): void
     {
+        $order->loadMissing(['client', 'driver.driverProfile', 'vendor.vendorProfile']);
         $client = $order->client;
         $driver = $order->driver;
 
         $this->notify(
             $client, 'delivery.arrived', 'Votre livreur est arrivé',
-            "{$driver->name} est arrivé avec votre commande {$order->order_number}. Sortez récupérer votre colis.",
-            ['orderId' => $order->id],
+            "{$this->driverLine($driver)} est devant chez vous avec la commande {$order->order_number}. "
+                . ($order->payment_status === OrderPaymentStatus::CashDue ? "Montant à payer : {$this->due($order)}. " : '')
+                . 'Vérifiez le colis, puis donnez votre code de livraison.',
+            $this->data($order),
             'driver_arrived', [$client->name, $driver->name, $order->order_number],
         );
+
+        $this->notify(
+            $order->vendor, 'delivery.arrived', "Commande {$order->order_number} chez le client",
+            "{$driver->name} est arrivé chez le client : la remise est en cours.",
+            $this->data($order),
+        );
+
+        $this->admins($order, 'delivery.arrived', "{$order->order_number} : livreur arrivé", "{$driver->name} est chez le client.");
     }
 
     /** WhatsApp n°5 : anomalie sur un paiement, à tous les administrateurs actifs. */
@@ -143,7 +210,7 @@ class Notifier
             ? 'montant différent de celui attendu'
             : 'paiement reçu après la fin du délai';
 
-        foreach (User::where('role', UserRole::Admin->value)->where('is_active', true)->get() as $admin) {
+        foreach (User::adminsWho('finance.manage') as $admin) {
             $this->notify(
                 $admin, 'payment.review', 'Anomalie de paiement',
                 "Un paiement de {$amount} est à examiner : {$reason}.",
@@ -153,53 +220,311 @@ class Notifier
         }
     }
 
-    /** Notifications dans l'application seulement (gratuites) : suivi de la commande. */
-    public function orderStatus(Order $order, OrderStatus $to, ?User $actor): void
+    /**
+     * Suivi de la commande : chaque étape prévient le client, le vendeur, le livreur et (selon les
+     * paramètres) l'équipe AStore, avec les détails utiles. Celui qui fait l'action n'est pas prévenu
+     * de sa propre action, sauf quand le message lui sert de feuille de route.
+     */
+    public function orderStatus(Order $order, OrderStatus $to, ?User $actor, ?string $note = null): void
     {
+        $order->loadMissing(['client', 'vendor.vendorProfile', 'driver.driverProfile', 'items']);
+
         $number = $order->order_number;
         $client = $order->client;
+        $vendor = $order->vendor;
+        $driver = $order->driver;
+        $shop   = $this->shop($order);
+        $data   = $this->data($order, ['step' => $to->value]);
+        $not    = fn (?User $u) => $u && $actor?->id !== $u->id;
 
-        $forClient = match ($to) {
-            OrderStatus::Acceptee      => ['Commande acceptée', "Le vendeur a accepté votre commande {$number}."],
-            OrderStatus::EnPreparation => ['Commande en préparation', "Votre commande {$number} est en préparation."],
-            OrderStatus::Prete         => ['Commande prête', "Votre commande {$number} est prête : un livreur va la récupérer."],
-            OrderStatus::Livree        => ['Commande livrée', "Votre commande {$number} a été livrée. Merci !"],
-            OrderStatus::Annulee       => ['Commande annulée', "Votre commande {$number} a été annulée."],
-            default                    => null,
-        };
+        switch ($to) {
+            case OrderStatus::Acceptee:
+                if ($not($client)) {
+                    $this->notify($client, 'order.acceptee', "Commande {$number} acceptée",
+                        "{$shop} a accepté votre commande ({$this->items($order)}) et va la préparer.", $data);
+                }
+                $this->admins($order, 'order.acceptee', "{$number} acceptée", "{$shop} a accepté la commande.");
+                break;
 
-        if ($forClient && $client && $actor?->id !== $client->id) {
-            $this->notify($client, 'order.' . $to->value, $forClient[0], $forClient[1], ['orderId' => $order->id]);
-        }
+            case OrderStatus::EnPreparation:
+                if ($not($client)) {
+                    $this->notify($client, 'order.en_preparation', "Commande {$number} en préparation",
+                        "{$shop} prépare votre commande. Nous cherchons un livreur dès qu'elle est prête.", $data);
+                }
+                $this->admins($order, 'order.en_preparation', "{$number} en préparation", "{$shop} prépare la commande.");
+                break;
 
-        // Le vendeur est prévenu de la livraison et d'une annulation (sauf commande jamais payée, qu'il n'a pas vue)
-        $vendorTarget = in_array($to, [OrderStatus::Livree, OrderStatus::Annulee], true)
-            && $actor?->id !== $order->vendor_id
-            && $order->payment_status !== OrderPaymentStatus::Unpaid;
+            case OrderStatus::Prete:
+                if ($not($client)) {
+                    $this->notify($client, 'order.prete', "Commande {$number} prête",
+                        "Votre commande est prête chez {$shop}. Un livreur va venir la récupérer.", $data);
+                }
+                if ($driver === null) {
+                    $this->nearbyDrivers($order);
+                }
+                $this->admins($order, 'order.prete', "{$number} prête", "En attente d'un livreur chez {$shop}.");
+                break;
 
-        if ($vendorTarget) {
-            $this->notify(
-                $order->vendor, 'order.' . $to->value,
-                $to === OrderStatus::Livree ? 'Commande livrée' : 'Commande annulée',
-                $to === OrderStatus::Livree ? "La commande {$number} a été livrée." : "La commande {$number} a été annulée.",
-                ['orderId' => $order->id],
-            );
+            case OrderStatus::EnLivraison:
+                // Le client reçoit « Votre livreur est en route » (driverOnTheWay), avec l'heure d'arrivée
+                if ($not($vendor) && $driver) {
+                    $this->notify($vendor, 'order.en_livraison', "Commande {$number} remise au livreur",
+                        "{$driver->name} a récupéré le colis et part chez le client ({$this->place($order)}).", $data);
+                }
+                if ($driver) {
+                    $this->notify($driver, 'delivery.go_client', "Direction le client : {$number}",
+                        "Livrez à {$client?->name}" . ($client?->phone ? " ({$client->phone})" : '') . ", {$this->place($order)}. "
+                            . ($order->payment_status === OrderPaymentStatus::CashDue
+                                ? "À encaisser en espèces : {$this->due($order)}. "
+                                : 'Déjà payée : rien à encaisser. ')
+                            . 'Demandez le code de livraison au client à la remise.',
+                        $data);
+                }
+                $this->admins($order, 'order.en_livraison', "{$number} en livraison", ($driver?->name ?? 'Le livreur') . ' est en route vers le client.');
+                break;
+
+            case OrderStatus::Livree:
+                if ($not($client)) {
+                    $this->notify($client, 'order.livree', "Commande {$number} livrée",
+                        "Votre commande de {$shop} a été livrée" . ($driver ? " par {$driver->name}" : '') . '. Merci ! Donnez votre avis sur le vendeur et le livreur.', $data);
+                }
+                if ($vendor) {
+                    $this->notify($vendor, 'order.livree', "Commande {$number} livrée",
+                        "Livrée à {$client?->name}. Votre part de la vente est créditée sur votre portefeuille.", $data);
+                }
+                if ($driver) {
+                    $this->notify($driver, 'delivery.done', "Livraison {$number} terminée",
+                        'Bravo ! Votre gain est ajouté à votre portefeuille.'
+                            . ($order->payment_status === OrderPaymentStatus::CashDue ? " Pensez à reverser les espèces encaissées ({$this->due($order)})." : ''), $data);
+                }
+                $this->admins($order, 'order.livree', "{$number} livrée", "{$shop} → {$client?->name}" . ($driver ? ", par {$driver->name}" : '') . '.');
+                break;
+
+            case OrderStatus::Annulee:
+                $by     = $this->cancelledBy($order, $actor);
+                $reason = $note ? " Motif : {$note}." : '';
+                // Livraison ratée : client et livreur ont déjà été prévenus au moment du signalement
+                $failed = $order->delivery()->whereNotNull('failed_at')->exists();
+
+                if ($not($client) && ! $failed) {
+                    $this->notify($client, 'order.annulee', "Commande {$number} annulée",
+                        "Votre commande chez {$shop} a été annulée {$by}.{$reason} {$this->refundLine($order)}", $data);
+                }
+                // Le vendeur n'a jamais vu une commande non payée : inutile de le prévenir
+                if ($not($vendor) && $order->payment_status !== OrderPaymentStatus::Unpaid) {
+                    $this->notify($vendor, 'order.annulee', "Commande {$number} annulée",
+                        "La commande de {$client?->name} a été annulée {$by}.{$reason} Le stock a été remis à jour.", $data);
+                }
+                if ($not($driver) && ! $failed) {
+                    $this->notify($driver, 'order.annulee', "Course {$number} annulée",
+                        "Cette commande a été annulée {$by} : ne vous déplacez plus."
+                            . ($order->delivery()->whereNotNull('started_at')->exists() ? ' Rapportez le colis à la boutique.' : ''), $data);
+                }
+                $this->admins($order, 'order.annulee', "{$number} annulée", "Annulée {$by}.{$reason}", true);
+                break;
+
+            default:
+                break;
         }
     }
 
     public function driverAssigned(Order $order, User $driver): void
     {
+        $order->loadMissing(['client', 'vendor.vendorProfile', 'items']);
+        $driver->loadMissing('driverProfile');
+        $data = $this->data($order, ['step' => 'driver_assigned']);
+
         $this->notify(
             $order->client, 'delivery.assigned', 'Un livreur a accepté votre commande',
-            "{$driver->name} va récupérer votre commande {$order->order_number}.",
-            ['orderId' => $order->id],
+            "{$this->driverLine($driver)} va récupérer votre commande {$order->order_number} chez {$this->shop($order)}. Suivez-le en direct sur la carte.",
+            $data,
         );
 
         $this->notify(
-            $order->vendor, 'delivery.assigned', 'Un livreur arrive',
-            "{$driver->name} va récupérer la commande {$order->order_number}. Donnez-lui le code de remise.",
-            ['orderId' => $order->id],
+            $order->vendor, 'delivery.assigned', "Un livreur arrive : {$order->order_number}",
+            "{$this->driverLine($driver)} vient récupérer la commande ({$this->items($order)}). Ne remettez le colis qu'en lui donnant le code de remise.",
+            $data,
         );
+
+        $profile = $order->vendor?->vendorProfile;
+        $this->notify(
+            $driver, 'delivery.go_shop', "Course acceptée : {$order->order_number}",
+            "Allez chez {$this->shop($order)}"
+                . ($profile ? ', ' . trim(implode(', ', array_filter([$profile->street, $profile->district, $profile->city])), ', ') : '')
+                . ($order->vendor?->phone ? " ({$order->vendor->phone})" : '')
+                . ". À récupérer : {$this->items($order)}. Le vendeur vous donnera le code de remise.",
+            $data,
+        );
+
+        $this->admins($order, 'delivery.assigned', "{$order->order_number} : livreur trouvé", "{$driver->name} va chez {$this->shop($order)}.");
+    }
+
+    /** Le livreur s'est désisté avant le ramassage : la commande repart chez les livreurs. */
+    public function driverReleased(Order $order, User $driver, bool $byAdmin = false): void
+    {
+        $order->loadMissing(['client', 'vendor.vendorProfile', 'items']);
+        $data = $this->data($order, ['step' => 'driver_released']);
+
+        if ($byAdmin) {
+            $this->notify($driver, 'delivery.removed', "Course {$order->order_number} retirée",
+                "L'équipe AStore vous a retiré cette course : ne vous rendez plus chez {$this->shop($order)}.", $data);
+        }
+
+        $this->notify($order->client, 'delivery.released', "Nouveau livreur en recherche : {$order->order_number}",
+            "{$driver->name} n'a pas pu prendre votre commande. Nous cherchons un autre livreur, sans frais pour vous.", $data);
+        $this->notify($order->vendor, 'delivery.released', "Le livreur s'est désisté : {$order->order_number}",
+            "{$driver->name} ne viendra pas. La commande est de nouveau proposée aux livreurs : ne remettez le colis à personne d'autre sans le code.", $data);
+        if (! $byAdmin) {
+            $this->admins($order, 'delivery.released', "{$order->order_number} : livreur désisté", "{$driver->name} s'est désisté.", true);
+        }
+
+        $this->nearbyDrivers($order);
+    }
+
+    /** Réclamation : la version du vendeur est arrivée. */
+    public function claimVendorResponded(\App\Models\Claim $claim): void
+    {
+        $claim->loadMissing(['order', 'client']);
+        $number = $claim->order?->order_number;
+        $data   = ['claimId' => $claim->id, 'orderId' => $claim->order_id, 'orderNumber' => $number];
+
+        $this->notify($claim->client, 'claim.vendor_responded', "Réclamation {$number} : le vendeur a répondu",
+            "Le vendeur a donné sa version. L'équipe AStore examine votre réclamation et vous répond rapidement.", $data);
+
+        foreach (User::adminsWho('claims.manage') as $admin) {
+            $this->notify($admin, 'claim.vendor_responded', "Réclamation {$number} : réponse du vendeur", 'Le dossier est complet : vous pouvez trancher.', $data);
+        }
+    }
+
+    /** Réclamation tranchée : le vendeur est prévenu aussi. */
+    public function claimClosedForVendor(\App\Models\Claim $claim, bool $accepted, string $response): void
+    {
+        $claim->loadMissing(['order', 'vendor']);
+        $number = $claim->order?->order_number;
+
+        $this->notify($claim->vendor, 'claim.closed', $accepted ? "Réclamation {$number} acceptée" : "Réclamation {$number} rejetée",
+            ($accepted ? 'La réclamation du client a été jugée fondée. ' : 'La réclamation du client a été rejetée. ') . "Décision : {$response}",
+            ['claimId' => $claim->id, 'orderId' => $claim->order_id, 'orderNumber' => $number]);
+    }
+
+    // ─── Aides pour des messages détaillés ────────────────────
+
+    /** Prévient les livreurs disponibles autour de la boutique (sans attendre qu'ils ouvrent la page). */
+    private function nearbyDrivers(Order $order): void
+    {
+        $rules = $this->settings->all();
+
+        if (! ($rules['notifications']['drivers_new_order'] ?? true) || $order->pickup_latitude === null) {
+            return;
+        }
+
+        $radius = (float) $rules['delivery']['driver_radius_km'];
+        $factor = (float) ($rules['delivery']['road_factor'] ?? 1.3);
+
+        \App\Models\DriverProfile::with('user')
+            ->where('is_validated', true)
+            ->where('is_available', true)
+            ->whereNotNull('current_latitude')
+            ->get()
+            ->map(fn ($p) => [$p, round($this->distance->km($p->current_latitude, $p->current_longitude, $order->pickup_latitude, $order->pickup_longitude) * $factor, 1)])
+            ->filter(fn ($row) => $row[1] <= $radius && $row[0]->user?->is_active)
+            ->sortBy(fn ($row) => $row[1])
+            ->take(30)
+            ->each(fn ($row) => $this->notify(
+                $row[0]->user, 'order.available', "Nouvelle course à {$row[1]} km",
+                "{$this->shop($order)} · livraison vers {$order->delivery_district}" . ($order->delivery_district ? ', ' : '') . "{$order->delivery_city}"
+                    . ' · frais de livraison ' . $this->money($order->delivery_fee, $order->currency)
+                    . ($order->payment_status === OrderPaymentStatus::CashDue ? ' · espèces à encaisser' : ' · déjà payée') . '. Le premier qui accepte la prend.',
+                $this->data($order, ['step' => 'available']),
+            ));
+    }
+
+    /** L'équipe AStore : tout si l'option est active, sinon seulement ce qui demande une action. */
+    private function admins(Order $order, string $type, string $title, string $body, bool $important = false): void
+    {
+        if (! $important && ! ($this->settings->all()['notifications']['admin_every_step'] ?? false)) {
+            return;
+        }
+
+        foreach ($this->adminUsers() as $admin) {
+            $this->notify($admin, $type, $title, $body, $this->data($order));
+        }
+    }
+
+    private ?\Illuminate\Support\Collection $adminCache = null;
+
+    private function adminUsers(): \Illuminate\Support\Collection
+    {
+        return $this->adminCache ??= User::adminsWho('orders.view');
+    }
+
+    private function data(Order $order, array $extra = []): array
+    {
+        return ['orderId' => $order->id, 'orderNumber' => $order->order_number] + $extra;
+    }
+
+    private function shop(Order $order): string
+    {
+        return $order->vendor?->vendorProfile?->business_name ?: ($order->vendor?->name ?? 'la boutique');
+    }
+
+    /** « 2× Riz 25 kg (Sac), 1× Huile et 3 autres articles » */
+    private function items(Order $order, int $max = 3): string
+    {
+        $items = $order->items;
+        $line  = $items->take($max)
+            ->map(fn ($i) => "{$i->quantity}× {$i->product_name}" . ($i->variant_label ? " ({$i->variant_label})" : ''))
+            ->implode(', ');
+        $more = $items->count() - $max;
+
+        return $line . ($more > 0 ? " et {$more} autre" . ($more > 1 ? 's articles' : ' article') : '');
+    }
+
+    private function place(Order $order): string
+    {
+        return trim(implode(', ', array_filter([$order->delivery_street, $order->delivery_district, $order->delivery_city])), ', ');
+    }
+
+    /** Ce que le client paie réellement (dans sa devise de paiement). */
+    private function due(Order $order): string
+    {
+        return $order->charge_amount !== null && $order->payment_currency
+            ? $this->money($order->charge_amount, $order->payment_currency)
+            : $this->money($order->total, $order->currency);
+    }
+
+    private function eta(Order $order): ?string
+    {
+        return $order->estimated_delivery_at?->timezone('Africa/Kinshasa')->format('H\hi');
+    }
+
+    /** « Patrick (moto, 0812345678) » */
+    private function driverLine(User $driver): string
+    {
+        $vehicle = $driver->driverProfile?->vehicle_type?->value;
+        $extra   = array_filter([$vehicle, $driver->phone]);
+
+        return $driver->name . ($extra ? ' (' . implode(', ', $extra) . ')' : '');
+    }
+
+    private function cancelledBy(Order $order, ?User $actor): string
+    {
+        return match (true) {
+            $actor === null                    => $order->payment_status === OrderPaymentStatus::Unpaid ? 'faute de paiement dans le délai' : 'automatiquement',
+            $actor->id === $order->client_id   => 'par le client',
+            $actor->id === $order->vendor_id   => 'par le vendeur',
+            $actor->role === UserRole::Admin   => "par l'équipe AStore",
+            default                            => 'par le livreur',
+        };
+    }
+
+    private function refundLine(Order $order): string
+    {
+        return match ($order->fresh()?->payment_status ?? $order->payment_status) {
+            OrderPaymentStatus::Paid, OrderPaymentStatus::Refunded => "Vous êtes remboursé de {$this->due($order)} sur votre mobile money.",
+            OrderPaymentStatus::CashDue => "Vous n'avez rien à payer.",
+            default => "Aucun montant n'a été prélevé.",
+        };
     }
 
     public function payoutFinished(Payout $payout): void
@@ -222,7 +547,7 @@ class Notifier
         }
 
         if ($refund && $payout->status === PayoutStatus::Failed) {
-            foreach (User::where('role', UserRole::Admin->value)->where('is_active', true)->get() as $admin) {
+            foreach (User::adminsWho('finance.manage') as $admin) {
                 $this->notify(
                     $admin, 'refund.failed', 'Remboursement échoué',
                     "Le remboursement de {$amount} a échoué : relancez-le depuis l'espace finances.",
@@ -255,7 +580,7 @@ class Notifier
 
     public function ratingAlert(User $user): void
     {
-        foreach (User::where('role', UserRole::Admin->value)->where('is_active', true)->get() as $admin) {
+        foreach (User::adminsWho('reviews.manage') as $admin) {
             $this->notify(
                 $admin, 'rating.alert', 'Note basse',
                 "{$user->name} ({$user->role->value}) a une moyenne de {$user->rating_average}/5 sur {$user->rating_count} notes.",

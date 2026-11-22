@@ -147,7 +147,9 @@ class PaymentService
                 $checkout->client,
                 'payment.confirmed',
                 'Paiement confirmé',
-                'Votre paiement a bien été reçu : le vendeur prépare votre commande.',
+                'Nous avons bien reçu ' . number_format((float) $payment->amount, $payment->currency === \App\Enums\Currency::Cdf ? 0 : 2, ',', ' ')
+                    . ($payment->currency === \App\Enums\Currency::Cdf ? ' FC' : ' USD')
+                    . '. Votre commande est envoyée au vendeur : nous vous prévenons dès qu\'il l\'accepte.',
                 ['checkoutId' => $checkout->id]
             );
 
@@ -164,6 +166,49 @@ class PaymentService
 
             return $payment;
         });
+    }
+
+    /**
+     * Demande au fournisseur le vrai statut d'un paiement et l'applique (rappel reçu ou rapprochement).
+     * Un rappel n'est jamais cru sur parole : seul le statut lu chez le fournisseur compte.
+     */
+    public function syncWithGateway(Payment $payment): ?Payment
+    {
+        $check = $this->gateway->checkPayment($payment);
+
+        if (! $check || $check['status'] === 'pending') {
+            return null;
+        }
+
+        return $this->applyResult(
+            $payment->id,
+            $check['status'],
+            $check['amount'],
+            $check['currency'],
+            $check['payload'] + ['reason' => $check['reason']],
+        );
+    }
+
+    /** Paiements encore « en attente » depuis quelques minutes, ou expirés depuis peu (succès tardif possible). */
+    public function reconcile(): int
+    {
+        $count = 0;
+
+        Payment::where('provider', $this->gateway->name())
+            ->where(fn ($q) => $q
+                ->where(fn ($q) => $q->where('status', PaymentStatus::Pending->value)->where('created_at', '<=', now()->subMinutes(2)))
+                ->orWhere(fn ($q) => $q->where('status', PaymentStatus::Expired->value)->where('completed_at', '>=', now()->subHours(2))))
+            ->orderBy('created_at')->limit(100)->get()
+            ->each(function (Payment $payment) use (&$count) {
+                $before = $payment->status;
+                $after  = $this->syncWithGateway($payment)?->status;
+                // Un paiement expiré que le fournisseur confirme échoué : rien à signaler
+                if ($after && $after !== $before) {
+                    $count++;
+                }
+            });
+
+        return $count;
     }
 
     /** Annule les paniers dont le délai de paiement est écoulé : commandes annulées, stock remis. */

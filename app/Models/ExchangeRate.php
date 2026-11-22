@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ExchangeRate extends Model
 {
-    protected $fillable = ['rate', 'set_by'];
+    protected $fillable = ['rate', 'set_by', 'source'];
 
     protected function casts(): array
     {

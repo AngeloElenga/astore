@@ -19,11 +19,16 @@ class PromoCodeService
     {
         $fail = fn (string $msg) => ValidationException::withMessages(['promo_code' => [$msg]]);
 
-        if (! ($settings['features']['promo_codes'] ?? false)) {
+        $promo = PromoCode::where('code', Str::upper(trim($input)))->lockForUpdate()->first();
+
+        // Bon personnel (parrainage) : seulement pour son titulaire, sous l'interrupteur « Parrainage »
+        if ($promo?->isPersonal()) {
+            if (! ($settings['features']['referral'] ?? false) || (int) $promo->user_id !== (int) $client->id) {
+                throw $fail('Ce code promo n’existe pas ou n’est plus actif.');
+            }
+        } elseif (! ($settings['features']['promo_codes'] ?? false)) {
             throw $fail("Les codes promo ne sont pas encore disponibles.");
         }
-
-        $promo = PromoCode::where('code', Str::upper(trim($input)))->lockForUpdate()->first();
 
         if (! $promo || ! $promo->is_active) {
             throw $fail('Ce code promo n’existe pas ou n’est plus actif.');
@@ -43,8 +48,12 @@ class PromoCodeService
         if ($uses(Order::where('promo_code_id', $promo->id)->where('client_id', $client->id)) >= $promo->max_uses_per_client) {
             throw $fail('Vous avez déjà utilisé ce code.');
         }
+        // « Première commande » : vérifiée sur le compte ET sur le numéro de téléphone (pas de nouveau compte pour réutiliser le code)
         if ($promo->first_order_only
-            && Order::where('client_id', $client->id)->where('status', '!=', OrderStatus::Annulee->value)->exists()) {
+            && Order::where('status', '!=', OrderStatus::Annulee->value)
+                ->where(fn ($q) => $q->where('client_id', $client->id)
+                    ->when($client->phone, fn ($w) => $w->orWhereHas('client', fn ($c) => $c->where('phone', $client->phone))))
+                ->exists()) {
             throw $fail('Ce code est réservé à une première commande.');
         }
 
@@ -57,6 +66,19 @@ class PromoCodeService
      */
     public function apply(PromoCode $promo, Collection $drafts): Collection
     {
+        // Bon qui existe dans les deux devises : il prend celle de la plus grosse partie du panier
+        if ($promo->amounts) {
+            $rate     = (float) ($this->fx->current()?->rate ?? 2800);
+            $currency = $drafts->groupBy(fn (array $d) => $d['currency']->value ?? $d['currency'])
+                ->map(fn ($group, $cur) => $group->sum('subtotal') / ($cur === 'CDF' ? max($rate, 1) : 1))   // comparé en dollars
+                ->sortDesc()->keys()->first();
+            if ($currency && (float) ($promo->amounts[$currency] ?? 0) > 0) {
+                $promo->currency     = $currency;
+                $promo->value        = (float) $promo->amounts[$currency];
+                $promo->min_subtotal = (float) ($promo->min_amounts[$currency] ?? 0);
+            }
+        }
+
         $eligible = $drafts->filter(fn (array $d) => $d['currency'] === $promo->currency
             && ($promo->isPlatform() || (int) $d['vendorId'] === (int) $promo->vendor_id));
 

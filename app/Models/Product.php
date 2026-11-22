@@ -16,7 +16,8 @@ class Product extends Model
     protected $fillable = [
         'category_id', 'name', 'description',
         'price', 'currency', 'stock', 'is_active',
-        'sale_price', 'sale_starts_at', 'sale_ends_at', 'specs',
+        'sale_price', 'sale_starts_at', 'sale_ends_at', 'specs', 'search_keywords',
+        'negotiable', 'auto_accept_price',
     ];
 
     protected function casts(): array
@@ -26,6 +27,8 @@ class Product extends Model
             'currency'  => Currency::class,
             'stock'     => 'integer',
             'is_active' => 'boolean',
+            'negotiable' => 'boolean',
+            'auto_accept_price' => 'decimal:2',
             'blocked_at' => 'datetime',
             'specs'          => 'array',
             'sale_price'     => 'decimal:2',

@@ -24,7 +24,7 @@ class StartPaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'operator' => ['required', Rule::enum(MobileOperator::class)],
+            'operator' => ['required', Rule::enum(MobileOperator::class), Rule::in(app(\App\Payments\PaymentGateway::class)->operators())],
             'phone'    => ['required', 'regex:/^243[0-9]{9}$/'],
         ];
     }

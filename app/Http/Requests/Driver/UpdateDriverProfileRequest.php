@@ -17,7 +17,7 @@ class UpdateDriverProfileRequest extends FormRequest
 
     public function rules(): array
     {
-        $profile  = $this->user()?->driverProfile;
+        $profile  = $this->user() ? \App\Models\DriverProfile::where('user_id', $this->user()->id)->first() : null;
         $locked   = (bool) $profile?->is_validated;                 // validé : l'identité ne change plus
         $hasPhoto = filled($profile?->id_document_photo);
 
@@ -26,7 +26,7 @@ class UpdateDriverProfileRequest extends FormRequest
 
         return [
             'vehicle_type'  => ['required', Rule::enum(VehicleType::class)],
-            'license_plate' => ['nullable', 'required_if:vehicle_type,moto,car', 'string', 'max:20'],
+            'license_plate' => ['nullable', 'required_if:vehicle_type,moto,voiture,camionnette', 'string', 'max:20'],
 
             'id_document_type'   => $identity(['required', Rule::in(['carte_electeur', 'passeport', 'permis_conduire'])]),
             'id_document_number' => $identity(['required', 'string', 'max:50']),

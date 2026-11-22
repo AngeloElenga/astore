@@ -26,7 +26,7 @@ class PushService
 
         $data = array_merge(
             array_filter((array) $notification->data, 'is_scalar'),
-            ['type' => $notification->type, 'notificationId' => $notification->id],
+            ['type' => $notification->type, 'notificationId' => $notification->id, 'url' => $this->link($user, $notification)],
         );
 
         // Envoi une fois l'enregistrement validé, pour ne jamais annoncer une action annulée
@@ -41,5 +41,42 @@ class PushService
                 }
             }
         });
+    }
+
+    /** Page à ouvrir au toucher de la notification (mêmes règles que le site). */
+    public function link(User $user, UserNotification $n): string
+    {
+        $data  = (array) $n->data;
+        $role  = $user->role->value;
+        $type  = $n->type;
+        $order = $data['orderId'] ?? null;
+
+        return match (true) {
+            str_starts_with($type, 'contact.')                     => '/admin/messages',
+            $type === 'product.ai_flag'                            => '/admin/catalogue',
+            str_starts_with($type, 'fx.')                          => '/admin/parametres',
+            $type === 'system.backup_failed'                       => '/admin/systeme',
+            $type === 'chat.reported'                              => '/admin/discussions?c=' . ($data['conversationId'] ?? ''),
+            $type === 'chat.message' => match ($role) {
+                'admin'   => '/admin/discussions?c=' . ($data['conversationId'] ?? ''),
+                'vendeur' => '/vendeur/messages?c=' . ($data['conversationId'] ?? ''),
+                default   => '/compte/messages?c=' . ($data['conversationId'] ?? ''),
+            },
+            $type === 'review.new' && $role === 'vendeur'          => '/vendeur/avis',
+            str_starts_with($type, 'offer.') => $role === 'vendeur' ? '/vendeur/offres' : '/compte/offres',
+            str_starts_with($type, 'claim.') && $role === 'admin'  => '/admin/reclamations',
+            str_starts_with($type, 'claim.') && $role === 'vendeur' => '/vendeur/reclamations',
+            $role === 'livreur' && $type === 'order.available'     => '/livreur/livraisons',
+            $role === 'livreur' && ($type === 'delivery.done' || str_starts_with($type, 'cash.')) => '/livreur/revenus',
+            $order !== null => match ($role) {
+                'client'  => "/suivi/{$order}",
+                'vendeur' => "/vendeur/commandes/{$order}",
+                'livreur' => '/livreur/en-cours',
+                default   => "/admin/commandes/{$order}",
+            },
+            isset($data['productId']) => $role === 'vendeur' ? '/vendeur/produits' : "/produits/{$data['productId']}",
+            isset($data['payoutId'])  => $role === 'client' ? '/compte/commandes' : "/{$role}",
+            default => '/notifications',
+        };
     }
 }

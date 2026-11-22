@@ -56,6 +56,7 @@ class CheckoutService
                 'product_id' => (int) $i['product_id'],
                 'variant_id' => isset($i['variant_id']) ? (int) $i['variant_id'] : null,
                 'quantity'   => (int) $i['quantity'],
+                'offer_id'   => isset($i['offer_id']) ? (int) $i['offer_id'] : null,
             ]);
 
             $products = Product::query()
@@ -73,6 +74,7 @@ class CheckoutService
                 ->keyBy('id');
 
             $lines = $this->assertAvailable($wanted, $products, $variants);
+            $lines = $this->applyOffers($lines, $wanted, $client);
 
             $distances = $this->distancesByVendor($products, $address, $settings['delivery']);
 
@@ -245,7 +247,7 @@ class CheckoutService
             'delivery_district'    => $address->district,
             'delivery_city'        => $address->city,
             'delivery_postal_code' => $address->postal_code,
-            'delivery_country'     => $address->country,
+            'delivery_country'     => $address->country ?? 'RDC',
             'delivery_latitude'    => $address->latitude,
             'delivery_longitude'   => $address->longitude,
             'distance_km'          => $d['km'],
@@ -273,6 +275,7 @@ class CheckoutService
                 'product_name'  => $product->name,
                 'variant_label' => $variant?->label(),
                 'unit_price'    => $line['unit'],
+                'price_offer_id' => ($line['offer'] ?? null)?->id,
                 'quantity'      => $quantity,
                 'total'         => $this->money($this->cents($line['unit']) * $quantity),
             ]);
@@ -350,6 +353,8 @@ class CheckoutService
         } elseif (Order::where('client_id', $client->id)->where('status', OrderStatus::Livree->value)->count()
                   < (int) $cash['min_completed_orders']) {
             $error = 'Le paiement en espèces est réservé aux clients ayant déjà reçu une commande.';
+        } elseif ((int) $client->failed_deliveries >= max(1, (int) ($cash['max_failed_deliveries'] ?? 2))) {
+            $error = 'Le paiement en espèces n’est plus disponible sur votre compte après plusieurs livraisons non réceptionnées : payez par mobile money.';
         } elseif ($drafts->contains(fn (array $d) => $d['chargeP'] > $this->cents($max))) {
             $error = "Le paiement en espèces est limité à {$max} {$payIn->value} par commande.";
         }
@@ -364,6 +369,56 @@ class CheckoutService
      *
      * @return Collection<int, array{product: Product, variant: ?ProductVariant, quantity: int, unit: string}>
      */
+    /**
+     * Prix négociés : une ligne avec offer_id prend le prix convenu (s'il est encore valable,
+     * au nom de ce client, pour ce produit et cette option, et dans la quantité convenue).
+     */
+    private function applyOffers(Collection $lines, Collection $wanted, User $client): Collection
+    {
+        $ids = $wanted->pluck('offer_id')->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return $lines;
+        }
+
+        $offers = \App\Models\PriceOffer::whereIn('id', $ids)->where('client_id', $client->id)->lockForUpdate()->get()->keyBy('id');
+        $errors = [];
+
+        $lines = $lines->values()->map(function (array $line, int $i) use ($wanted, $offers, &$errors) {
+            $offerId = $wanted->values()[$i]['offer_id'] ?? null;
+            if (! $offerId) {
+                return $line + ['offer' => null];
+            }
+
+            $offer = $offers->get($offerId);
+            $name  = $line['product']->name;
+
+            if (! $offer || ! $offer->usable()
+                || (int) $offer->product_id !== (int) $line['product']->id
+                || (int) ($offer->variant_id ?? 0) !== (int) ($line['variant']?->id ?? 0)) {
+                $errors[] = "Le prix négocié pour « {$name} » n'est plus valable : retirez l'article et rajoutez-le au prix affiché.";
+
+                return $line + ['offer' => null];
+            }
+            if ($line['quantity'] > $offer->quantity) {
+                $errors[] = "Le prix négocié pour « {$name} » vaut pour {$offer->quantity} article(s) au maximum.";
+
+                return $line + ['offer' => null];
+            }
+
+            // Si le prix affiché est devenu plus bas (promotion), le client garde le meilleur des deux
+            $line['unit']  = (string) min((float) $offer->agreed_price, (float) $line['unit']);
+            $line['offer'] = $offer;
+
+            return $line;
+        });
+
+        if ($errors) {
+            throw ValidationException::withMessages(['items' => $errors]);
+        }
+
+        return $lines;
+    }
+
     private function assertAvailable(Collection $wanted, Collection $products, Collection $variants): Collection
     {
         $errors = [];

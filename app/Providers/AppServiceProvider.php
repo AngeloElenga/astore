@@ -32,7 +32,8 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return match ($name) {
-                'fake'  => new FakeGateway(),
+                'fake'    => new FakeGateway(),
+                'pawapay' => new \App\Payments\PawaPayGateway(),
                 default => throw new \RuntimeException("Passerelle de paiement inconnue : {$name}"),
             };
         });
@@ -67,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
 
         return match ($driver) {
             'fake'  => new FakeSmsGateway(),
+            'twilio' => new \App\Sms\TwilioSmsGateway(),
             default => throw new \RuntimeException("Fournisseur SMS inconnu : {$driver}"),
         };
 });
@@ -83,5 +85,20 @@ class AppServiceProvider extends ServiceProvider
             Http::globalOptions(['verify' => $path]);
         }
         JsonResource::withoutWrapping();
+
+        // Limite générale de l'API : par compte ; sans compte, par adresse IP (plus large : en RDC,
+        // beaucoup d'abonnés mobiles partagent la même adresse IP de l'opérateur)
+        \Illuminate\Support\Facades\RateLimiter::for('api', function (\Illuminate\Http\Request $request) {
+            $user = $request->user('sanctum');
+
+            // Appels du serveur Next.js lui-même (rendu des pages, sans visiteur identifiable) : pas de limite
+            if (! $request->headers->has('X-Forwarded-For') && in_array($request->ip(), ['127.0.0.1', '::1'], true)) {
+                return \Illuminate\Cache\RateLimiting\Limit::none();
+            }
+
+            return $user
+                ? \Illuminate\Cache\RateLimiting\Limit::perMinute((int) config('astore.security.api_per_minute', 240))->by('u' . $user->id)
+                : \Illuminate\Cache\RateLimiting\Limit::perMinute((int) config('astore.security.api_guest_per_minute', 600))->by('ip' . $request->ip());
+        });
     }
 }

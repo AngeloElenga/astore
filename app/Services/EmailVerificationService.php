@@ -20,6 +20,7 @@ class EmailVerificationService
 
     public function send(User $user): void
     {
+        abort_if(! $user->email, 422, 'Ajoutez d’abord une adresse email dans vos paramètres.');
         abort_if($user->email_verified_at !== null, 409, 'Cette adresse email est déjà vérifiée.');
 
         $limits = [["mail:wait:{$user->id}", 1, 60], ["mail:user:{$user->id}", 5, 3600]];

@@ -164,6 +164,19 @@ class RatingService
         foreach ($products as $item) {
             if ($product = Product::withTrashed()->find($item['product_id'])) {
                 $this->refreshProduct($product);
+
+                // La boutique est prévenue de chaque avis (et peut y répondre)
+                if ($product->vendor) {
+                    $this->notifier->notify(
+                        $product->vendor,
+                        'review.new',
+                        "Nouvel avis : {$item['score']}/5",
+                        '« ' . \Illuminate\Support\Str::limit($product->name, 40) . ' »'
+                            . (! empty($item['comment']) ? ' — ' . \Illuminate\Support\Str::limit($item['comment'], 90) : '')
+                            . ((app(\App\Services\PlatformSettings::class)->all()['features']['review_replies'] ?? true) ? ' Vous pouvez y répondre.' : ''),
+                        ['reviewProductId' => $product->id],
+                    );
+                }
             }
         }
     }

@@ -26,6 +26,18 @@ class ImageService
         ];
     }
 
+    /** Photo jointe à un avis : grande image + miniature, métadonnées retirées. @return array{path: string, thumb: string} */
+    public function storeReviewPhoto(UploadedFile $file, int $reviewId): array
+    {
+        $manager = new ImageManager(new Driver());
+        $base    = "reviews/{$reviewId}/" . Str::random(24);
+
+        return [
+            'path'  => $this->save($manager->read($file->getRealPath())->scaleDown(self::LARGE, self::LARGE), $base),
+            'thumb' => $this->save($manager->read($file->getRealPath())->cover(240, 240), "{$base}_thumb"),
+        ];
+    }
+
     /** Photo privée (preuve de livraison) : stockée hors de l'accès public. */
     public function storePrivate(UploadedFile $file, string $dir): string
     {

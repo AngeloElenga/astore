@@ -61,7 +61,8 @@ class DeliveryService
             )))
             ->filter(fn (Order $order) => $order->pickup_distance_km <= $delivery['driver_radius_km'])
             ->sortBy('pickup_distance_km')
-            ->filter(fn (Order $order) => $trusted || ! $this->isHighValue($order, $driverRules))
+            // Plutôt que de cacher une commande inaccessible, on dit pourquoi elle l'est
+            ->each(fn (Order $order) => $order->setAttribute('locked_reason', $this->lockedReason($driver, $order, $trusted, $driverRules)))
             ->values();
     }
 
@@ -120,6 +121,7 @@ class DeliveryService
             ]);
 
             $this->notifier->driverAssigned($order, $driver);
+            \App\Support\Realtime::send(new \App\Events\OrderTaken($order->id));
 
             return $delivery;
         });
@@ -140,8 +142,6 @@ class DeliveryService
 
             $order = $this->workflow->transition($delivery->order, OrderStatus::EnLivraison, $driver, 'startDelivery');
 
-            $this->notifier->driverOnTheWay($order, $driver);
-
             $route = $this->routing->estimate(
                 $order->pickup_latitude, $order->pickup_longitude,
                 $order->delivery_latitude, $order->delivery_longitude,
@@ -161,11 +161,12 @@ class DeliveryService
                 'last_eta_longitude' => $order->pickup_longitude,
             ]);
 
+            // Le client est prévenu une fois l'heure d'arrivée connue
+            $this->notifier->driverOnTheWay($order, $driver);
+
             if ($route->level === 'red') {
                 $this->notifier->trafficDelay($order, $route->minutes);
             }
-
-            $delivery->update(['status' => DeliveryStatus::EnCours, 'started_at' => now()]);
 
             return $delivery;
         });
@@ -186,15 +187,33 @@ class DeliveryService
     }
 
     /** Le livreur confirme la remise, avec le code donné par le client. */
-    public function confirm(User $driver, Delivery $delivery, string $code): Delivery
+    public function confirm(User $driver, Delivery $delivery, string $code, ?float $lat = null, ?float $lng = null): Delivery
     {
-        return DB::transaction(function () use ($driver, $delivery, $code) {
+        return DB::transaction(function () use ($driver, $delivery, $code, $lat, $lng) {
             $delivery = $this->lockDelivery($delivery, [DeliveryStatus::EnCours, DeliveryStatus::Arrivee]);
 
             if ($this->settings->all()['delivery']['proof_photo_required'] && ! $delivery->proof_photo_path) {
                 throw ValidationException::withMessages(['photo' => ['Prenez une photo de la remise avant de confirmer.']]);
             }
             $order = $delivery->order;
+
+            // Anti-fraude : le livreur doit être chez le client. Trop loin (ou sans position) : photo obligatoire, et l'équipe est prévenue
+            $flagged = false;
+            $meters  = null;
+            if (($this->settings->all()['features']['handover_geofence'] ?? false) && $order->delivery_latitude !== null) {
+                $radius = (int) $this->settings->all()['delivery']['handover_radius_m'];
+                if ($lat !== null && $lng !== null) {
+                    $meters = (int) round($this->distance->km($lat, $lng, $order->delivery_latitude, $order->delivery_longitude) * 1000);
+                }
+                if ($meters === null || $meters > $radius) {
+                    if (! $delivery->proof_photo_path) {
+                        throw ValidationException::withMessages(['code' => [$meters === null
+                            ? 'Activez votre position, ou prenez une photo de la remise, pour terminer.'
+                            : "Vous êtes à {$meters} m de l'adresse du client : rapprochez-vous, ou prenez une photo de la remise."]]);
+                    }
+                    $flagged = true;
+                }
+            }
 
             if (! hash_equals((string) $order->delivery_code, $code)) {
                 throw ValidationException::withMessages([
@@ -205,21 +224,46 @@ class DeliveryService
             $this->workflow->transition($order, OrderStatus::Livree, $driver, 'completeDelivery');
             $this->settlement->settle($order);   // répartit l'argent entre vendeur, livreur et plateforme
 
-            $delivery->update(['status' => DeliveryStatus::Confirmee, 'completed_at' => now()]);
+            $delivery->update([
+                'status'              => DeliveryStatus::Confirmee,
+                'completed_at'        => now(),
+                'handover_distance_m' => $meters,
+                'handover_flagged'    => $flagged,
+            ]);
+
+            if ($flagged) {
+                foreach (User::adminsWho('orders.manage') as $admin) {
+                    $this->notifier->notify($admin, 'delivery.flagged', "Remise à vérifier : {$order->order_number}",
+                        "{$driver->name} a terminé la livraison " . ($meters === null ? 'sans position' : "à {$meters} m de l'adresse") . ' (photo de remise fournie).',
+                        ['orderId' => $order->id]);
+                }
+            }
 
             return $delivery;
         });
     }
 
     /** Le livreur se désiste avant d'avoir récupéré le colis : la commande retourne dans la liste. */
-    public function release(Delivery $delivery): void
+    public function release(Delivery $delivery, bool $byAdmin = false): void
     {
-        DB::transaction(function () use ($delivery) {
+        DB::transaction(function () use ($delivery, $byAdmin) {
             $delivery = $this->lockDelivery($delivery, [DeliveryStatus::Acceptee]);
 
             Order::whereKey($delivery->order_id)->update(['driver_id' => null]);
 
+            $driver = $delivery->driver;
             $delivery->delete();
+
+            $order = Order::find($delivery->order_id);
+            if ($order && $driver) {
+                $this->notifier->driverReleased($order, $driver, $byAdmin);
+            }
+
+            // La commande réapparaît chez les livreurs, et le suivi du client se met à jour
+            if ($order) {
+                \App\Support\Realtime::send(new \App\Events\OrderUpdated($order));
+                \App\Support\Realtime::send(new \App\Events\OrderReadyForDrivers($order));
+            }
         });
     }
 
@@ -233,6 +277,32 @@ class DeliveryService
         }
 
         return $locked;
+    }
+
+    /** Pourquoi ce livreur ne peut pas prendre cette commande (null : il peut). */
+    private function lockedReason(User $driver, Order $order, bool $trusted, array $rules): ?string
+    {
+        if (! $trusted && $this->isHighValue($order, $rules)) {
+            $done = $this->confirmedCount($driver);
+            return "Grosse commande : réservée aux livreurs confirmés ({$done}/{$rules['trusted_after']} livraisons réussies).";
+        }
+
+        if ($order->payment_status === OrderPaymentStatus::CashDue) {
+            $cap      = (int) round(((float) $this->settings->all()['cash']['driver_max_holding'][$order->currency->value]) * 100);
+            $owed     = $this->ledger->balance(LedgerAccount::DriverCash, $driver->id, $order->currency);
+            $incoming = (int) round(((float) $order->charge_amount - (float) $order->delivery_fee) * 100);
+
+            if ($owed + $incoming > $cap) {
+                return "Paiement en espèces : vous dépasseriez votre plafond d'espèces. Reversez d'abord ce que vous détenez.";
+            }
+        }
+
+        return null;
+    }
+
+    public function confirmedCount(User $driver): int
+    {
+        return Delivery::where('driver_id', $driver->id)->where('status', DeliveryStatus::Confirmee->value)->count();
     }
 
     private function isTrusted(User $driver, array $rules): bool

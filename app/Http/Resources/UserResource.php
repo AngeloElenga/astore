@@ -32,6 +32,24 @@ class UserResource extends JsonResource
             'driverProfile' => $this->whenLoaded('driverProfile', fn () => $this->driverProfile ? new DriverProfileResource($this->driverProfile) : null),
             'whatsappOptIn' => $this->whatsapp_opt_in_at !== null,
             'phoneVerified' => $this->phone_verified_at !== null,
+            'hasPassword'   => ! $this->passwordless,   // compte express : mot de passe à créer
+            'displayCurrency' => $this->display_currency,
+            // Équipe admin : ce que cette personne peut faire (l'interface masque le reste)
+            'isSuperAdmin'      => $this->when($this->isAdmin(), fn () => $this->isSuperAdmin()),
+            'adminTitle'        => $this->when($this->isAdmin(), fn () => $this->admin_title ?? ($this->is_super_admin ? 'Super Admin' : null)),
+            'adminPermissions'  => $this->when($this->isAdmin(), fn () => $this->effectiveAdminPermissions()),
+            // Employé d'une boutique : laquelle, et ce qu'il peut y faire
+            'staffOf' => $this->when($this->role === \App\Enums\UserRole::Client, function () {
+                $staff = \App\Models\VendorStaff::activeFor($this->resource);
+
+                return $staff ? [
+                    'vendorId'     => $staff->vendor_id,
+                    'businessName' => $staff->vendor?->vendorProfile?->business_name ?? $staff->vendor?->name,
+                    'role'         => $staff->role,
+                    'roleLabel'    => \App\Models\VendorStaff::ROLES[$staff->role]['label'] ?? $staff->role,
+                    'areas'        => $staff->areas(),
+                ] : null;
+            }),
             'emailVerified' => $this->email_verified_at !== null,
             'legalPending' => $this->when(
                 ! $request->user() || $request->user()->id === $this->id,   // inscription, connexion, ou sa propre fiche

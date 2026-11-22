@@ -14,6 +14,75 @@ use Illuminate\Support\Str;
 
 class VendorPublicController extends Controller
 {
+    /** Toutes les boutiques validées : recherche, quartier, catégorie, tri (« près de moi » avec la position). */
+    public function index(\Illuminate\Http\Request $request)
+    {
+        $f = $request->validate([
+            'search'   => ['nullable', 'string', 'max:80'],
+            'district' => ['nullable', 'string', 'max:80'],
+            'category' => ['nullable', 'integer'],
+            'sort'     => ['nullable', 'in:popular,rating,newest,name,nearest'],
+            'lat'      => ['nullable', 'required_if:sort,nearest', 'numeric', 'between:-90,90'],
+            'lng'      => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
+        ]);
+
+        $query = User::query()
+            ->where('role', UserRole::Vendeur->value)
+            ->where('is_active', true)
+            ->whereHas('vendorProfile', fn ($q) => $q->where('is_validated', true))
+            ->whereHas('products', fn ($q) => $q->purchasable())   // seulement les boutiques qui ont quelque chose à vendre
+            ->with('vendorProfile')
+            ->withCount(['products as products_count' => fn ($q) => $q->purchasable()])
+            ->when($f['search'] ?? null, fn ($q, $s) => $q->whereHas('vendorProfile', fn ($p) => $p
+                ->where('business_name', 'like', '%' . addcslashes($s, '%_\\') . '%')
+                ->orWhere('slogan', 'like', '%' . addcslashes($s, '%_\\') . '%')))
+            ->when($f['district'] ?? null, fn ($q, $d) => $q->whereHas('vendorProfile', fn ($p) => $p->where('district', $d)))
+            ->when($f['category'] ?? null, fn ($q, $c) => $q->whereHas('products', fn ($p) => $p->purchasable()->where('products.category_id', $c)));
+
+        match ($f['sort'] ?? 'popular') {
+            'rating'  => $query->orderByRaw('rating_average IS NULL')->orderByDesc('rating_average')->orderByDesc('rating_count'),
+            'newest'  => $query->latest('users.id'),
+            'name'    => $query->orderBy(\App\Models\VendorProfile::select('business_name')->whereColumn('vendor_profiles.user_id', 'users.id')->limit(1)),
+            'nearest' => $query->join('vendor_profiles as vp', 'vp.user_id', '=', 'users.id')
+                ->orderByRaw('vp.latitude IS NULL')
+                ->orderByRaw('((vp.latitude - ?) * (vp.latitude - ?) + (vp.longitude - ?) * (vp.longitude - ?) * ?)', [
+                    (float) $f['lat'], (float) $f['lat'], (float) $f['lng'], (float) $f['lng'], cos(deg2rad((float) $f['lat'])) ** 2,
+                ]),
+            default   => $query->withCount(['vendorOrders as delivered_count' => fn ($o) => $o->where('status', \App\Enums\OrderStatus::Livree->value)])
+                ->orderByDesc('delivered_count')->orderByDesc('products_count'),
+        };
+
+        $page = $query->paginate(24)->withQueryString();
+
+        // Distance (à vol d'oiseau), calculée ici : le tri « près de moi » se fait sur la page
+        $distance = app(\App\Services\DistanceCalculator::class);
+        $items = $page->getCollection()->map(function (User $u) use ($f, $distance) {
+            $p = $u->vendorProfile;
+            return [
+                'id'            => $u->id,
+                'businessName'  => $p->business_name,
+                'slogan'        => $p->slogan,
+                'description'   => \Illuminate\Support\Str::limit((string) $p->business_description, 140),
+                'logo'          => $p->logoUrl(),
+                'banner'        => $p->bannerUrls()[0] ?? null,
+                'district'      => $p->district,
+                'city'          => $p->city,
+                'rating'        => ['average' => $u->rating_average !== null ? (float) $u->rating_average : null, 'count' => (int) $u->rating_count],
+                'productsCount' => (int) $u->products_count,
+                'isOpenNow'     => $p->isOpenNow(),
+                'isTemporarilyClosed' => (bool) $p->is_temporarily_closed,
+                'distanceKm'    => isset($f['lat']) && $p->latitude !== null
+                    ? round($distance->km((float) $f['lat'], (float) $f['lng'], $p->latitude, $p->longitude), 1) : null,
+            ];
+        });
+
+        return response()->json([
+            'data' => $items,
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
+            'districts' => \App\Models\VendorProfile::where('is_validated', true)->whereNotNull('district')->distinct()->orderBy('district')->pluck('district'),
+        ]);
+    }
+
     public function show(User $user)
     {
         $profile = $user->vendorProfile;

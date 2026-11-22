@@ -40,6 +40,10 @@ class AuthController extends Controller
             app(LegalService::class)->acceptAll($user, $request->ip());
         }
 
+        if ($user->role === UserRole::Client) {
+            app(\App\Services\ReferralService::class)->attach($user, $request->input('referral_code'));
+        }
+
         // Le code part tout de suite ; en cas d'échec, l'utilisateur pourra le redemander
         try {
             app(PhoneVerificationService::class)->send($user);

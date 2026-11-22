@@ -110,6 +110,104 @@ class StatsService
         ];
     }
 
+    /**
+     * Graphiques de ventes du vendeur : commandes LIVRÉES, une devise à la fois (jamais additionnées).
+     * $days : 7, 30, 90 ou 365 (par mois au-delà de 90 jours). Comparaison avec la période précédente.
+     */
+    public function vendorSales(User $vendor, int $days, Currency $currency): array
+    {
+        $end   = now()->endOfDay();
+        $start = today()->subDays($days - 1);
+        $prevStart = $start->copy()->subDays($days);
+        $monthly = $days > 90;
+
+        $delivered = fn ($from, $to) => Order::query()->toBase()
+            ->where('vendor_id', $vendor->id)
+            ->where('status', OrderStatus::Livree->value)
+            ->where('currency', $currency->value)
+            ->whereBetween('created_at', [$from, $to]);
+
+        // Une ligne par jour (le regroupement par mois se fait ici, pareil sur MySQL et SQLite)
+        $daily = $delivered($start, $end)
+            ->selectRaw('DATE(created_at) as day, COUNT(*) as orders, SUM(subtotal) as sales, SUM(commission_amount) as commissions')
+            ->groupBy('day')->get()->keyBy('day');
+
+        $series = [];
+        $cursor = $start->copy();
+        while ($cursor <= $end) {
+            $key = $monthly ? $cursor->format('Y-m') : $cursor->toDateString();
+            $row = $daily->get($cursor->toDateString());
+            $series[$key] ??= ['date' => $key, 'orders' => 0, 'sales' => 0.0, 'net' => 0.0];
+            if ($row) {
+                $series[$key]['orders'] += (int) $row->orders;
+                $series[$key]['sales']  += (float) $row->sales;
+                $series[$key]['net']    += (float) $row->sales - (float) $row->commissions;
+            }
+            $cursor->addDay();
+        }
+
+        $totals = function ($from, $to) use ($delivered) {
+            $row = $delivered($from, $to)->selectRaw('COUNT(*) as orders, SUM(subtotal) as sales, SUM(commission_amount) as commissions, COUNT(DISTINCT client_id) as clients')->first();
+            $orders = (int) ($row->orders ?? 0);
+            $sales  = (float) ($row->sales ?? 0);
+
+            return [
+                'orders'   => $orders,
+                'sales'    => round($sales, 2),
+                'net'      => round($sales - (float) ($row->commissions ?? 0), 2),
+                'average'  => $orders ? round($sales / $orders, 2) : 0,
+                'clients'  => (int) ($row->clients ?? 0),
+            ];
+        };
+
+        $items = fn () => OrderItem::query()->toBase()
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->where('orders.vendor_id', $vendor->id)
+            ->where('orders.status', OrderStatus::Livree->value)
+            ->where('orders.currency', $currency->value)
+            ->whereBetween('orders.created_at', [$start, $end]);
+
+        $topProducts = $items()
+            ->selectRaw('order_items.product_id, MAX(order_items.product_name) as name, SUM(order_items.quantity) as quantity, SUM(order_items.total) as sales')
+            ->groupBy('order_items.product_id')->orderByDesc('sales')->limit(10)->get()
+            ->map(fn ($r) => ['productId' => (int) $r->product_id, 'name' => $r->name, 'quantity' => (int) $r->quantity, 'sales' => round((float) $r->sales, 2)])->all();
+
+        $categories = $items()
+            ->join('products', 'products.id', '=', 'order_items.product_id')
+            ->join('categories', 'categories.id', '=', 'products.category_id')
+            ->selectRaw('categories.id as id, MAX(categories.name) as name, SUM(order_items.total) as sales')
+            ->groupBy('categories.id')->orderByDesc('sales')->limit(8)->get()
+            ->map(fn ($r) => ['id' => (int) $r->id, 'name' => $r->name, 'sales' => round((float) $r->sales, 2)])->all();
+
+        // Jours de la semaine les plus actifs (toutes commandes reçues, sauf annulées)
+        $weekdays = array_fill(0, 7, 0);
+        Order::query()->toBase()->where('vendor_id', $vendor->id)->where('status', '!=', OrderStatus::Annulee->value)
+            ->whereBetween('created_at', [$start, $end])
+            ->selectRaw('DATE(created_at) as day, COUNT(*) as n')->groupBy('day')->get()
+            ->each(function ($r) use (&$weekdays) {
+                $weekdays[\Carbon\Carbon::parse($r->day)->dayOfWeekIso - 1] += (int) $r->n;
+            });
+
+        // Clients fidèles : déjà venus avant la période ou plusieurs fois pendant
+        $clients = $delivered($start, $end)->selectRaw('client_id, COUNT(*) as n')->groupBy('client_id')->get();
+        $returning = $clients->filter(fn ($c) => $c->n > 1 || Order::where('vendor_id', $vendor->id)
+            ->where('client_id', $c->client_id)->where('status', OrderStatus::Livree->value)->where('created_at', '<', $start)->exists())->count();
+
+        return [
+            'days'        => $days,
+            'currency'    => $currency->value,
+            'granularity' => $monthly ? 'month' : 'day',
+            'series'      => array_values(array_map(fn ($p) => ['date' => $p['date'], 'orders' => $p['orders'], 'sales' => round($p['sales'], 2), 'net' => round($p['net'], 2)], $series)),
+            'totals'      => $totals($start, $end),
+            'previous'    => $totals($prevStart, $start->copy()->subSecond()),
+            'topProducts' => $topProducts,
+            'categories'  => $categories,
+            'weekdays'    => $weekdays,   // lundi → dimanche
+            'returningClients' => $returning,
+            'currencies'  => Order::where('vendor_id', $vendor->id)->where('status', OrderStatus::Livree->value)->distinct()->pluck('currency')->map(fn ($c) => $c instanceof Currency ? $c->value : $c)->values(),
+        ];
+    }
+
     public function driver(User $driver, ?CarbonInterface $from, ?CarbonInterface $to): array
     {
         $orders    = fn () => $this->scoped(Order::query()->where('driver_id', $driver->id), $from, $to);
@@ -231,6 +329,14 @@ class StatsService
             ->orderByDesc('total_sold')
             ->limit(5)
             ->get()
+            // Noms attendus par le tableau de bord (productId : clé unique de chaque ligne)
+            ->map(fn ($row) => [
+                'productId'  => (int) $row->product_id,
+                'name'       => $row->name,
+                'currency'   => $row->currency,
+                'quantity'   => (int) $row->total_sold,
+                'total_sold' => (string) $row->total_sold,
+            ])
             ->all();
     }
 

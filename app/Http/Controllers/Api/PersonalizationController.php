@@ -31,6 +31,16 @@ class PersonalizationController extends Controller
         return response()->json(['categoryIds' => $data['category_ids']]);
     }
 
+    /** Devise d'affichage des prix (null : la devise de chaque boutique). */
+    public function updateCurrency(Request $request)
+    {
+        $data = $request->validate(['currency' => ['nullable', Rule::enum(\App\Enums\Currency::class)]]);
+
+        $request->user()->forceFill(['display_currency' => $data['currency'] ?? null])->save();
+
+        return response()->json(['displayCurrency' => $data['currency'] ?? null]);
+    }
+
     /** Événements envoyés par le frontend (l'ajout au panier, qui ne passe pas par le serveur). */
     public function event(Request $request, EventRecorder $events)
     {

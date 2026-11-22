@@ -50,6 +50,37 @@ return [
     'sms' => [
         'driver' => env('SMS_DRIVER', 'fake'),
         'sender' => env('SMS_SENDER', 'AStore'),
+        'twilio' => [
+            'sid'               => env('TWILIO_SID'),
+            'token'             => env('TWILIO_TOKEN'),
+            'from'              => env('TWILIO_FROM'),
+            'messaging_service' => env('TWILIO_MESSAGING_SERVICE'),
+        ],
     ],
 
+
+    /*
+    | IA : Gemini (Google AI Studio, gratuit au départ) en principal, un second fournisseur en secours.
+    | Fournisseurs : gemini | groq | openai (tout service compatible OpenAI : OpenRouter, Mistral, OpenAI…)
+    */
+    'ai' => [
+        'provider' => env('AI_PROVIDER', 'gemini'),
+        'fallback' => env('AI_FALLBACK', 'groq'),
+        // Pour les demandes sans photo (recherche, modération du texte) : le plus rapide d'abord
+        'text_provider' => env('AI_TEXT_PROVIDER', 'groq'),
+        'gemini'   => [
+            'key'   => env('GEMINI_API_KEY'),
+            'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),   // « lite » : plus rapide, moins souvent saturé
+        ],
+        'groq'     => [
+            'key'   => env('GROQ_API_KEY'),
+            'model' => env('GROQ_MODEL', 'openai/gpt-oss-120b'),   // llama-3.3-70b a été retiré par Groq
+            'vision_model' => env('GROQ_VISION_MODEL'),
+        ],
+        'openai'   => [
+            'key'      => env('AI_API_KEY'),
+            'base_url' => env('AI_BASE_URL', 'https://openrouter.ai/api/v1'),
+            'model'    => env('AI_MODEL'),
+        ],
+    ],
 ];

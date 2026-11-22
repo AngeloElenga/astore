@@ -20,6 +20,8 @@ class FcmPushGateway implements PushGateway
                     'notification' => ['title' => $title, 'body' => $body],
                     'data'         => array_map('strval', $data),    // Firebase n'accepte que du texte
                     'android'      => ['priority' => 'high'],
+                    // Navigateur / application installée : affichée par notre service worker, même onglet fermé
+                    'webpush'      => ['headers' => ['Urgency' => 'high', 'TTL' => '86400']],
                 ],
             ]);
 
@@ -35,6 +37,10 @@ class FcmPushGateway implements PushGateway
     private function credentials(): array
     {
         $path = (string) config('services.fcm.credentials');
+        // Chemin relatif (ex. storage/app/firebase.json) : à partir du dossier du projet
+        if ($path !== '' && ! preg_match('#^([A-Za-z]:[\\/]|/)#', $path)) {
+            $path = base_path($path);
+        }
 
         if (! is_file($path)) {
             throw new \RuntimeException('Fichier FIREBASE_CREDENTIALS introuvable.');

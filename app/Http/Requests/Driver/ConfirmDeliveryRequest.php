@@ -14,7 +14,10 @@ class ConfirmDeliveryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'code' => ['required', 'digits:4'],
+            'code'      => ['required', 'digits:4'],
+            // Position du livreur au moment de la remise (contrôle anti-fraude)
+            'latitude'  => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ];
     }
 }

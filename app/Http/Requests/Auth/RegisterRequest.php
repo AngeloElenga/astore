@@ -30,6 +30,7 @@ class RegisterRequest extends FormRequest
             'name'            => ['required', 'string', 'max:255'],
             'email'           => ['required', 'email:rfc', 'max:255', 'unique:users,email'],
             'phone'           => ['required', 'string', 'regex:/^\+?[0-9\s\-]{7,20}$/'],
+            'referral_code'   => ['nullable', 'string', 'max:12'],
             'accept_whatsapp' => ['nullable', 'boolean', 'accepted_if:role,vendeur,livreur'],
             'password'        => ['required', 'string', 'min:8', 'confirmed'],
             'role'            => ['nullable', Rule::in(UserRole::registrableValues())],

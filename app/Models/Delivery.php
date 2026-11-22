@@ -20,7 +20,9 @@ class Delivery extends Model
             'started_at'   => 'datetime',
             'arrived_at'   => 'datetime',
             'completed_at' => 'datetime',
-            'hasProofPhoto' => $this->proof_photo_path !== null,
+            'failed_at'    => 'datetime',
+            'returned_at'  => 'datetime',
+            'handover_flagged' => 'boolean',
             'eta_updated_at' => 'datetime', 
             'last_eta_latitude' => 'float', 
             'last_eta_longitude' => 'float'

@@ -26,7 +26,8 @@ class DeliveryController extends Controller
     {
         $deliveries = $request->user()->driverDeliveries()
             ->with(self::RELATIONS)
-            ->when($request->boolean('active'), fn ($q) => $q->active())
+            // « En cours » comprend aussi les colis à rapporter à la boutique après une livraison ratée
+            ->when($request->boolean('active'), fn ($q) => $q->where(fn ($w) => $w->active()->orWhere('status', \App\Enums\DeliveryStatus::Retour->value)))
             ->latest()
             ->paginate(10);
 
@@ -58,7 +59,26 @@ class DeliveryController extends Controller
 
     public function confirm(ConfirmDeliveryRequest $request, Delivery $delivery, DeliveryService $service)
     {
-        $delivery = $service->confirm($request->user(), $delivery, $request->validated('code'));
+        $delivery = $service->confirm($request->user(), $delivery, $request->validated('code'),
+            $request->validated('latitude'), $request->validated('longitude'));
+
+        return new DeliveryResource($delivery->load(self::RELATIONS));
+    }
+
+    /** Livraison impossible (client absent, refus, mauvaise adresse) : le colis retourne à la boutique. */
+    public function fail(Request $request, Delivery $delivery, \App\Services\FailedDeliveryService $failures)
+    {
+        $this->authorize('update', $delivery);
+
+        $data = $request->validate([
+            'reason'    => ['required', \Illuminate\Validation\Rule::in(array_keys(\App\Services\FailedDeliveryService::REASONS))],
+            'note'      => ['nullable', 'string', 'max:300'],
+            'latitude'  => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+        ]);
+
+        $delivery = $failures->report($request->user(), $delivery, $data['reason'], $data['note'] ?? null,
+            isset($data['latitude']) ? (float) $data['latitude'] : null, isset($data['longitude']) ? (float) $data['longitude'] : null);
 
         return new DeliveryResource($delivery->load(self::RELATIONS));
     }

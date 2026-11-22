@@ -31,7 +31,7 @@ class EmailVerificationController extends Controller
     public function update(Request $request, EmailVerificationService $emails)
     {
         $user        = $request->user();
-        $hasPassword = ! SocialAccount::where('user_id', $user->id)->exists();
+        $hasPassword = $user->hasOwnPassword();
 
         $data = $request->validate([
             'email'            => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],

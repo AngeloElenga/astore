@@ -120,10 +120,51 @@ class PayoutService
         $this->finish($payout, $result);
     }
 
+    /**
+     * Résultat final annoncé par le fournisseur (rappel ou rapprochement) pour un envoi en cours.
+     * Le résultat vient TOUJOURS d'une vérification auprès du fournisseur, jamais du seul contenu d'un rappel.
+     */
+    public function applyGatewayResult(Payout $payout, array $check): void
+    {
+        if ($check['status'] === 'pending') {
+            return;
+        }
+
+        $this->finish($payout, [
+            'status'    => $check['status'],
+            'reference' => $payout->provider_reference ?? $payout->id,
+            'reason'    => $check['reason'] ?? 'declined',
+        ]);
+    }
+
+    /** Envois restés « en cours » : on demande leur vrai statut au fournisseur. */
+    public function reconcile(int $olderThanMinutes = 3): int
+    {
+        $count = 0;
+
+        Payout::where('status', PayoutStatus::Processing->value)
+            ->where('updated_at', '<=', now()->subMinutes($olderThanMinutes))
+            ->orderBy('updated_at')->limit(100)->get()
+            ->each(function (Payout $payout) use (&$count) {
+                $check = $this->gateway->checkPayout($payout);
+                if ($check && $check['status'] !== 'pending') {
+                    $this->applyGatewayResult($payout, $check);
+                    $count++;
+                }
+            });
+
+        return $count;
+    }
+
     private function finish(Payout $payout, array $result): void
     {
         DB::transaction(function () use ($payout, $result) {
             $payout = Payout::whereKey($payout->id)->lockForUpdate()->first();
+
+            // Idempotent : un rappel en double (ou après le rapprochement) ne refait rien
+            if (! $payout || $payout->status !== PayoutStatus::Processing) {
+                return;
+            }
 
             if ($result['status'] === 'succeeded') {
                 $payout->update([

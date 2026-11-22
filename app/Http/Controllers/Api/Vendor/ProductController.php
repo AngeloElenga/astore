@@ -46,7 +46,9 @@ class ProductController extends Controller
             return $product;
         });
 
-        return new ProductResource($product->fresh()->load(['category.attributeDefinitions', 'images', 'variants']));
+        return (new ProductResource($product->fresh()->load(['category.attributeDefinitions', 'images', 'variants'])))
+            ->response()
+            ->setStatusCode(201);
     }
 
     public function show(Product $product)
@@ -76,6 +78,10 @@ class ProductController extends Controller
         });
 
         $alerts->restocked($product->refresh(), $previous);
+
+        if (isset($data['name']) || isset($data['description'])) {
+            \App\Services\Ai\ProductModerator::queue($product);   // texte modifié : relu par l'IA (si activée)
+        }
 
         return new ProductResource($product->load(['category.attributeDefinitions', 'images', 'variants']));
     }

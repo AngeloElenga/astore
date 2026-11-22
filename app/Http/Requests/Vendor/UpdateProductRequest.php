@@ -19,10 +19,13 @@ class UpdateProductRequest extends FormRequest
             'category_id' => ['sometimes', 'integer', 'exists:categories,id'],
             'name'        => ['sometimes', 'string', 'max:255'],
             'description' => ['sometimes', 'string', 'max:5000'],
+            'search_keywords' => ['sometimes', 'nullable', 'string', 'max:300'],   // mots-clés de recherche (proposés par l'IA)
             'price'       => ['sometimes', 'numeric', 'min:0.01', 'max:9999999999'],
             'currency'    => ['sometimes', Rule::enum(Currency::class)],
             'stock'       => ['sometimes', 'integer', 'min:0', 'max:1000000'],
             'is_active'   => ['sometimes', 'boolean'],
+            'negotiable'        => ['sometimes', 'boolean'],
+            'auto_accept_price' => ['sometimes', 'nullable', 'numeric', 'min:0.01'],
             // Promotion : vider sale_price arrête la promotion
             'sale_price'     => ['sometimes', 'nullable', 'numeric', 'min:0.01'],
             'sale_starts_at' => ['sometimes', 'nullable', 'date'],

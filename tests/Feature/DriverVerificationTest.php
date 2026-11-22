@@ -121,7 +121,7 @@ class DriverVerificationTest extends TestCase
         $this->putJson('/api/driver/profile', array_merge($profile, ['license_plate' => 'KIN-999']))->assertSuccessful();
 
         // Une fois validé : l'identité est verrouillée, le véhicule reste modifiable
-        $driver->driverProfile->forceFill(['is_validated' => true])->save();
+        $driver->refresh()->driverProfile->forceFill(['is_validated' => true])->save();
 
         $this->putJson('/api/driver/profile', array_merge($profile, ['id_document_number' => 'B999']))->assertStatus(422);
         $this->putJson('/api/driver/profile', [

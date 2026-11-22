@@ -77,7 +77,7 @@ class PasswordResetService
         }
 
         DB::transaction(function () use ($user, $record, $password) {
-            $user->forceFill(['password' => $password])->save();
+            $user->forceFill(['password' => $password, 'passwordless' => false])->save();
             $user->tokens()->delete();
             $record->delete();
         });

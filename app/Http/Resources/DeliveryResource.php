@@ -20,6 +20,14 @@ class DeliveryResource extends JsonResource
             'arrivedAt'   => $this->arrived_at?->toIso8601String(),
             'completedAt' => $this->completed_at?->toIso8601String(),
             'hasProofPhoto' => $this->proof_photo_path !== null,
+            // Livraison ratée et contrôle de remise
+            'failureReason' => $this->failure_reason,
+            'failureLabel'  => $this->failure_reason ? (\App\Services\FailedDeliveryService::REASONS[$this->failure_reason]['label'] ?? $this->failure_reason) : null,
+            'failureNote'   => $this->failure_note,
+            'failedAt'      => $this->failed_at?->toIso8601String(),
+            'returnedAt'    => $this->returned_at?->toIso8601String(),
+            'handoverDistanceM' => $this->handover_distance_m,
+            'handoverFlagged'   => (bool) $this->handover_flagged,
             'pushEnabled' => (bool) $this->push_enabled,
 
             'driver' => $this->whenLoaded('driver', fn () => [

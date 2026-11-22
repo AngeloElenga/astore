@@ -20,10 +20,13 @@ class StoreProductRequest extends FormRequest
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'name'        => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:5000'],
+            'search_keywords' => ['sometimes', 'nullable', 'string', 'max:300'],   // mots-clés de recherche (proposés par l'IA)
             'price'       => ['required', 'numeric', 'min:0.01', 'max:9999999999'],
             'currency'    => ['required', Rule::enum(Currency::class)],
             'stock'       => ['required', 'integer', 'min:0', 'max:1000000'],
             'is_active'   => ['sometimes', 'boolean'],
+            'negotiable'        => ['sometimes', 'boolean'],
+            'auto_accept_price' => ['sometimes', 'nullable', 'numeric', 'min:0.01'],
             // Promotion (facultative) : prix promo inférieur au prix normal, sur une période
             'sale_price'     => ['nullable', 'numeric', 'min:0.01', 'lt:price'],
             'sale_starts_at' => ['nullable', 'date'],

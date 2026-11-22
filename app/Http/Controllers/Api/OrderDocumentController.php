@@ -23,9 +23,12 @@ class OrderDocumentController extends Controller
         );
         abort_if($order->payment_status === OrderPaymentStatus::Unpaid, 409, "La commande n'est pas encore payée.");
 
-        $order->load(['items', 'client:id,name', 'vendor.vendorProfile', 'checkout']);
+        $order->load(['items', 'client:id,name,phone', 'vendor.vendorProfile', 'checkout', 'driver:id,name', 'promoCode', 'statusHistory']);
 
-        return Pdf::loadView('pdf.receipt', ['order' => $order])->download("recu-{$order->order_number}.pdf");
+        return Pdf::loadView('pdf.receipt', [
+            'order'   => $order,
+            'company' => app(\App\Services\PlatformSettings::class)->all()['company'],
+        ])->download("recu-{$order->order_number}.pdf");
     }
 
     /** Photo de preuve : le client, le livreur et l'admin (pas le vendeur). */

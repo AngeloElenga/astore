@@ -23,7 +23,7 @@ class OrderController extends Controller
         'driver:id,name,phone,rating_average,rating_count',
         'statusHistory',
         'delivery.driver.driverProfile',
-        'vendor.vendorProfile:id,user_id,business_name,street,district,city',
+        'vendor.vendorProfile:id,user_id,business_name,street,district,city,latitude,longitude',
     ];
 
     public function index(Request $request)
@@ -38,7 +38,7 @@ class OrderController extends Controller
         ]);
 
         $orders = Order::query()
-            ->with(['items', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'client:id,name,phone,rating_average,rating_count', 'driver:id,name,phone,rating_average,rating_count'])
+            ->with(['items', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city,latitude,longitude', 'client:id,name,phone,rating_average,rating_count', 'driver:id,name,phone,rating_average,rating_count'])
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
             ->when($request->query('currency'), fn ($q, $v) => $q->where('currency', $v))
             ->when($request->query('vendor_id'), fn ($q, $v) => $q->where('vendor_id', $v))
@@ -68,6 +68,44 @@ class OrderController extends Controller
         return new OrderResource($order->load(self::RELATIONS));
     }
 
+    /** Le colis d'une livraison ratée est revenu : la commande est annulée, le stock remis, l'argent réparti. */
+    public function returnReceived(Request $request, Order $order, OrderWorkflow $workflow)
+    {
+        
+        $delivery = $order->delivery()->where('status', \App\Enums\DeliveryStatus::Retour->value)->first();
+        abort_unless($delivery, 409, 'Aucun colis en retour pour cette commande.');
+
+        $label = \App\Services\FailedDeliveryService::REASONS[$delivery->failure_reason]['label'] ?? 'Livraison impossible';
+        $order = $workflow->transition($order, OrderStatus::Annulee, $request->user(), null, "Livraison ratée : {$label}. Colis rendu à la boutique.");
+
+        return new OrderResource($order->load(self::RELATIONS));
+    }
+
+    /** Colis perdu ou abîmé pendant la livraison : client remboursé, boutique indemnisée, retenue possible sur la caution. */
+    public function declareLost(Request $request, Order $order, OrderWorkflow $workflow, \App\Services\FailedDeliveryService $failures)
+    {
+        $data = $request->validate([
+            'reason'            => ['required', 'string', 'min:5', 'max:300'],
+            'deduct_from_deposit' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        abort_unless($order->status === OrderStatus::EnLivraison, 409, 'Seule une commande en cours de livraison peut être déclarée perdue.');
+
+        $deduct = (int) round(((float) ($data['deduct_from_deposit'] ?? 0)) * 100);
+        if ($deduct > 0) {
+            abort_unless($request->user()->adminCan('finance.manage'), 403, 'Retenir sur une caution demande le droit « Finances ».');
+            \App\Support\AdminLimits::assertCanMove($request->user(), $deduct / 100, $order->payment_currency ?? $order->currency);
+        }
+
+        $order = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $workflow, $failures, $request, $data, $deduct) {
+            $order = $workflow->transition($order, OrderStatus::Annulee, $request->user(), null, "Colis perdu ou abîmé : {$data['reason']}");
+            $failures->declareLost($order, $request->user(), $data['reason'], $deduct);
+
+            return $order;
+        });
+
+        return new OrderResource($order->load(self::RELATIONS));
+    }
+
     /** Retire le livreur d'une livraison pas encore récupérée : la commande retourne dans la liste. */
     public function unassignDriver(Order $order, DeliveryService $service)
     {
@@ -77,7 +115,7 @@ class OrderController extends Controller
 
         abort_unless($delivery, 409, "Cette commande n'a pas de livreur affecté.");
 
-        $service->release($delivery);
+        $service->release($delivery, byAdmin: true);
 
         return new OrderResource($order->refresh()->load(self::RELATIONS));
     }

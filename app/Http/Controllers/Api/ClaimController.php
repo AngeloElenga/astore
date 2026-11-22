@@ -65,13 +65,14 @@ class ClaimController extends Controller
             'reason'      => $data['reason'],
             'description' => $data['description'],
             'photos'      => $paths,
+            'status'      => Claim::OPEN,
         ]);
 
         $title = "Problème signalé : {$order->order_number}";
 
         $this->notifier->notify($order->vendor, 'claim.opened', $title, 'Un client signale un problème. Donnez votre version.', ['claimId' => $claim->id, 'orderId' => $order->id]);
 
-        foreach (User::where('role', UserRole::Admin->value)->where('is_active', true)->get() as $admin) {
+        foreach (User::adminsWho('claims.manage') as $admin) {
             $this->notifier->notify($admin, 'claim.opened', $title, 'Nouvelle réclamation à traiter.', ['claimId' => $claim->id, 'orderId' => $order->id]);
         }
 
@@ -110,6 +111,8 @@ class ClaimController extends Controller
         $data = $request->validate(['response' => ['required', 'string', 'min:5', 'max:2000']]);
 
         $claim->update(['vendor_response' => $data['response'], 'vendor_responded_at' => now()]);
+
+        $this->notifier->claimVendorResponded($claim);
 
         return new ClaimResource($claim->load(self::RELATIONS));
     }
@@ -150,6 +153,8 @@ class ClaimController extends Controller
             $data['response'],
             ['claimId' => $claim->id, 'orderId' => $claim->order_id],
         );
+
+        $this->notifier->claimClosedForVendor($claim, $data['decision'] === Claim::RESOLVED, $data['response']);
 
         return new ClaimResource($claim->load(self::RELATIONS));
     }

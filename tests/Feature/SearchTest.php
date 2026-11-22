@@ -27,8 +27,14 @@ class SearchTest extends TestCase
         $this->getJson('/api/products?search=riz%20mangue')->assertJsonCount(0, 'data');   // tous les mots doivent correspondre
 
         $this->getJson('/api/products?currency=USD&min_price=10')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $riz->id);
-        $this->getJson('/api/products?min_price=10')->assertStatus(422);                     // devise obligatoire pour un prix
         $this->getJson('/api/products?currency=usd&sort=price_asc')->assertJsonPath('data.0.id', $jus->id);
+
+        // Avec un taux, dollars et francs se comparent : 25 000 FC ≈ 8,93 $ au taux de 2 800
+        $this->setRate(2800);
+        $this->getJson('/api/products?min_price=5&price_currency=USD')->assertJsonCount(2, 'data');
+        $this->getJson('/api/products?max_price=30000&price_currency=CDF')->assertJsonCount(2, 'data');   // jus (≈ 11 200 FC) et huile
+        $ids = collect($this->getJson('/api/products?sort=price_asc')->json('data'))->pluck('id')->all();
+        $this->assertSame([$jus->id, $huile->id, $riz->id], $ids);
     }
 
     public function test_pres_de_moi_trie_par_distance_et_limite_le_rayon(): void

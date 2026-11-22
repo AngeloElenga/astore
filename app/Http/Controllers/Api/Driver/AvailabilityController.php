@@ -47,6 +47,18 @@ class AvailabilityController extends Controller
 
         $deliveries->refreshEtas($request->user(), (float) $request->input('latitude'), (float) $request->input('longitude'));
 
+        // Temps réel : le client et le vendeur voient le livreur avancer (vers la boutique, puis vers le client)
+        \App\Models\Order::query()
+            ->where('driver_id', $request->user()->id)
+            ->whereIn('status', [\App\Enums\OrderStatus::Prete->value, \App\Enums\OrderStatus::EnLivraison->value])
+            ->get(['id', 'estimated_delivery_at'])
+            ->each(fn ($order) => \App\Support\Realtime::send(new \App\Events\DriverMoved(
+                $order->id,
+                (float) $request->input('latitude'),
+                (float) $request->input('longitude'),
+                $order->estimated_delivery_at?->toIso8601String(),
+            )));
+
         return response()->noContent();
     }
 }

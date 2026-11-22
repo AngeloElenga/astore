@@ -13,7 +13,7 @@ class ProductReview extends Model
 
     protected function casts(): array
     {
-        return ['is_hidden' => 'boolean'];
+        return ['is_hidden' => 'boolean', 'photos' => 'array', 'vendor_replied_at' => 'datetime'];
     }
 
     public function user(): BelongsTo
@@ -24,5 +24,13 @@ class ProductReview extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class)->withTrashed();
+    }
+
+    /** Photos prêtes pour l'affichage : [{url, thumb}] */
+    public function photoUrls(): array
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+        return array_map(fn (array $p) => ['url' => $disk->url($p['path']), 'thumb' => $disk->url($p['thumb'] ?? $p['path'])], $this->photos ?? []);
     }
 }

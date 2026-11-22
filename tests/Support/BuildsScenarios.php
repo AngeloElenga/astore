@@ -41,12 +41,18 @@ trait BuildsScenarios
         return $user;
     }
 
-    protected function makeAdmin(bool $optIn = false): User
+    /** Admin prêt à travailler : double vérification activée, Super Admin par défaut. */
+    protected function makeAdmin(bool $optIn = false, bool $super = true, array $permissions = []): User
     {
-        $admin = $this->makeAdmin();
-        $admin->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
-        $admin->forceFill(['two_factor_secret' => 'TEST', 'two_factor_confirmed_at' => now()])->save();
-        return $this->makeUser(UserRole::Admin, 'Admin', $optIn);
+        $admin = $this->makeUser(UserRole::Admin, 'Admin', $optIn);
+        $admin->forceFill([
+            'two_factor_secret'       => 'TEST',
+            'two_factor_confirmed_at' => now(),
+            'is_super_admin'          => $super,
+            'admin_permissions'       => $permissions,
+        ])->save();
+
+        return $admin;
     }
 
     /** @return array{0: User, 1: Address} */

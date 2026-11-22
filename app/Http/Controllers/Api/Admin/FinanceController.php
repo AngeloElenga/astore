@@ -123,8 +123,10 @@ class FinanceController extends Controller
         ]));
     }
 
-    public function refundPayment(Payment $payment, RefundService $refunds)
+    public function refundPayment(\Illuminate\Http\Request $request, Payment $payment, RefundService $refunds)
     {
+        \App\Support\AdminLimits::assertCanMove($request->user(), (float) $payment->amount, $payment->currency);
+
         return response()->json(WalletController::format($refunds->refundPayment($payment)), 201);
     }
 
@@ -173,6 +175,8 @@ class FinanceController extends Controller
             'amount'   => ['required', 'numeric', 'min:0.01'],
             'note'     => ['nullable', 'string', 'max:200'],
         ]);
+
+        \App\Support\AdminLimits::assertCanMove($request->user(), (float) $data['amount'], Currency::from($data['currency']));
 
         $balance = $action(Currency::from($data['currency']), (int) round(((float) $data['amount']) * 100), $data['note'] ?? null);
 

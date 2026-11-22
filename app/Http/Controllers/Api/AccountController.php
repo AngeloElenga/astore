@@ -22,7 +22,7 @@ class AccountController extends Controller
         $user = $request->user();
 
         // Un compte Google ou Apple n'a pas de vrai mot de passe : la phrase de confirmation suffit
-        $hasPassword = ! SocialAccount::where('user_id', $user->id)->exists();
+        $hasPassword = $user->hasOwnPassword();
 
         $request->validate([
             'confirmation'     => ['required', Rule::in(['SUPPRIMER'])],

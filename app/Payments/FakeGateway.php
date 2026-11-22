@@ -34,4 +34,19 @@ class FakeGateway implements PaymentGateway
 
         return ['reference' => 'FAKE-PO-' . strtoupper(Str::random(10)), 'status' => 'succeeded', 'reason' => null];
     }
+
+    public function checkPayment(Payment $payment): ?array
+    {
+        return null;   // les résultats simulés arrivent par le simulateur
+    }
+
+    public function checkPayout(Payout $payout): ?array
+    {
+        return null;
+    }
+
+    public function operators(): array
+    {
+        return array_map(fn ($o) => $o->value, \App\Enums\MobileOperator::cases());
+    }
 }

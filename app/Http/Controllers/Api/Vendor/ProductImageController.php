@@ -33,6 +33,8 @@ class ProductImageController extends Controller
             );
         }
 
+        \App\Services\Ai\ProductModerator::queue($product);   // la photo est relue par l'IA (si activée)
+
         return (new ProductResource($product->load(['category', 'images'])))
             ->response()
             ->setStatusCode(201);

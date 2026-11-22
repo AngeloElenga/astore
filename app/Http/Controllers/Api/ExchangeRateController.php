@@ -20,6 +20,9 @@ class ExchangeRateController extends Controller
             'usdToCdf'  => (float) $rate->rate,
             'updatedAt' => $rate->created_at->toIso8601String(),
             'isStale'   => $rate->created_at->lt(now()->subHours($maxAge)),
+            // Marge appliquée aux paiements dans l'autre devise : les prix « ≈ » affichés l'incluent
+            'marginPercent' => (float) $settings->all()['fx']['margin_percent'],
+            'source'    => $rate->source,
         ]);
     }
 }

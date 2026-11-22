@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use App\Enums\DeliveryStatus;
 use App\Services\Notifier;
+use App\Services\FailedDeliveryService;
 
 class OrderWorkflow
 {
@@ -49,21 +50,44 @@ class OrderWorkflow
 
             $order->statusHistory()->create([
                 'status'  => $to,
-                'user_id' => $actor?->id,
+                // Employé d'une boutique : c'est lui qui est noté dans l'historique
+                'user_id' => (app()->bound('request') ? request()->attributes->get('staff_actor')?->id : null) ?? $actor?->id,
                 'note'    => $note,
             ]);
 
             if ($to === OrderStatus::Annulee) {
-                if ($from !== OrderStatus::EnLivraison) {
+                // Livraison ratée : le colis est revenu à la boutique, il retourne en stock
+                $returned = $order->delivery()->where('status', DeliveryStatus::Retour->value)->exists();
+
+                if ($from !== OrderStatus::EnLivraison || $returned) {
                     $this->restock($order);
                 }
 
                 $order->delivery()->active()->update(['status' => DeliveryStatus::Annulee->value]);
-                $this->refund->refundIfPaid($order);
+
+                if ($returned) {
+                    app(FailedDeliveryService::class)->settleReturn($order);   // remboursement hors frais de livraison si faute du client
+                } else {
+                    $this->refund->refundIfPaid($order);
+                }
             }
 
-            // TODO: Envoyer une notification au client
-            $this->notifier->orderStatus($order, $to, $actor);
+            $this->notifier->orderStatus($order, $to, $actor, $note);
+
+            // Parrainage : la 1re livraison du filleul débloque le bon du parrain
+            if ($to === OrderStatus::Livree) {
+                try {
+                    app(ReferralService::class)->orderDelivered($order);
+                } catch (\Throwable $e) {
+                    report($e);   // jamais bloquant pour la livraison
+                }
+            }
+
+            // Temps réel : le suivi se met à jour, et les livreurs voient la commande prête
+            \App\Support\Realtime::send(new \App\Events\OrderUpdated($order));
+            if ($to === OrderStatus::Prete && $order->driver_id === null) {
+                \App\Support\Realtime::send(new \App\Events\OrderReadyForDrivers($order));
+            }
 
             return $order;
         });

@@ -40,12 +40,26 @@ class ExchangeRateController extends Controller
         return response()->json($this->format($rate->load('setter:id,name')), 201);
     }
 
+    /** « Taux du marché » : récupère tout de suite le taux en ligne (mêmes garde-fous que l'automatique). */
+    public function refresh(ExchangeRateService $fx)
+    {
+        $before = $fx->current()?->id;
+
+        \Illuminate\Support\Facades\Artisan::call('fx:refresh', ['--force' => true]);
+
+        $current = $fx->current();
+        abort_if(! $current || $current->id === $before, 422, trim(\Illuminate\Support\Facades\Artisan::output()) ?: 'Le taux du marché n’a pas pu être appliqué.');
+
+        return response()->json($this->format($current->load('setter:id,name')), 201);
+    }
+
     private function format(ExchangeRate $rate): array
     {
         return [
             'id'        => $rate->id,
             'usdToCdf'  => (float) $rate->rate,
-            'setBy'     => $rate->setter?->name,
+            'setBy'     => $rate->source === 'auto' ? 'Automatique' : $rate->setter?->name,
+            'source'    => $rate->source,
             'createdAt' => $rate->created_at->toIso8601String(),
         ];
     }

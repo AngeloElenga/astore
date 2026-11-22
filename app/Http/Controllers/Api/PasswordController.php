@@ -46,13 +46,15 @@ class PasswordController extends Controller
     /** Changer son mot de passe quand on est connecté. */
     public function change(Request $request)
     {
+        $user = $request->user();
+        $own  = ! $user->passwordless;
+
         $data = $request->validate([
-            'current_password' => ['required', 'current_password:sanctum'],
-            'password'         => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
+            'current_password' => [Rule::requiredIf($own), 'nullable', 'current_password:sanctum'],
+            'password'         => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $user = $request->user();
-        $user->forceFill(['password' => $data['password']])->save();
+        $user->forceFill(['password' => $data['password'], 'passwordless' => false])->save();
 
         // Les autres appareils sont déconnectés ; celui-ci reste connecté
         $token = $user->currentAccessToken();

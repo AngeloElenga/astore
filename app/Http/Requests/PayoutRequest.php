@@ -27,7 +27,7 @@ class PayoutRequest extends FormRequest
         return [
             'currency' => ['required', Rule::enum(Currency::class)],
             'amount'   => ['required', 'numeric', 'min:0.01'],
-            'operator' => ['required', Rule::enum(MobileOperator::class)],
+            'operator' => ['required', Rule::enum(MobileOperator::class), Rule::in(app(\App\Payments\PaymentGateway::class)->operators())],
             'phone'    => ['required', 'regex:/^243[0-9]{9}$/'],
         ];
     }
