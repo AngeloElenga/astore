@@ -9,6 +9,9 @@ const PAGE_AREAS: [prefix: string, area: string][] = [
   ['/vendeur/statistiques', 'shop'],
   ['/vendeur/avis', 'shop'],
   ['/vendeur/messages', 'any'],
+  ['/vendeur/groupes', 'orders'],
+  ['/vendeur/abonnement', 'owner'],
+  ['/vendeur/verification', 'owner'],
   ['/vendeur/offres', 'orders'],   // tout employé : discussion d'équipe (et clients selon son rôle)
   ['/vendeur/boutique', 'shop'],
   ['/vendeur/portefeuille', 'owner'],

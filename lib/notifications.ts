@@ -15,7 +15,16 @@ export function notificationLink(notification: AppNotification, role: UserRole):
     return c ? `${base}?c=${c}` : base
   }
   if (notification.type === 'review.new' && role === 'vendeur') return '/vendeur/avis'
+  if (notification.type.startsWith('alert.') && role === 'admin') return '/admin/alertes'
   if (notification.type.startsWith('offer.')) return role === 'vendeur' ? '/vendeur/offres' : '/compte/offres'
+  if (notification.type.startsWith('subscription.')) return '/vendeur/abonnement'
+  if (notification.type === 'kyb.submitted') return `/admin/verifications?vendor=${(notification.data ?? {}).userId ?? ''}`
+  if (notification.type.startsWith('kyb.')) return '/vendeur/verification'
+  if (notification.type.startsWith('group.') && !(notification.data ?? {}).orderId && (notification.data ?? {}).groupBuyCode) return `/groupe/${(notification.data ?? {}).groupBuyCode}`
+  if (notification.type.startsWith('loyalty.')) return '/compte/fidelite'
+  if (notification.type.startsWith('pass.')) return '/compte/abonnement-livraison'
+  if (notification.type === 'wishlist.gift') return '/compte/listes'
+  if (notification.type === 'driver.level') return '/livreur'
   if (notification.type === 'system.backup_failed') return '/admin/systeme'
   if (notification.type === 'product.ai_flag') return '/admin/catalogue'
   if (notification.type.startsWith('fx.')) return '/admin/parametres'

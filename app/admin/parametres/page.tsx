@@ -1,5 +1,7 @@
 "use client"
 
+import { RichTextEditor } from "@/components/admin/rich-text-editor"
+import { richTextLength } from "@/lib/rich-text"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { FileText, Loader2, RefreshCw, Save } from "lucide-react"
 import { toast } from "sonner"
@@ -46,8 +48,8 @@ export default function AdminSettingsPage() {
   useEffect(() => {
     setLegalVersion(null)
     setLegalContent("")
-    api.get<{ version: number; content: string }>(`/legal/${legalType}`)
-      .then((d) => { setLegalVersion(d.version); setLegalContent(d.content) })
+    api.get<{ version: number; content: string; html?: string }>(`/legal/${legalType}`)
+      .then((d) => { setLegalVersion(d.version); setLegalContent(d.html ?? d.content) })
       .catch(() => null)
   }, [legalType])
 
@@ -248,10 +250,10 @@ export default function AdminSettingsPage() {
                 ))}
                 <span className="text-sm text-muted-foreground">{legalVersion ? `Version publiée : ${legalVersion}` : "Aucune version publiée"}</span>
               </div>
-              <Textarea rows={18} value={legalContent} onChange={(e) => setLegalContent(e.target.value)} placeholder="Texte complet du document (faites-le relire par un juriste avant publication)." />
+              <RichTextEditor value={legalContent} onChange={setLegalContent} placeholder="Texte complet du document (faites-le relire par un juriste avant publication). Collez-le depuis Word : la mise en forme est gardée." />
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-muted-foreground">Publier crée une nouvelle version : chaque utilisateur devra l'accepter avant sa prochaine commande.</p>
-                <Button onClick={publishLegal} disabled={legalContent.trim().length < 50}>Publier une nouvelle version</Button>
+                <Button onClick={publishLegal} disabled={richTextLength(legalContent) < 50}>Publier une nouvelle version</Button>
               </div>
             </CardContent>
           </Card>

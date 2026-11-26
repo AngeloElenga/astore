@@ -1,3 +1,5 @@
+export type FulfillmentMode = 'driver' | 'pickup' | 'vendor'
+export type SizeClass = 'standard' | 'bulky' | 'xl'
 export type Currency = 'USD' | 'CDF'
 export type UserRole = 'client' | 'vendeur' | 'livreur' | 'admin'
 export type OrderStatus = 'en_attente' | 'acceptee' | 'en_preparation' | 'prete' | 'en_livraison' | 'livree' | 'annulee'
@@ -39,6 +41,8 @@ export interface User {
   name: string
   email: string
   phone: string | null
+  /** Langue des notifications, SMS et e-mails */
+  locale?: 'fr' | 'ln' | 'sw'
   role: UserRole
   avatar: string | null
   phoneVerified: boolean
@@ -77,6 +81,15 @@ export interface Category {
 export interface Product {
   /** Le client peut proposer un prix (marchandage) */
   negotiable?: boolean
+  /** Achat groupé proposé : prix débloqué quand « size » participants ont payé */
+  groupBuy?: { price: number; size: number; hours: number } | null
+  /** Objets lourds : standard | bulky | xl */
+  sizeClass?: SizeClass
+  depositPercent?: number | null
+  /** Réservation avec acompte (véhicules…) : payé en ligne, le reste à la boutique */
+  deposit?: { percent: number; amount: number } | null
+  /** Stock au seuil d'alerte de la boutique */
+  isLowStock?: boolean
   id: number
   name: string
   description: string
@@ -108,7 +121,7 @@ export interface Product {
   thumbnails: string[]
   gallery?: { id: number; url: string }[]
   category?: Category
-  vendor?: { id: number; name: string; rating: Rating }
+  vendor?: { id: number; name: string; rating: Rating; verification?: VerificationTier }
   rating: Rating
   blocked: boolean
   blockedReason?: string | null
@@ -181,7 +194,7 @@ export interface Order {
   vendor?: { id: number; name: string }
   client?: Person
   driver?: Person | null
-  pickup?: { businessName: string; street: string; district: string | null; city: string; location: Location } | null
+  pickup?: { businessName: string; street: string; district: string | null; city: string; location: Location; instructions?: string | null } | null
   delivery?: Delivery | null
   statusHistory?: { status: OrderStatus; note: string | null; at: string }[]
   traffic: { level: TrafficLevel | null; source: 'estimate' | 'google' | null }
@@ -195,7 +208,60 @@ export interface Order {
   updatedAt: string
   discountAmount?: number
   discountFundedBy?: 'vendor' | 'platform' | null
+  /** Livraison groupée : les commandes du panier qui partent avec le même livreur */
+  deliveryGroup?: DeliveryGroup
+  /** Achat groupé : code du groupe, et commande en attente tant qu'il n'est pas complet */
+  groupBuyCode?: string
+  groupHold?: boolean
+  /** Remise : livreur AStore, retrait en boutique ou livraison par la boutique */
+  fulfillment?: FulfillmentMode
+  sizeClass?: SizeClass
+  isDeposit?: boolean
+  /** Réservation avec acompte : reste à payer à la boutique */
+  balanceDue?: number | null
+  handedOverAt?: string | null
+  fulfillmentOptions?: { modes: FulfillmentMode[]; vendorFee: { USD?: number | null; CDF?: number | null } | null } | null
+  /** Bonus heures de pointe / pluie (livreur) : proposé avant d'accepter, ou acquis */
+  bonus?: { amount: number; reason: string | null; fixed: boolean } | null
+  passDiscount?: number
+  /** Cadeau livré chez quelqu'un d'autre : à qui le remettre */
+  recipient?: { name: string; phone: string | null }
+  isGift?: boolean
 }
+
+export interface DeliveryGroup {
+  size: number
+  fees: Partial<Record<Currency, number>>
+  /** Livreur : gain total de la course, et espèces à encaisser (par devise) */
+  earnings?: Partial<Record<Currency, number>>
+  cash?: Partial<Record<Currency, number>>
+  orders: { id: number; orderNumber: string; status: OrderStatus; shop: string | null; address: string; location: Location }[]
+}
+
+export interface GroupedDeliveryInfo {
+  possible: boolean
+  applied: boolean
+  reason: string | null
+  saving: number
+  shops: number
+}
+
+export interface GroupBuy {
+  code: string
+  status: 'open' | 'completed' | 'expired' | 'cancelled'
+  unitPrice: number
+  normalPrice: number | null
+  currency: Currency
+  target: number
+  joined: number
+  expiresAt: string
+  completedAt: string | null
+  leaderName: string
+  isMember: boolean
+  variant: { id: number; label: string } | null
+  product: { id: number; name: string; image: string | null; shop: string | null; stock: number } | null
+}
+
 export interface Checkout {
   id: string
   status: CheckoutStatus
@@ -212,6 +278,10 @@ export interface Checkout {
   orders?: Order[]
   discount?: number
   promoCode?: string | null
+  /** Remise de l'abonnement livraison (devise de paiement) */
+  passDiscount?: number
+  /** Devis seulement : livraison groupée possible pour ce panier */
+  groupedDelivery?: GroupedDeliveryInfo | null
 }
 
 export interface AppNotification {
@@ -248,8 +318,19 @@ export interface ReviewItem {
   reply?: { text: string; shop: string; at: string | null } | null
 }
 
+export type VerificationTier = 'unverified' | 'simplified' | 'official'
+
 export interface VendorPublic {
   id: number
+  /** Badge de confiance : « Vendeur Approuvé » (simplified) ou « Vendeur Vérifié » (official) */
+  verification?: VerificationTier
+  featured?: boolean
+  /** Communes livrées (vide = toute la ville) */
+  deliveryCommunes?: string[]
+  offersPickup?: boolean
+  pickupInstructions?: string | null
+  offersOwnDelivery?: boolean
+  ownDeliveryFee?: { USD?: number | null; CDF?: number | null } | null
   businessName: string
   description: string | null
   city: string
@@ -301,8 +382,14 @@ export type VendorProduct = Product & {
   blockedReason?: string | null
   gallery?: { id: number; url: string }[]
   searchKeywords?: string | null
+  /** Seuil d'alerte de stock bas (boutique seulement ; null = 5) */
+  lowStockAlert?: number | null
   /** Prix accepté d'office (visible par la boutique seulement) */
   autoAcceptPrice?: number | null
+  /** Achat groupé (boutique seulement) */
+  groupPrice?: number | null
+  groupSize?: number | null
+  groupHours?: number | null
 }
 
 export interface WalletBalance { available: number; pending: number; cashOwed?: number }
@@ -336,6 +423,12 @@ export interface LaravelPage<T> { data: T[]; current_page: number; last_page: nu
 
 export interface VendorProfileData {
   businessName: string
+  /** Communes où la boutique livre (vide = toute la ville) */
+  deliveryCommunes?: string[]
+  offersPickup?: boolean
+  pickupInstructions?: string | null
+  offersOwnDelivery?: boolean
+  ownDeliveryFee?: { USD?: number | null; CDF?: number | null } | null
   businessDescription: string | null
   businessAddress: {
     street: string
@@ -359,6 +452,8 @@ export interface PickupPoint {
   street: string
   district: string | null
   city: string
+  /** Retrait en boutique : indications de la boutique */
+  instructions?: string | null
   location: { latitude: number; longitude: number } | null
 }
 
@@ -424,7 +519,7 @@ export interface AdminStats {
     orders: number; sales: number; commissions: number; serviceFees: number
     deliveryFees: number; total: number; deliveryCommissions: number
   }>
-  daily: { date: string; orders: number }[]
+  daily: { date: string; orders: number; delivered?: number; cancelled?: number; volume?: Record<string, number>; revenue?: Record<string, number> }[]
 }
 
 export interface DriverMoney {
@@ -484,6 +579,8 @@ export interface PromoCode {
   maxUsesPerClient: number
   firstOrderOnly: boolean
   isActive: boolean
+  /** Affiché à tous dans la fenêtre « Bons plans » */
+  advertised: boolean
   uses: number
   vendor: { id: number; name: string } | null
   createdAt: string
@@ -546,4 +643,54 @@ export interface PriceOffer {
   respondBy: string | null
   validUntil: string | null
   createdAt: string
+}
+
+// ─── Abonnements des boutiques ──────────────────────────────
+export type SubscriptionPeriod = 'weekly' | 'monthly' | 'yearly'
+export type PlanFeature = 'promo_codes' | 'sales_charts' | 'picking_slip' | 'price_offers' | 'group_buy' | 'product_import' | 'ai_assistant' | 'featured'
+
+export interface SubscriptionPlan {
+  id: number
+  code: string
+  name: string
+  tagline: string | null
+  position: number
+  isActive: boolean
+  commissionPercent: number
+  prices: Partial<Record<SubscriptionPeriod, Partial<Record<Currency, number>>>>
+  trialDays: number
+  /** null : illimité */
+  maxProducts: number | null
+  maxStaff: number | null
+  features: { key: PlanFeature; label: string; included: boolean }[]
+}
+
+export interface VendorSubscription {
+  id: number
+  plan: { code: string; name: string } | null
+  period: SubscriptionPeriod | null
+  status: 'pending' | 'trial' | 'active' | 'expired' | 'replaced' | 'failed'
+  currency: Currency | null
+  amount: number
+  credit: number
+  method: 'wallet' | 'mobile_money' | 'admin' | 'trial' | 'credit' | null
+  autoRenew: boolean
+  startsAt: string | null
+  endsAt: string | null
+  createdAt: string | null
+  payment: { id: string; status: PaymentStatus; failureReason: string | null } | null
+  note: string | null
+}
+
+export interface SubscriptionSummary {
+  enabled: boolean
+  plan: SubscriptionPlan
+  current: VendorSubscription | null
+  next: VendorSubscription | null
+  pending: VendorSubscription | null
+  trialAvailable: boolean
+  usage: { products: number; hidden: number; staff: number }
+  wallet: Record<Currency, number>
+  plans: SubscriptionPlan[]
+  history: VendorSubscription[]
 }

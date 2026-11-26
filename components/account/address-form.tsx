@@ -53,7 +53,7 @@ export function AddressForm({ onSaved, onCancel, isFirst, address }: Props) {
         </div>
         <div className="space-y-2">
           <Label htmlFor="a-district">Commune / quartier</Label>
-          <Input id="a-district" placeholder="Limete" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} />
+          <Input id="a-district" list="kinshasa-communes" autoComplete="off" placeholder="Limete" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} />
         </div>
       </div>
       <div className="space-y-2">

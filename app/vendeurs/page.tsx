@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/components/vendor/verification-badge"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ChevronLeft, ChevronRight, MapPin, Package, Star, Store } from "lucide-react"
@@ -26,6 +27,9 @@ interface VendorCard {
   productsCount: number
   isOpenNow: boolean | null
   isTemporarilyClosed: boolean
+  /** Formule d'abonnement « mise en avant » */
+  featured?: boolean
+  verification?: import("@/lib/api-types").VerificationTier
   distanceKm: number | null
 }
 
@@ -80,7 +84,7 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
                     : v.isOpenNow !== null && <Badge className={`absolute right-3 top-3 ${v.isOpenNow ? "bg-green-100 text-green-800" : "bg-muted text-muted-foreground"}`}>{v.isOpenNow ? "Ouverte" : "Fermée en ce moment"}</Badge>}
                 </div>
                 <div className="space-y-2 p-4 pt-9">
-                  <p className="truncate font-semibold text-foreground group-hover:text-primary">{v.businessName}</p>
+                  <p className="flex items-center gap-1.5 truncate font-semibold text-foreground group-hover:text-primary">{v.businessName}{v.featured && <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">Recommandée</span>}<VerificationBadge tier={v.verification} size="sm" /></p>
                   {(v.slogan || v.description) && <p className="line-clamp-2 text-sm text-muted-foreground">{v.slogan || v.description}</p>}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{[v.district, v.city].filter(Boolean).join(", ")}{v.distanceKm !== null && ` · ${v.distanceKm} km`}</span>

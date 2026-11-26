@@ -215,7 +215,9 @@ export default function VendorProductsPage() {
               </div>
               <CardContent className="p-4">
                 <h3 className="line-clamp-1 font-semibold text-foreground">{product.name}</h3>
-                <p className={`mt-1 text-sm ${product.stock < 10 ? "font-medium text-destructive" : "text-muted-foreground"}`}>Stock : {product.stock}</p>
+                <p className={`mt-1 text-sm ${product.stock === 0 || product.isLowStock ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+                  Stock : {product.stock}{product.stock === 0 ? " · épuisé" : product.isLowStock ? " · stock bas" : ""}
+                </p>
                 <div className="mt-4 flex items-center justify-between">
                   <VendorPrice product={product} className="min-w-0" />
                   {actions(product)}

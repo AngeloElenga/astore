@@ -1,8 +1,9 @@
 "use client"
 
+import { liveInterval } from "@/lib/data-saver"
 import { use, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { CheckCircle2, Clock, Loader2, Smartphone, XCircle } from "lucide-react"
+import { CheckCircle2, Clock, Loader2, Smartphone, Users, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
@@ -37,6 +38,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   }, [id])
 
   const done = checkout?.status === "paid" || checkout?.status === "cash_due"
+  const groupCode = checkout?.orders?.find((o) => o.groupBuyCode)?.groupBuyCode ?? null
   const waiting = checkout?.status === "pending_payment" && checkout.payment?.status === "pending"
 
   // Vérification toutes les 3 secondes tant que le paiement est en attente
@@ -44,7 +46,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
     load()
     if (checkout && !waiting && checkout.status !== "pending_payment") return
 
-    const timer = setInterval(load, 3000)
+    const timer = setInterval(load, liveInterval(3000))
     return () => clearInterval(timer)
   }, [load, waiting, checkout?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -54,9 +56,9 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
     return () => clearInterval(timer)
   }, [])
 
-  // Le panier n'est vidé qu'une fois la commande réellement validée
+  // Le panier n'est vidé qu'une fois la commande réellement validée (pas pour un achat groupé, commandé à part)
   useEffect(() => {
-    if (done) clear()
+    if (done && !new URLSearchParams(window.location.search).has("groupe")) clear()
   }, [done, clear])
 
   async function retry() {
@@ -109,7 +111,9 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
                   {checkout.status === "paid" ? "Paiement reçu, merci !" : "Commande confirmée !"}
                 </h1>
                 <p className="text-muted-foreground">
-                  {checkout.status === "paid"
+                  {groupCode
+                    ? "Votre place dans l'achat groupé est réservée. La commande part chez le vendeur dès que le groupe est complet ; sinon, vous êtes remboursé."
+                    : checkout.status === "paid"
                     ? "Le vendeur prépare votre commande. Vous serez prévenu à chaque étape."
                     : `Préparez ${formatMoney(checkout.total, checkout.paymentCurrency)} pour le livreur.`}
                 </p>
@@ -124,7 +128,10 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
                   ))}
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Link href="/compte/commandes"><Button className="w-full">Suivre mes commandes</Button></Link>
+                  {groupCode && (
+                    <Link href={`/groupe/${groupCode}`}><Button className="w-full"><Users className="mr-2 h-4 w-4" /> Partager le lien du groupe</Button></Link>
+                  )}
+                  <Link href="/compte/commandes"><Button className="w-full" variant={groupCode ? "outline" : "default"}>Suivre mes commandes</Button></Link>
                   <Link href="/produits"><Button variant="ghost" className="w-full">Continuer mes achats</Button></Link>
                 </div>
               </>

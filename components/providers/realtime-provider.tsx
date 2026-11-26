@@ -14,7 +14,16 @@ import { registerPush } from '@/lib/push'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const KEY = process.env.NEXT_PUBLIC_REVERB_APP_KEY || ''
-const HOST = process.env.NEXT_PUBLIC_REVERB_HOST || 'localhost'
+const CONFIGURED_HOST = process.env.NEXT_PUBLIC_REVERB_HOST || 'localhost'
+/**
+ * « localhost » ne désigne que l'ordinateur lui-même : sur un téléphone du même Wi-Fi (http://192.168.x.x:3000),
+ * il faut joindre Reverb sur la machine qui sert le site. On prend alors l'adresse de la page.
+ */
+const reverbHost = () => {
+  if (typeof window === 'undefined') return CONFIGURED_HOST
+  const local = ['localhost', '127.0.0.1', '::1']
+  return local.includes(CONFIGURED_HOST) && !local.includes(window.location.hostname) ? window.location.hostname : CONFIGURED_HOST
+}
 const PORT = Number(process.env.NEXT_PUBLIC_REVERB_PORT || 8080)
 const SCHEME = process.env.NEXT_PUBLIC_REVERB_SCHEME || 'http'
 
@@ -70,7 +79,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       echo = new Echo({
         broadcaster: 'reverb',
         key: KEY,
-        wsHost: HOST,
+        wsHost: reverbHost(),
         wsPort: PORT,
         wssPort: PORT,
         forceTLS: SCHEME === 'https',

@@ -4,14 +4,18 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { CheckCircle2, Circle, Clock, ExternalLink, Loader2, MapPin } from "lucide-react"
 import { toast } from "sonner"
+import { useFeature } from "@/components/providers/features-provider"
+import { CommunesPicker } from "@/components/communes/communes-picker"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { MapPicker } from "@/components/maps/map-picker"
+import { ShopAiHelper } from "@/components/vendor/shop-ai-helper"
 import { StorefrontEditor, storefrontFrom, storefrontPayload, type StorefrontValue } from "@/components/vendor/storefront-editor"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/components/providers/auth-provider"
 import { api, ApiError } from "@/lib/api"
@@ -29,6 +33,11 @@ export default function VendorShopPage() {
   const [store, setStore] = useState<StorefrontValue>(storefrontFrom(null))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
+  const [deliveryCommunes, setDeliveryCommunes] = useState<string[]>([])
+  const zonesOn = useFeature("work_zones")
+  const pickupOn = useFeature("store_pickup")
+  const ownDeliveryOn = useFeature("vendor_delivery")
+  const [handover, setHandover] = useState({ offers_pickup: false, pickup_instructions: "", offers_own_delivery: false, fee_usd: "", fee_cdf: "" })
 
   useEffect(() => {
     api.get<VendorProfileData>("/vendor/profile")
@@ -42,7 +51,15 @@ export default function VendorShopPage() {
           city: data.businessAddress.city,
         })
         setPosition(data.businessAddress.location)
+        setDeliveryCommunes(data.deliveryCommunes ?? [])
         setStore(storefrontFrom(data))
+        setHandover({
+          offers_pickup: data.offersPickup ?? false,
+          pickup_instructions: data.pickupInstructions ?? "",
+          offers_own_delivery: data.offersOwnDelivery ?? false,
+          fee_usd: data.ownDeliveryFee?.USD != null ? String(data.ownDeliveryFee.USD) : "",
+          fee_cdf: data.ownDeliveryFee?.CDF != null ? String(data.ownDeliveryFee.CDF) : "",
+        })
       })
       .catch((error) => {
         // 404 = boutique pas encore créée : formulaire vide
@@ -88,6 +105,12 @@ export default function VendorShopPage() {
         district: form.district.trim() || null,
         ...position,
         ...storefrontPayload(store),
+        ...(zonesOn ? { delivery_communes: deliveryCommunes } : {}),
+        ...(pickupOn ? { offers_pickup: handover.offers_pickup, pickup_instructions: handover.pickup_instructions.trim() || null } : {}),
+        ...(ownDeliveryOn ? {
+          offers_own_delivery: handover.offers_own_delivery,
+          own_delivery_fee: { USD: handover.fee_usd.trim() ? Number(handover.fee_usd.replace(",", ".")) : null, CDF: handover.fee_cdf.trim() ? Number(handover.fee_cdf) : null },
+        } : {}),
       })
       setProfile(saved)
       await refresh()   // le nom de la boutique apparaît dans la barre latérale
@@ -145,10 +168,53 @@ export default function VendorShopPage() {
                   <p className="text-right text-xs text-muted-foreground">{form.business_description.length}/1000</p>
                   {error("business_description")}
                 </div>
+                <ShopAiHelper name={form.business_name} district={form.district} current={form.business_description}
+                  onApply={(d) => {
+                    setForm((f) => ({ ...f, business_description: d.description }))
+                    if (d.slogan) setStore((v) => ({ ...v, slogan: d.slogan! }))
+                  }} />
               </CardContent>
             </Card>
 
             <StorefrontEditor value={store} onChange={setStore} profile={profile} onProfile={setProfile} errors={errors} />
+
+            {(pickupOn || ownDeliveryOn) && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Retrait et livraison</CardTitle>
+                  <CardDescription>En plus des livreurs AStore, proposez à vos clients de venir chercher leur commande ou de la livrer vous-même.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  {pickupOn && (
+                    <div className="space-y-2">
+                      <label className="flex items-start gap-3 text-sm">
+                        <Switch checked={handover.offers_pickup} onCheckedChange={(v) => setHandover({ ...handover, offers_pickup: v })} />
+                        <span><span className="font-medium">Retrait en boutique</span><span className="block text-muted-foreground">Pas de frais de livraison. Le client vous donne son code quand il récupère sa commande. Paiement en ligne uniquement.</span></span>
+                      </label>
+                      {handover.offers_pickup && (
+                        <Input maxLength={300} placeholder="Indications pour trouver la boutique (ex. : 2e étage, porte bleue, demandez Mama Nicole)" value={handover.pickup_instructions}
+                          onChange={(e) => setHandover({ ...handover, pickup_instructions: e.target.value })} />
+                      )}
+                    </div>
+                  )}
+                  {ownDeliveryOn && (
+                    <div className="space-y-2">
+                      <label className="flex items-start gap-3 text-sm">
+                        <Switch checked={handover.offers_own_delivery} onCheckedChange={(v) => setHandover({ ...handover, offers_own_delivery: v })} />
+                        <span><span className="font-medium">Je livre moi-même</span><span className="block text-muted-foreground">Pour les gros volumes (meubles, matériaux…). Vous gardez vos frais de livraison ; le client vous donne son code à la remise. Paiement en ligne uniquement.</span></span>
+                      </label>
+                      {handover.offers_own_delivery && (
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1"><Label className="text-xs">Mes frais de livraison (FC)</Label><Input type="number" min={0} inputMode="numeric" value={handover.fee_cdf} onChange={(e) => setHandover({ ...handover, fee_cdf: e.target.value })} /></div>
+                          <div className="space-y-1"><Label className="text-xs">Mes frais de livraison ($)</Label><Input type="number" min={0} step="0.5" inputMode="decimal" value={handover.fee_usd} onChange={(e) => setHandover({ ...handover, fee_usd: e.target.value })} /></div>
+                        </div>
+                      )}
+                      {error("own_delivery_fee")}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             <Card>
               <CardHeader>
@@ -164,7 +230,7 @@ export default function VendorShopPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="district">Commune / quartier</Label>
-                    <Input id="district" placeholder="Gombe" value={form.district} onChange={field("district")} />
+                    <Input id="district" list="kinshasa-communes" autoComplete="off" placeholder="Gombe" value={form.district} onChange={field("district")} />
                     {error("district")}
                   </div>
                   <div className="space-y-2">
@@ -180,6 +246,15 @@ export default function VendorShopPage() {
                 </div>
                 {error("latitude")}
                 {error("longitude")}
+
+                {zonesOn && (
+                  <div className="space-y-2 border-t pt-4">
+                    <Label>Communes où vous acceptez de livrer</Label>
+                    <p className="text-xs text-muted-foreground">Les clients des autres communes ne pourront pas commander chez vous. Laissez « Toute la ville » si vous livrez partout.</p>
+                    <CommunesPicker value={deliveryCommunes} onChange={setDeliveryCommunes} />
+                    {error("delivery_communes")}
+                  </div>
+                )}
 
               </CardContent>
             </Card>

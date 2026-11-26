@@ -3,7 +3,8 @@
 import Link from "next/link"
 import { useState, useEffect, type FormEvent } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { Menu, Search, ShoppingCart, Store, Truck, X } from "lucide-react"
+import { LogIn, Menu, Search, ShoppingCart, Store, Truck, UserPlus, X } from "lucide-react"
+import { BrandLogo } from "@/components/brand/brand-logo"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,20 +17,16 @@ import { useAuth } from "@/components/providers/auth-provider"
 import { useCart } from "@/components/providers/cart-provider"
 import { EmailBanner } from "./email-banner"
 
-interface HeaderProps {
-  /** Ancienne propriété, ignorée : le compteur vient du panier. */
-  cartItemCount?: number
-}
-
 const NAVIGATION = [
   { name: "Accueil", href: "/" },
   { name: "Produits", href: "/produits" },
   { name: "Catégories", href: "/categories" },
   { name: "Boutiques", href: "/vendeurs" },
   { name: "Comment ça marche", href: "/comment-ca-marche" },
+  { name: "Qui sommes-nous ?", href: "/a-propos" },
 ]
 
-export function Header(_props: HeaderProps) {
+export function Header() {
   const router = useRouter()
   const pathname = usePathname()
   const { user } = useAuth()
@@ -37,12 +34,10 @@ export function Header(_props: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
 
-  // Ferme le menu au changement de page
   useEffect(() => {
     setMobileMenuOpen(false)
   }, [pathname])
 
-  // Verrouille le scroll quand le menu mobile est ouvert
   useEffect(() => {
     if (typeof document === "undefined") return
     document.body.style.overflow = mobileMenuOpen ? "hidden" : ""
@@ -58,7 +53,6 @@ export function Header(_props: HeaderProps) {
     router.push(q ? `/produits?search=${encodeURIComponent(q)}` : "/produits")
   }
 
-  /** Un lien est « actif » si le pathname commence par son href (sauf "/"). */
   function isActive(href: string) {
     if (href === "/") return pathname === "/"
     return pathname === href || pathname.startsWith(`${href}/`)
@@ -87,16 +81,14 @@ export function Header(_props: HeaderProps) {
       <EmailBanner />
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between gap-4">
+        <div className="flex h-16 items-center justify-between gap-3">
           {/* Logo */}
           <Link
             href="/"
             className="flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="AStore — Accueil"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-              <Truck className="h-5 w-5 text-primary-foreground" aria-hidden="true" />
-            </div>
+            <BrandLogo size={36} />
             <span className="hidden text-xl font-bold text-foreground min-[380px]:block">
               AStore
             </span>
@@ -130,12 +122,7 @@ export function Header(_props: HeaderProps) {
             <NotificationBell />
 
             {(!user || user.role === "client") && (
-              <Button
-                asChild
-                variant="ghost"
-                size="icon"
-                className="relative"
-              >
+              <Button asChild variant="ghost" size="icon" className="relative">
                 <Link href="/panier">
                   <ShoppingCart className="h-5 w-5" aria-hidden="true" />
                   {count > 0 && (
@@ -150,10 +137,26 @@ export function Header(_props: HeaderProps) {
               </Button>
             )}
 
-            {/* UserMenu : desktop */}
-            <div className="hidden sm:block">
+            {/* ⚠️ UserMenu : une seule fois, visible sur mobile ET desktop */}
+            {user ? (
               <UserMenu />
-            </div>
+            ) : (
+              // Non connecté : boutons Connexion/Inscription (desktop)
+              <div className="hidden items-center gap-1.5 sm:flex">
+                <Button asChild variant="ghost" size="sm" className="gap-1.5">
+                  <Link href="/connexion">
+                    <LogIn className="h-4 w-4" aria-hidden="true" />
+                    Connexion
+                  </Link>
+                </Button>
+                <Button asChild size="sm" className="gap-1.5">
+                  <Link href="/inscription">
+                    <UserPlus className="h-4 w-4" aria-hidden="true" />
+                    S'inscrire
+                  </Link>
+                </Button>
+              </div>
+            )}
 
             {/* Bouton menu mobile */}
             <Button
@@ -183,6 +186,24 @@ export function Header(_props: HeaderProps) {
         )}
       >
         <nav className="mx-auto max-w-7xl space-y-2 px-4 py-4" aria-label="Navigation mobile">
+          {/* Connexion/Inscription en haut du menu mobile, uniquement si non connecté */}
+          {!user && (
+            <div className="mb-4 grid grid-cols-2 gap-2 border-b border-border pb-4">
+              <Button asChild variant="outline" className="w-full gap-1.5 bg-transparent">
+                <Link href="/connexion" onClick={() => setMobileMenuOpen(false)}>
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  Connexion
+                </Link>
+              </Button>
+              <Button asChild className="w-full gap-1.5">
+                <Link href="/inscription" onClick={() => setMobileMenuOpen(false)}>
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  S'inscrire
+                </Link>
+              </Button>
+            </div>
+          )}
+
           {NAVIGATION.map((item) => (
             <Link
               key={item.name}
@@ -198,12 +219,8 @@ export function Header(_props: HeaderProps) {
             </Link>
           ))}
 
-          {/* Compte utilisateur sur mobile */}
-          <div className="border-t border-border pt-4 sm:hidden">
-            <UserMenu />
-          </div>
+          {/* ⚠️ Plus de UserMenu ici : il est déjà visible en haut, à droite */}
 
-          {/* Liens publics : devenir vendeur/livreur */}
           {(!user || user.role === "client") && (
             <div className="space-y-2 border-t border-border pt-4">
               <Link

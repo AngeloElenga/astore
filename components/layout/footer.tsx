@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { Facebook, Instagram, Mail, MapPin, MessageCircle, Music2, Phone, Truck } from "lucide-react"
+import { Facebook, Instagram, Mail, MapPin, MessageCircle, Music2, Phone } from "lucide-react"
+import { BrandLogo } from "@/components/brand/brand-logo"
 import { usePublicInfo } from "@/hooks/use-public-info"
 import { formatPhone, whatsappLink } from "@/lib/public-info"
 
@@ -47,9 +48,7 @@ export function Footer() {
           {/* Marque */}
           <div className="sm:col-span-2 lg:col-span-2">
             <Link href="/" className="mb-4 inline-flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={`${company.name} — Accueil`}>
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-                <Truck className="h-6 w-6 text-primary-foreground" aria-hidden="true" />
-              </span>
+              <BrandLogo size={40} />
               <span className="text-2xl font-bold">{company.name}</span>
             </Link>
 

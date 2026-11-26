@@ -19,6 +19,11 @@ export function readLangCookie(): Lang {
   return match && isLang(match[1]) ? match[1] : 'fr'
 }
 
+/** Aucune langue choisie sur cet appareil (première visite ou nouvel appareil). */
+export function hasLangCookie(): boolean {
+  return typeof document !== 'undefined' && /(?:^|;\s*)astore_lang=/.test(document.cookie)
+}
+
 export function writeLangCookie(lang: Lang) {
   document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`
 }

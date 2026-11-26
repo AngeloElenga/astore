@@ -1,5 +1,6 @@
 'use client'
 
+import { liveInterval } from '@/lib/data-saver'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -54,7 +55,7 @@ export function NotificationBell() {
 
     refreshCount()
     // Temps réel actif : simple contrôle toutes les 2 min ; sinon toutes les 15 s
-    const timer = setInterval(refreshCount, connected ? 120000 : 15000)
+    const timer = setInterval(refreshCount, liveInterval(connected ? 120000 : 15000))
     window.addEventListener('focus', refreshCount)
 
     return () => {

@@ -1,14 +1,16 @@
 "use client"
 
+import { liveInterval } from "@/lib/data-saver"
 import { use, useCallback, useEffect, useState } from "react"
 import { useLive } from "@/lib/live"
 import { ContactShopButton } from "@/components/chat/contact-shop-button"
+import { AlertTeamButton } from "@/components/alerts/alert-team-button"
 import { useRealtime } from "@/components/providers/realtime-provider"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   AlertTriangle, CheckCircle2, ChevronLeft, Clock, Download, KeyRound, Loader2, MapPin, Navigation, Package,
-  Phone, Store, Truck, User, XCircle, RotateCcw,
+  Phone, Store, Truck, User, Users, XCircle, RotateCcw,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Header } from "@/components/layout/header"
@@ -39,6 +41,22 @@ const STEPS: { key: OrderStatus; label: string; icon: typeof Clock; hint: string
   { key: "en_livraison", label: "En livraison", icon: Truck, hint: "Votre livreur est en route" },
   { key: "livree", label: "Livrée", icon: CheckCircle2, hint: "Commande remise" },
 ]
+
+/** Étapes selon le mode de remise : retrait en boutique (pas de livraison) ou livraison par la boutique. */
+function stepsFor(order: { fulfillment?: string }) {
+  if (order.fulfillment === "pickup") {
+    return STEPS.filter((s) => s.key !== "en_livraison").map((s) =>
+      s.key === "prete" ? { ...s, label: "Prête à retirer", hint: "Venez la chercher à la boutique avec votre code" }
+        : s.key === "livree" ? { ...s, label: "Retirée", hint: "Commande remise à la boutique" }
+          : s.key === "en_preparation" ? { ...s, hint: "La boutique prépare votre commande" } : s)
+  }
+  if (order.fulfillment === "vendor") {
+    return STEPS.map((s) =>
+      s.key === "prete" ? { ...s, hint: "La boutique prépare le départ" }
+        : s.key === "en_livraison" ? { ...s, hint: "La boutique est en route pour vous livrer" } : s)
+  }
+  return STEPS
+}
 
 export default function TrackingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -77,7 +95,7 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
   useEffect(() => {
     load()
     if (finished) return
-    const timer = setInterval(load, 10000)
+    const timer = setInterval(load, liveInterval(10000))
     return () => clearInterval(timer)
   }, [load, finished])
 
@@ -144,7 +162,8 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
     return <Page><Loader2 className="mx-auto my-16 h-8 w-8 animate-spin text-muted-foreground" /></Page>
   }
 
-  const currentIndex = STEPS.findIndex((s) => s.key === order.status)
+  const steps = stepsFor(order)
+  const currentIndex = steps.findIndex((s) => s.key === order.status)
   const reachedAt = (status: OrderStatus) =>
     [...(order.statusHistory ?? [])].reverse().find((h) => h.status === status)?.at
   const cancelNote = [...(order.statusHistory ?? [])].reverse().find((h) => h.status === "annulee")?.note
@@ -210,18 +229,70 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
             </Card>
           )}
 
+          {/* Achat groupé en attente : la commande part chez le vendeur quand le groupe est complet */}
+          {order.groupHold && order.status === "en_attente" && order.groupBuyCode && (
+            <Card className="border-primary/40 bg-primary/5">
+              <CardContent className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
+                <p className="flex items-start gap-2 text-sm">
+                  <Users className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <span>Achat groupé en cours : votre commande part chez le vendeur dès que le groupe est complet. Sinon, vous êtes remboursé.</span>
+                </p>
+                <Link href={`/groupe/${order.groupBuyCode}`}><Button size="sm" className="gap-2"><Users className="h-4 w-4" /> Voir et partager</Button></Link>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Livraison groupée : les autres boutiques du même panier */}
+          {order.deliveryGroup && order.deliveryGroup.size > 1 && order.status !== "annulee" && (
+            <Card>
+              <CardContent className="space-y-2 p-6 text-sm">
+                <p className="flex items-center gap-2 font-medium"><Truck className="h-5 w-5 text-primary" /> Livraison groupée · {order.deliveryGroup.size} boutiques, un seul livreur</p>
+                <p className="text-muted-foreground">Le livreur part quand toutes les boutiques sont prêtes et vous livre tout ensemble. Le même code de livraison vaut pour toutes vos commandes du groupe.</p>
+                <ul className="space-y-1">
+                  {order.deliveryGroup.orders.map((o) => (
+                    <li key={o.id} className="flex justify-between gap-2">
+                      {o.id === order.id
+                        ? <span className="font-medium" translate="no">{o.shop}</span>
+                        : <Link href={`/suivi/${o.id}`} className="text-primary hover:underline" translate="no">{o.shop}</Link>}
+                      <span className="text-muted-foreground">{ORDER_STATUS[o.status] ?? o.status}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Retrait en boutique : où aller, et ce qu'il reste à payer (acompte) */}
+          {order.fulfillment === "pickup" && order.pickup && !["livree", "annulee"].includes(order.status) && (
+            <Card>
+              <CardContent className="space-y-2 p-6 text-sm">
+                <p className="flex items-center gap-2 font-medium"><Store className="h-5 w-5 text-primary" />À retirer chez <span translate="no">{order.pickup.businessName}</span></p>
+                <p className="text-muted-foreground">{[order.pickup.street, order.pickup.district, order.pickup.city].filter(Boolean).join(", ")}{order.pickup.instructions ? ` · ${order.pickup.instructions}` : ""}</p>
+                {order.pickup.location && (
+                  <a className="text-primary hover:underline" target="_blank" rel="noreferrer"
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${order.pickup.location.latitude},${order.pickup.location.longitude}`}>Itinéraire vers la boutique</a>
+                )}
+                {order.isDeposit && (
+                  <p className="rounded-md bg-amber-50 p-2 text-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
+                    Acompte payé : {formatMoney(order.subtotal, order.currency)}. Reste à payer à la boutique lors de la remise : <strong>{formatMoney(order.balanceDue ?? 0, order.currency)}</strong>.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Code de livraison */}
           {order.deliveryCode && ["acceptee", "en_preparation", "prete", "en_livraison"].includes(order.status) && (
             <Card className="border-primary/40 bg-primary/5">
               <CardContent className="space-y-3 p-6">
                 <p className="flex items-center gap-2 font-medium text-foreground">
                   <KeyRound className="h-5 w-5 text-primary" />
-                  Votre code de livraison
+                  {order.fulfillment === "pickup" ? "Votre code de retrait" : "Votre code de livraison"}
                 </p>
                 <p className="text-center text-4xl font-bold tracking-[0.4em] text-primary">{order.deliveryCode}</p>
                 <p className="flex items-start gap-2 text-sm text-foreground">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                  <span>Ne donnez ce code au livreur <strong>qu'après</strong> avoir reçu et vérifié votre colis.</span>
+                  <span>Ne donnez ce code {order.fulfillment && order.fulfillment !== "driver" ? "à la boutique" : "au livreur"} <strong>qu'après</strong> avoir reçu et vérifié votre {order.isDeposit ? "article" : "colis"}.</span>
                 </p>
               </CardContent>
             </Card>
@@ -236,10 +307,10 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                   <div className="absolute bottom-4 left-[15px] top-4 w-0.5 bg-border" />
                   <div
                     className="absolute left-[15px] top-4 w-0.5 bg-primary transition-all"
-                    style={{ height: `calc(${(Math.max(currentIndex, 0) / (STEPS.length - 1)) * 100}% - 2rem)` }}
+                    style={{ height: `calc(${(Math.max(currentIndex, 0) / (steps.length - 1)) * 100}% - 2rem)` }}
                   />
                   <div className="space-y-6">
-                    {STEPS.map((step, index) => {
+                    {steps.map((step, index) => {
                       const done = index <= currentIndex
                       const current = index === currentIndex
                       const Icon = step.icon
@@ -481,6 +552,7 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
             )}
 
             {order.status !== "annulee" && <ContactShopButton orderId={order.id} className="mb-2 w-full" />}
+            {["en_preparation", "prete", "en_livraison", "livree"].includes(order.status) && <AlertTeamButton orderId={order.id} className="mb-2 w-full" />}
 
             {order.paymentStatus !== "unpaid" && (
               <a href={fileUrl(`/orders/${order.id}/receipt`)} download>

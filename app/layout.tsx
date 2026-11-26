@@ -8,13 +8,17 @@ import { FavoritesProvider } from '@/components/providers/favorites-provider'
 import './globals.css'
 import { FeaturesProvider } from "@/components/providers/features-provider"
 import { RealtimeProvider } from "@/components/providers/realtime-provider"
+import { PromoPopup } from "@/components/promo/promo-popup"
 import { AppearanceProvider } from "@/components/providers/appearance-provider"
 import { CurrencyProvider } from "@/components/providers/currency-provider"
 import { WelcomeAppearance } from "@/components/layout/welcome-appearance"
 import { ReferralCapture } from "@/components/layout/referral-capture"
+import { CommunesDatalist } from "@/components/communes/communes-datalist"
 import { PwaProvider } from "@/components/pwa/pwa-provider"
 import { PALETTE_BOOT_SCRIPT } from "@/lib/appearance"
 import { LANG_BOOT_SCRIPT, isLang } from "@/lib/i18n"
+import { SAVER_BOOT_SCRIPT } from "@/lib/data-saver"
+import { DataSaverProvider } from "@/components/providers/data-saver-provider"
 import { LanguageProvider } from "@/components/providers/language-provider"
 import { cookies } from "next/headers"
 import { siteUrl } from "@/lib/server/site-url"
@@ -32,22 +36,13 @@ const baseMetadata: Metadata = {
   applicationName: 'AStore',
   appleWebApp: { capable: true, title: 'AStore', statusBarStyle: 'default' },
   formatDetection: { telephone: false },
+  // Le sac AStore (même dessin que l'application installée)
   icons: {
     icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
+      { url: '/icons/astore.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
     ],
-    apple: '/apple-icon.png',
+    apple: '/icons/icon-192.png',
   },
 }
 
@@ -77,10 +72,12 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: PALETTE_BOOT_SCRIPT }} />
         {/* Langue choisie : la page reste masquée le temps de la traduire (1,5 s au plus) */}
         <script dangerouslySetInnerHTML={{ __html: LANG_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SAVER_BOOT_SCRIPT }} />
       </head>
       <body className="antialiased">
         <AppearanceProvider>
           <LanguageProvider>
+          <DataSaverProvider>
           <FeaturesProvider>
             <AuthProvider>
               <CurrencyProvider>
@@ -94,10 +91,13 @@ export default async function RootLayout({
               </FavoritesProvider>
               <WelcomeAppearance />
               <ReferralCapture />
+              <PromoPopup />
+              <CommunesDatalist />
               </CurrencyProvider>
             </AuthProvider>
             <Analytics />
           </FeaturesProvider>
+          </DataSaverProvider>
           </LanguageProvider>
           <PwaProvider />
         </AppearanceProvider>

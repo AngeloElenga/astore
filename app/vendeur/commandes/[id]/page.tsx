@@ -1,12 +1,14 @@
 "use client"
 
+import { liveInterval } from "@/lib/data-saver"
 import { use, useCallback, useEffect, useState } from "react"
 import { useLive } from "@/lib/live"
 import { useRealtime } from "@/components/providers/realtime-provider"
 import Link from "next/link"
-import { ChevronLeft, Download, KeyRound, Loader2, MapPin, Printer, Truck, User } from "lucide-react"
+import { ChevronLeft, Download, KeyRound, Loader2, MapPin, Printer, Store, Truck, User } from "lucide-react"
 import { useFeature } from "@/components/providers/features-provider"
 import { ContactShopButton } from "@/components/chat/contact-shop-button"
+import { AlertTeamButton } from "@/components/alerts/alert-team-button"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { RefuseOrderDialog } from "@/components/vendor/refuse-order-dialog"
@@ -18,7 +20,8 @@ import { Separator } from "@/components/ui/separator"
 import { api, ApiError, fileUrl } from "@/lib/api"
 import type { Order } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
-import { ORDER_STATUS, VENDOR_NEXT_STEP, formatDateTime } from "@/lib/labels"
+import { FULFILLMENT, ORDER_STATUS, VENDOR_NEXT_STEP, formatDateTime } from "@/lib/labels"
+import { Input } from "@/components/ui/input"
 
 export default function VendorOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -27,6 +30,7 @@ export default function VendorOrderPage({ params }: { params: Promise<{ id: stri
   const [missing, setMissing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refusing, setRefusing] = useState(false)
+  const [clientCode, setClientCode] = useState("")
 
   const load = useCallback(() => {
     api.get<Order>(`/vendor/orders/${id}`).then(setOrder).catch(() => setMissing(true))
@@ -35,7 +39,7 @@ export default function VendorOrderPage({ params }: { params: Promise<{ id: stri
   // Rafraîchi toutes les 15 s : on voit arriver le livreur
   useEffect(() => {
     load()
-    const timer = setInterval(load, 15000)
+    const timer = setInterval(load, liveInterval(15000))
     return () => clearInterval(timer)
   }, [load])
 
@@ -56,6 +60,36 @@ export default function VendorOrderPage({ params }: { params: Promise<{ id: stri
     }
   }
 
+  // Retrait en boutique / livraison par la boutique : remise au client avec son code
+  async function handover() {
+    setBusy(true)
+    try {
+      setOrder(await api.post<Order>(`/vendor/orders/${id}/handover`, { code: clientCode.trim() }))
+      setClientCode("")
+      toast.success("Commande remise : votre part est créditée sur votre portefeuille.")
+    } catch (error) {
+      toast.error(error instanceof ApiError ? (Object.values(error.errors).flat()[0] ?? error.message) : "Remise impossible.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Retrait en boutique : le client n'est pas venu (possible 24 h après « prête », 3 jours pour un acompte)
+  async function noShow() {
+    if (!window.confirm("Annuler cette commande ? Le stock est remis et le client remboursé s'il avait payé.")) return
+    setBusy(true)
+    try {
+      setOrder(await api.post<Order>(`/vendor/orders/${id}/cancel`, { reason: "Client non venu retirer sa commande" }))
+      toast.success("Commande annulée.")
+    } catch (error) {
+      toast.error(error instanceof ApiError && error.status === 403
+        ? "Trop tôt : attendez au moins 24 h après « prête » (3 jours pour une réservation avec acompte)."
+        : error instanceof ApiError ? error.message : "Annulation impossible.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (missing) {
     return (
       <DashboardShell role="vendeur" title="Commande introuvable">
@@ -68,7 +102,12 @@ export default function VendorOrderPage({ params }: { params: Promise<{ id: stri
     return <DashboardShell role="vendeur" title="Commande"><Loader2 className="mx-auto my-12 h-8 w-8 animate-spin text-muted-foreground" /></DashboardShell>
   }
 
-  const step = VENDOR_NEXT_STEP[order.status]
+  const mode = order.fulfillment ?? "driver"
+  const base = VENDOR_NEXT_STEP[order.status]
+  const step = base && order.status === "en_preparation" && mode !== "driver"
+    ? { ...base, label: mode === "pickup" ? "Prête à retirer" : "Prête à partir" }
+    : base
+  const canHandOver = (mode === "pickup" && order.status === "prete") || (mode === "vendor" && order.status === "en_livraison")
 
   return (
     <DashboardShell role="vendeur" title={`Commande ${order.orderNumber}`} description={`Reçue le ${formatDateTime(order.createdAt)}`}>
@@ -84,19 +123,64 @@ export default function VendorOrderPage({ params }: { params: Promise<{ id: stri
               <div>
                 <p className="text-sm text-muted-foreground">Statut</p>
                 <Badge variant={order.status === "annulee" ? "destructive" : "default"} className="mt-1">{ORDER_STATUS[order.status]}</Badge>
-                {order.status === "prete" && <p className="mt-2 text-sm text-muted-foreground">Un livreur va venir chercher le colis.</p>}
+                {mode !== "driver" && <Badge variant="outline" className="ml-2 mt-1 gap-1"><Store className="h-3 w-3" />{FULFILLMENT[mode]}</Badge>}
+                {order.sizeClass && order.sizeClass !== "standard" && <Badge variant="outline" className="ml-2 mt-1">Colis volumineux</Badge>}
+                {order.status === "prete" && mode === "driver" && <p className="mt-2 text-sm text-muted-foreground">Un livreur va venir chercher le colis.</p>}
+                {order.status === "prete" && mode === "pickup" && <p className="mt-2 text-sm text-muted-foreground">Le client est prévenu : il vient la chercher à la boutique.</p>}
               </div>
               <div className="flex flex-wrap gap-2">
                 {order.status === "en_attente" && (
                   <Button variant="outline" className="bg-transparent text-destructive" onClick={() => setRefusing(true)}>Refuser</Button>
                 )}
                 {step && <Button onClick={() => next(step.action)} disabled={busy}>{busy ? "Un instant…" : step.label}</Button>}
+                {mode === "vendor" && order.status === "prete" && <Button onClick={() => next("ship")} disabled={busy}><Truck className="mr-2 h-4 w-4" />Je pars livrer</Button>}
+                {mode === "pickup" && order.status === "prete" && (
+                  <Button variant="outline" className="bg-transparent text-destructive" disabled={busy} onClick={noShow}>Le client n&apos;est pas venu</Button>
+                )}
               </div>
             </CardContent>
           </Card>
 
           {/* Code de remise */}
-          {order.pickupCode && ["prete", "acceptee", "en_preparation"].includes(order.status) && (
+          {order.deliveryGroup && order.deliveryGroup.size > 1 && ["acceptee", "en_preparation", "prete"].includes(order.status) && (
+            <p className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
+              <Truck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <span>Livraison groupée : le même livreur passe aussi chez {order.deliveryGroup.size - 1} autre(s) boutique(s) pour ce client.
+                Il part dès que toutes les commandes sont prêtes : préparez la vôtre sans tarder.</span>
+            </p>
+          )}
+          {/* Réservation avec acompte */}
+          {order.isDeposit && (
+            <Card className="border-amber-300 bg-amber-50/60 dark:bg-amber-950/10">
+              <CardContent className="space-y-1 p-4 text-sm">
+                <p className="font-medium">Réservation avec acompte</p>
+                <p>Le client a payé {formatMoney(order.subtotal, order.currency)} d&apos;acompte en ligne. Il vous paie le reste, <strong>{formatMoney(order.balanceDue ?? 0, order.currency)}</strong>, lors de la remise à la boutique.
+                  Contactez-le pour convenir d&apos;un rendez-vous.</p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Remise au client (retrait ou livraison par la boutique) */}
+          {canHandOver && (
+            <Card className="border-primary/40 bg-primary/5">
+              <CardContent className="space-y-3 p-6">
+                <p className="flex items-center gap-2 font-medium"><KeyRound className="h-5 w-5 text-primary" />Remettre la commande au client</p>
+                {order.paymentStatus === "cash_due" && (
+                  <p className="rounded-md bg-amber-100 p-2 text-sm font-medium text-amber-900">
+                    Encaissez {formatMoney(order.chargeAmount ?? order.total, order.paymentCurrency ?? order.currency)} en espèces. La part d&apos;AStore sera déduite de vos prochains gains.
+                  </p>
+                )}
+                <p className="text-sm text-muted-foreground">Demandez au client le code affiché sur sa commande, <strong>une fois qu&apos;il a l&apos;article en main</strong>{order.isDeposit ? " et qu'il vous a payé le reste" : ""}.</p>
+                <div className="flex gap-2">
+                  <Input inputMode="numeric" autoComplete="off" maxLength={12} placeholder="Code du client" className="max-w-40 text-center text-lg tracking-widest"
+                    value={clientCode} onChange={(e) => setClientCode(e.target.value)} />
+                  <Button onClick={handover} disabled={busy || clientCode.trim().length < 4}>{busy ? "Un instant…" : "Valider la remise"}</Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {order.pickupCode && mode === "driver" && ["prete", "acceptee", "en_preparation"].includes(order.status) && (
             <Card className="border-primary/40 bg-primary/5">
               <CardContent className="space-y-2 p-6">
                 <p className="flex items-center gap-2 font-medium"><KeyRound className="h-5 w-5 text-primary" />Code de remise au livreur</p>
@@ -147,6 +231,7 @@ export default function VendorOrderPage({ params }: { params: Promise<{ id: stri
           <OrderLiveMap order={order} viewer="vendor" />
 
           <ContactShopButton orderId={order.id} label="Écrire au client" className="w-full" />
+          <AlertTeamButton orderId={order.id} className="w-full" />
 
           {pickingSlip && order.status !== "annulee" && (
             <Button variant="outline" className="w-full gap-2 bg-transparent" asChild>

@@ -50,7 +50,6 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
   const driver = user.driverProfile
   const partner = user.role === "vendeur" || user.role === "livreur"
 
-  // Ce qu'il faut pour valider
   const checks = [
     { ok: !!user.phoneVerified, label: "Téléphone vérifié" },
     { ok: !!user.emailVerified, label: "Email vérifié" },
@@ -73,6 +72,7 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
       </Link>
 
       <div className="grid gap-6 lg:grid-cols-3">
+        {/* Colonne principale */}
         <div className="space-y-6 lg:col-span-2">
           {/* Identité */}
           <Card>
@@ -104,10 +104,10 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
                     <p className="text-lg font-semibold">{vendor.businessName}</p>
                     {vendor.businessDescription && <p className="text-muted-foreground">{vendor.businessDescription}</p>}
                     <p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />{[vendor.businessAddress.street, vendor.businessAddress.district, vendor.businessAddress.city].filter(Boolean).join(", ")}</p>
-                    {vendor.businessAddress.location && 
-                      <MapEmbed 
-                        latitude={vendor.businessAddress.location.latitude} 
-                        longitude={vendor.businessAddress.location.longitude} 
+                    {vendor.businessAddress.location &&
+                      <MapEmbed
+                        latitude={vendor.businessAddress.location.latitude}
+                        longitude={vendor.businessAddress.location.longitude}
                         title="Position de la boutique" originKind="shop" height={224} showTraffic={false} />}
                     <Button variant="outline" size="sm" className="bg-transparent" asChild><Link href={`/vendeurs/${user.id}`} target="_blank">Voir la page publique</Link></Button>
                   </>
@@ -144,11 +144,13 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
               </CardContent>
             </Card>
           )}
+
           {user.role === "livreur" && <DriverMoneyCard driverId={user.id} onChange={load} />}
         </div>
 
-        {/* Décision */}
+        {/* Colonne latérale : chaque carte est indépendante */}
         <div className="space-y-6">
+          {/* Validation (si partenaire) */}
           {partner && (
             <Card>
               <CardHeader><CardTitle className="text-base">Validation</CardTitle></CardHeader>
@@ -179,6 +181,7 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
             </Card>
           )}
 
+          {/* Accès au compte — carte indépendante */}
           {user.role !== "admin" && (
             <Card>
               <CardHeader><CardTitle className="text-base">Accès au compte</CardTitle></CardHeader>
@@ -196,9 +199,11 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
                   </Button>
                 )}
               </CardContent>
-              {partner && <WalletAdjustment userId={user.id} />}
             </Card>
           )}
+
+          {/* Ajuster le portefeuille — carte indépendante, sœur de la précédente */}
+          {partner && <WalletAdjustment userId={user.id} />}
         </div>
       </div>
     </DashboardShell>

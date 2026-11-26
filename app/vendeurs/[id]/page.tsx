@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/components/vendor/verification-badge"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -106,6 +107,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
             <div className="min-w-0 flex-1 space-y-1 pb-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{vendor.businessName}</h1>
+                <VerificationBadge tier={vendor.verification} />
                 {vendor.isTemporarilyClosed ? (
                   <Badge variant="destructive">Fermée temporairement</Badge>
                 ) : vendor.isOpenNow === true ? (

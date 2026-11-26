@@ -1,5 +1,6 @@
 "use client"
 
+import { PlanGate } from "@/components/subscription/plan-gate"
 import { useState } from "react"
 import Link from "next/link"
 import { AlertTriangle, CheckCircle2, ChevronLeft, Download, FileSpreadsheet, Loader2, Upload, XCircle } from "lucide-react"
@@ -46,6 +47,7 @@ export default function ProductImportPage() {
 
   return (
     <DashboardShell role="vendeur" title="Produits avec Excel" description="Ajoutez ou modifiez beaucoup de produits d’un coup">
+      <PlanGate feature="product_import">
       <Link href="/vendeur/produits" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ChevronLeft className="h-4 w-4" />Mes produits
       </Link>
@@ -123,6 +125,7 @@ export default function ProductImportPage() {
           )}
         </div>
       </div>
+    </PlanGate>
     </DashboardShell>
   )
 }

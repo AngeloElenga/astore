@@ -21,7 +21,7 @@ export default async function LegalPage({ params }: Props) {
   if (!doc) notFound()
 
   const response = await laravelFetch(`/legal/${doc.type}`).catch(() => null)
-  const data = response?.ok ? await response.json() as { version: number; content: string; publishedAt: string } : null
+  const data = response?.ok ? await response.json() as { version: number; content: string; html?: string; publishedAt: string } : null
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -34,7 +34,10 @@ export default async function LegalPage({ params }: Props) {
               <p className="mt-2 text-sm text-muted-foreground">
                 Version {data.version}, publiée le {new Date(data.publishedAt).toLocaleDateString("fr-FR")}
               </p>
-              <div className="mt-8 whitespace-pre-line leading-relaxed text-foreground">{data.content}</div>
+              {data.html
+                // HTML nettoyé par le serveur (seules les balises de mise en forme sont gardées)
+                ? <div className="rich-text mt-8 leading-relaxed text-foreground" dangerouslySetInnerHTML={{ __html: data.html }} />
+                : <div className="mt-8 whitespace-pre-line leading-relaxed text-foreground">{data.content}</div>}
             </>
           ) : (
             <p className="mt-6 text-muted-foreground">Ce document sera bientôt disponible.</p>

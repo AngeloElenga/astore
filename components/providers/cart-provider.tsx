@@ -28,6 +28,8 @@ export interface CartLine {
   vendorName: string
   unavailable: boolean
   /** Prix négocié : l'offre acceptée et la quantité maximale à ce prix */
+  /** Réservation avec acompte : se commande seule, à retirer à la boutique */
+  deposit?: { percent: number; amount: number } | null
   offerId?: number | null
   offerQuantity?: number | null
 }
@@ -80,6 +82,7 @@ function toLine(product: Product, quantity: number, variant?: ProductVariant | n
     vendorId: product.vendor?.id ?? 0,
     vendorName: product.vendor?.name ?? 'Boutique',
     unavailable: stock <= 0 || (variant ? !variant.isActive : false),
+    deposit: product.deposit ?? null,
   }
 }
 

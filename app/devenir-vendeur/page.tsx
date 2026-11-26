@@ -5,6 +5,21 @@ import {
 } from "lucide-react"
 import { CtaBand, FactTable, Features, PageHero, PublicPage, Section, Steps, type Step } from "@/components/public/blocks"
 import { getPublicInfo } from "@/lib/server/public-info"
+import { laravelUrl } from "@/lib/server/laravel"
+import { PlansTable } from "@/components/public/plans-table"
+import type { SubscriptionPlan } from "@/lib/api-types"
+
+/** Formules d'abonnement publiées (vide si les abonnements sont éteints). */
+async function getPlans(): Promise<SubscriptionPlan[]> {
+  try {
+    const r = await fetch(laravelUrl("/subscription-plans"), { headers: { Accept: "application/json" }, next: { revalidate: 300 } })
+    if (!r.ok) return []
+    const body = (await r.json()) as { enabled: boolean; data: SubscriptionPlan[] }
+    return body.enabled && Array.isArray(body.data) ? body.data : []
+  } catch {
+    return []
+  }
+}
 import { both } from "@/lib/public-info"
 
 export const metadata: Metadata = {
@@ -13,7 +28,9 @@ export const metadata: Metadata = {
 }
 
 export default async function BecomeVendorPage() {
-  const { rules: r, company } = await getPublicInfo()
+  const [{ rules: r, company }, plans] = await Promise.all([getPublicInfo(), getPlans()])
+  const free = plans.find((p) => p.code === "free")
+  const commission = free ? free.commissionPercent : r.vendorCommission
   const delay = company.validationDelay ?? "quelques jours"
 
   const steps: Step[] = [
@@ -31,7 +48,9 @@ export default async function BecomeVendorPage() {
       <PageHero
         eyebrow="Pour les commerçants"
         title="Vendez en ligne, sans vous occuper de la livraison"
-        intro={<>Ouvrez votre boutique sur {company.name} gratuitement. Vos clients commandent depuis leur téléphone, un livreur vérifié vient chercher le colis, et vous êtes payé après chaque livraison. Vous ne payez qu&apos;une commission de <strong className="text-foreground">{r.vendorCommission} %</strong> sur ce que vous vendez.</>}
+        intro={<>Ouvrez votre boutique sur {company.name} gratuitement. Vos clients commandent depuis leur téléphone, un livreur vérifié vient chercher le colis, et vous êtes payé après chaque livraison. {plans.length > 0
+          ? <> Commencez gratuitement (commission de <strong className="text-foreground">{commission} %</strong>), puis choisissez une formule pour payer moins de commission et débloquer plus d&apos;outils.</>
+          : <> Vous ne payez qu&apos;une commission de <strong className="text-foreground">{r.vendorCommission} %</strong> sur ce que vous vendez.</>}</>}
         actions={[{ label: "Ouvrir ma boutique", href: "/inscription?role=vendeur" }, { label: "Poser une question", href: "/contact", variant: "outline" }]}
       />
 
@@ -39,10 +58,18 @@ export default async function BecomeVendorPage() {
         <Steps steps={steps} />
       </Section>
 
-      <Section id="frais" title="Combien ça coûte ?" intro="Aucun abonnement, aucun frais d'inscription. Vous ne payez que lorsque vous vendez." muted>
+      {plans.length > 0 && (
+        <Section id="formules" title="Nos formules" intro="Sans engagement : à la semaine, au mois ou à l'année, payées avec votre portefeuille AStore ou par mobile money. Sans renouvellement, vous revenez simplement à la formule Gratuit.">
+          <PlansTable plans={plans} />
+        </Section>
+      )}
+
+      <Section id="frais" title="Combien ça coûte ?" intro={plans.length > 0 ? "Aucun frais d'inscription. La formule Gratuit ne coûte qu'une commission sur vos ventes." : "Aucun abonnement, aucun frais d'inscription. Vous ne payez que lorsque vous vendez."} muted>
         <FactTable rows={[
           { label: "Inscription et boutique", value: "Gratuites" },
-          { label: "Commission", value: `${r.vendorCommission} % du montant des articles`, note: "Prélevée seulement sur les commandes livrées. Une commande annulée ne vous coûte rien." },
+          { label: "Commission", value: plans.length > 0
+            ? `De ${Math.min(...plans.map((p) => p.commissionPercent))} à ${Math.max(...plans.map((p) => p.commissionPercent))} % selon la formule`
+            : `${r.vendorCommission} % du montant des articles`, note: "Prélevée seulement sur les commandes livrées. Une commande annulée ne vous coûte rien." },
           { label: "Livraison", value: "Payée par le client", note: "Vous n'avez ni livreur à payer ni course à organiser." },
           { label: "Retrait de vos gains", value: `À partir de ${both(r.payoutMinimum)}`, note: `Sur votre mobile money (${r.operators.map((o) => o.label).join(", ")}). L'argent d'une vente est disponible ${r.payoutHoldHours} h après la livraison.` },
           { label: "Paiement en espèces", value: r.cashEnabled ? "Encaissé par le livreur" : "Non proposé pour le moment", note: r.cashEnabled ? "Le livreur encaisse et reverse à AStore : votre part arrive sur votre portefeuille comme pour le mobile money." : undefined },

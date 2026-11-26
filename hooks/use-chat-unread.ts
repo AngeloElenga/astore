@@ -1,5 +1,6 @@
 'use client'
 
+import { liveInterval } from '@/lib/data-saver'
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@/components/providers/auth-provider'
 import { useFeatures } from '@/components/providers/features-provider'
@@ -21,7 +22,7 @@ export function useChatUnread(): number {
   useEffect(() => {
     load()
     if (!on) return
-    const t = setInterval(load, 60000)
+    const t = setInterval(load, liveInterval(60000))
     return () => clearInterval(t)
   }, [load, on])
 

@@ -5,6 +5,8 @@ import { Check, Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { useAppearance } from '@/components/providers/appearance-provider'
 import { useCurrency } from '@/components/providers/currency-provider'
 import { useLanguage } from '@/components/providers/language-provider'
+import { useDataSaver } from '@/components/providers/data-saver-provider'
+import type { SaverChoice } from '@/lib/data-saver'
 import { LANGS } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -159,6 +161,40 @@ export function CurrencyOptions() {
   )
 }
 
+const SAVER: { id: SaverChoice; label: string }[] = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'on', label: 'Activé' },
+  { id: 'off', label: 'Désactivé' },
+]
+
+/** Économie de données : moins d'images, cartes à la demande, rafraîchissements espacés. */
+export function DataSaverOptions() {
+  const { choice, saving, setChoice } = useDataSaver()
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+
+  return (
+    <div>
+      <p className="mb-2 text-sm font-medium text-foreground">Économie de données</p>
+      <div className="grid grid-cols-3 gap-2">
+        {SAVER.map((s) => {
+          const active = mounted && choice === s.id
+          return (
+            <button key={s.id} type="button" onClick={() => setChoice(s.id)} aria-pressed={active}
+              className={cn('rounded-lg border px-2 py-2 text-xs transition-colors hover:bg-muted',
+                active ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border text-muted-foreground')}>
+              {s.label}
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {mounted && saving ? 'Actif : moins d’images, cartes chargées à la demande, rafraîchissements espacés.' : '« Auto » s’active avec l’économiseur de données du téléphone ou en 2G.'}
+      </p>
+    </div>
+  )
+}
+
 /** Bouton de l'en-tête : ouvre le choix de l'apparence et de la devise. */
 export function AppearanceButton() {
   return (
@@ -168,10 +204,11 @@ export function AppearanceButton() {
           <Palette className="h-5 w-5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 space-y-5">
+      <PopoverContent align="end" className="max-h-[80vh] w-80 space-y-5 overflow-y-auto">
         <LanguageOptions />
         <AppearanceOptions compact />
         <CurrencyOptions />
+        <DataSaverOptions />
       </PopoverContent>
     </Popover>
   )

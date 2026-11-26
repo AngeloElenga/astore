@@ -31,6 +31,10 @@ export function forwardHeaders(incoming: Headers, token?: string): Headers {
 
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
+  // Langue choisie sur le site : Laravel envoie notifications, SMS et e-mails dans cette langue
+  const lang = incoming.get('cookie')?.match(/(?:^|;\s*)astore_lang=(fr|ln|sw)\b/)?.[1]
+  if (lang) headers.set('X-Locale', lang)
+
   return headers
 }
 
@@ -49,7 +53,9 @@ export function isForeignOrigin(request: Request): boolean {
 
 /** Pour les composants serveur : appel direct à Laravel avec le token du cookie. */
 export async function laravelFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const token = (await cookies()).get(TOKEN_COOKIE)?.value
+  const jar = await cookies()
+  const token = jar.get(TOKEN_COOKIE)?.value
+  const lang = jar.get('astore_lang')?.value
   // Adresse du visiteur (posée par le serveur web) : les limites anti-abus de Laravel restent par personne
   const incoming = await requestHeaders().catch(() => null)
   const forwardedFor = incoming?.get('x-forwarded-for') ?? incoming?.get('x-real-ip') ?? null
@@ -60,6 +66,7 @@ export async function laravelFetch(path: string, init: RequestInit = {}): Promis
       Accept: 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(forwardedFor ? { 'X-Forwarded-For': forwardedFor } : {}),
+      ...(lang && ['fr', 'ln', 'sw'].includes(lang) ? { 'X-Locale': lang } : {}),
       ...(init.headers as Record<string, string> | undefined),
     },
     cache: 'no-store',

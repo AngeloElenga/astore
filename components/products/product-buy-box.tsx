@@ -6,6 +6,8 @@ import { AddToCart } from '@/components/products/add-to-cart'
 import { FavoriteButton } from '@/components/products/favorite-button'
 import { ShareButton } from '@/components/products/share-button'
 import { PriceTag } from '@/components/products/price-tag'
+import { formatMoney } from '@/lib/format'
+import { AddToWishlist } from '@/components/products/add-to-wishlist'
 
 /** Prix + choix des options + panier : le prix affiché est toujours celui de l'option choisie. */
 export function ProductBuyBox({ product }: { product: Product }) {
@@ -34,7 +36,17 @@ export function ProductBuyBox({ product }: { product: Product }) {
         <ShareButton title={product.name} product={product} />
       </div>
 
+      {product.deposit && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:bg-amber-950/20">
+          <p className="font-medium">Réservation avec acompte : {formatMoney(product.deposit.amount, product.currency)} ({product.deposit.percent} %)</p>
+          <p className="text-muted-foreground">Payez l&apos;acompte en ligne, venez voir l&apos;article à la boutique et payez le reste sur place. Acompte remboursé si la boutique annule.</p>
+        </div>
+      )}
+      {product.sizeClass && product.sizeClass !== 'standard' && !product.deposit && (
+        <p className="text-xs text-muted-foreground">Colis {product.sizeClass === 'xl' ? 'très volumineux' : 'volumineux'} : livré par un livreur équipé d&apos;un véhicule adapté (supplément de livraison).</p>
+      )}
       <ShareButton title={product.name} product={product} whatsapp />
+      <AddToWishlist product={product} variant={variant} />
     </>
   )
 }

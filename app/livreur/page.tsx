@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { DriverMoneyPanel } from "@/components/driver/driver-money-panel"
+import { DriverLevelCard } from "@/components/driver/driver-level-card"
+import { useFeature } from "@/components/providers/features-provider"
 import Link from "next/link"
 import { AlertTriangle, ArrowRight, CheckCircle2, DollarSign, MapPin, Navigation, Package, Route, Truck } from "lucide-react"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { AlertTeamButton } from "@/components/alerts/alert-team-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -24,6 +27,7 @@ export default function DriverDashboard() {
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [available, setAvailable] = useState(false)
   const [switching, setSwitching] = useState(false)
+  const levelsOn = useFeature("driver_levels")
 
   const load = useCallback(() => {
     api.get<DriverStats>("/driver/stats").then((s) => { setStats(s); setAvailable(s.isAvailable) }).catch(() => null)
@@ -58,7 +62,7 @@ export default function DriverDashboard() {
       role="livreur"
       title="Tableau de bord"
       description={`Bonjour, ${user?.name ?? ""}`}
-      actions={
+      actions={<div className="flex flex-wrap items-center gap-2"><AlertTeamButton variant="sos" />{
         <Card className="p-4">
           <div className="flex items-center gap-3">
             <div className={`flex h-10 w-10 items-center justify-center rounded-full ${available ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}`}>
@@ -71,13 +75,15 @@ export default function DriverDashboard() {
             <Switch checked={available} disabled={switching} onCheckedChange={toggleAvailability} aria-label="Disponibilité" />
           </div>
         </Card>
-      }
+      }</div>}
     >
       {gpsError && (available || active) && (
         <p role="alert" className="mb-6 flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
           <AlertTriangle className="h-4 w-4 shrink-0" />{gpsError}
         </p>
       )}
+
+      <DriverLevelCard />
 
       {/* Espèces à reverser (jauge), caution et niveau */}
       <div className="mb-6"><DriverMoneyPanel compact /></div>
@@ -152,7 +158,7 @@ export default function DriverDashboard() {
         </Card>
       </div>
 
-      {stats && stats.completed >= 20 && (
+      {!levelsOn && stats && stats.completed >= 20 && (
         <p className="mt-6 text-center text-sm"><Badge variant="secondary">Livreur confirmé</Badge> Vous pouvez prendre les grosses commandes.</p>
       )}
     </DashboardShell>

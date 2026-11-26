@@ -1,5 +1,6 @@
 'use client'
 
+import { liveInterval } from '@/lib/data-saver'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowDownToLine, ArrowUpFromLine, ChevronLeft, ChevronRight, Clock, Info, Loader2, Wallet as WalletIcon } from 'lucide-react'
@@ -54,7 +55,7 @@ export function WalletView({ role }: { role: 'vendor' | 'driver' }) {
   const hasPending = payouts?.data.some((p) => p.status === 'pending' || p.status === 'processing') ?? false
   useEffect(() => {
     if (!hasPending) return
-    const timer = setInterval(load, 30000)
+    const timer = setInterval(load, liveInterval(30000))
     return () => clearInterval(timer)
   }, [hasPending, load])
 

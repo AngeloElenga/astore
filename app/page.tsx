@@ -19,8 +19,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Le panier sera branché à l'étape suivante */}
-      <Header cartItemCount={0} />
+      <Header />
 
       <main className="flex-1">
         <HeroSection

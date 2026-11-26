@@ -55,12 +55,14 @@ export const PAYOUT_STATUS: Record<string, { label: string; className: string }>
 
 export const LEDGER_KIND: Record<string, string> = {
   order_sale: 'Vente',
+  pickup_cash_commission: 'Part AStore (retrait payé en espèces)',
   delivery_earning: 'Livraison',
   commission: 'Commission AStore',
   payout: 'Retrait',
   payout_reversal: 'Retrait annulé (recrédité)',
   refund: 'Remboursement client',
   adjustment: 'Ajustement',
+  subscription: 'Abonnement',
 }
 
 export const operatorLabel = (value: string) => OPERATORS.find((op) => op.value === value)?.label ?? value
@@ -71,12 +73,26 @@ export function cashToCollect(order: { paymentStatus: string; chargeAmount?: num
   return { amount: order.chargeAmount ?? order.total, currency: (order.paymentCurrency ?? order.currency) as 'USD' | 'CDF' }
 }
 
+// Mêmes valeurs que l'API (App\\Enums\\VehicleType)
 export const VEHICLE_TYPES = [
   { value: 'moto', label: 'Moto', needsPlate: true },
-  { value: 'car', label: 'Voiture', needsPlate: true },
-  { value: 'bicycle', label: 'Vélo', needsPlate: false },
-  { value: 'foot', label: 'À pied', needsPlate: false },
+  { value: 'tricycle', label: 'Tricycle (cargo)', needsPlate: true },
+  { value: 'voiture', label: 'Voiture', needsPlate: true },
+  { value: 'camionnette', label: 'Camionnette', needsPlate: true },
+  { value: 'velo', label: 'Vélo', needsPlate: false },
 ]
+
+export const SIZE_CLASSES = [
+  { value: 'standard', label: 'Standard', hint: 'Tient sur une moto' },
+  { value: 'bulky', label: 'Volumineux', hint: 'Tricycle, voiture ou camionnette (frigo, matelas, sac de ciment…)' },
+  { value: 'xl', label: 'Très volumineux', hint: 'Camionnette seulement (meubles, gros électroménager…)' },
+] as const
+
+export const FULFILLMENT: Record<string, string> = {
+  driver: 'Livreur AStore',
+  pickup: 'Retrait en boutique',
+  vendor: 'Livraison par la boutique',
+}
 
 export const VEHICLE: Record<string, string> = Object.fromEntries(VEHICLE_TYPES.map((v) => [v.value, v.label]))
 

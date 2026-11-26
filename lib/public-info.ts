@@ -41,6 +41,10 @@ export interface PublicInfo {
     claimDays: number
     promoCodes: boolean
     contactForm: boolean
+    groupedDelivery?: boolean
+    groupDeliveryDiscount?: number
+    groupBuy?: boolean
+    groupBuyMaxQuantity?: number
     operators: { value: string; label: string }[]
     vehicles: { value: string; label: string }[]
   }

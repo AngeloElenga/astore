@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/components/vendor/verification-badge"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -15,6 +16,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { formatMoney } from "@/lib/format"
 import { ProductBuyBox } from "@/components/products/product-buy-box"
 import { MakeOffer } from "@/components/products/make-offer"
+import { GroupBuyBox } from "@/components/group-buy/group-buy-box"
 import { priceLine } from "@/lib/share"
 import { getProduct, getProducts, getReviews, getVendor } from "@/lib/server/catalog"
 import { getHome } from "@/lib/server/catalog"
@@ -115,6 +117,7 @@ export default async function ProductPage({ params }: Props) {
 
               <ProductBuyBox product={product} />
               <div className="mt-3"><MakeOffer product={product} /></div>
+              <GroupBuyBox product={product} />
 
               {/* Caractéristiques du produit */}
               {product.specList && product.specList.length > 0 && (
@@ -166,7 +169,8 @@ export default async function ProductPage({ params }: Props) {
                       <div className="min-w-0 flex-1">
                         <Link href={`/vendeurs/${vendor.id}`} className="font-semibold text-foreground transition-colors hover:text-primary">
                           {vendor.businessName}
-                        </Link>
+                        </Link>{" "}
+                        <VerificationBadge tier={vendor.verification} size="sm" />
                         {vendor.description && (
                           <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{vendor.description}</p>
                         )}
@@ -174,6 +178,12 @@ export default async function ProductPage({ params }: Props) {
                           <span className="flex items-center gap-1">
                             <MapPin className="h-4 w-4" />
                             {[vendor.district, vendor.city].filter(Boolean).join(", ")}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Truck className="h-4 w-4" />
+                            {vendor.deliveryCommunes && vendor.deliveryCommunes.length > 0
+                              ? `Livre à : ${vendor.deliveryCommunes.join(", ")}`
+                              : "Livre dans toute la ville"}
                           </span>
                           {vendor.rating.count > 0 && (
                             <span className="flex items-center gap-1">

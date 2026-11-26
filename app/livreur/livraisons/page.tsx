@@ -1,11 +1,12 @@
 "use client"
 
+import { liveInterval } from "@/lib/data-saver"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useLive } from "@/lib/live"
 import { playAlert } from "@/lib/sound"
 import { RouteInfo } from "@/components/driver/route-info"
 import { useRouter } from "next/navigation"
-import { Banknote, Loader2, MapPin, Package, RefreshCw, Store } from "lucide-react"
+import { Banknote, CloudRain, Loader2, MapPin, Package, RefreshCw, Store, Truck, Zap } from "lucide-react"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { Badge } from "@/components/ui/badge"
@@ -46,7 +47,7 @@ export default function AvailableOrdersPage() {
   // Rafraîchie toutes les 20 secondes, et tout de suite quand une commande est prête ou prise
   useEffect(() => {
     load()
-    const timer = setInterval(load, 20000)
+    const timer = setInterval(load, liveInterval(20000))
     return () => clearInterval(timer)
   }, [load])
   useLive(['astore:orders-available', 'astore:notification'], () => load())
@@ -55,7 +56,9 @@ export default function AvailableOrdersPage() {
     setClaiming(order.id)
     try {
       await api.post(`/driver/orders/${order.id}/claim`)
-      toast.success("Commande prise. Allez la récupérer à la boutique.")
+      toast.success(order.deliveryGroup && order.deliveryGroup.size > 1
+        ? "Course groupée prise : récupérez les colis dans chaque boutique."
+        : "Commande prise. Allez la récupérer à la boutique.")
       router.push("/livreur/en-cours")
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "Impossible de prendre cette commande.")
@@ -102,19 +105,42 @@ export default function AvailableOrdersPage() {
         {sorted.map(({ order, toShop, shopToClient }) => {
           const cash = cashToCollect(order)
           const items = (order.items ?? []).reduce((sum, i) => sum + i.quantity, 0)
+          // Course groupée : plusieurs boutiques, un seul client, un seul trajet
+          const group = order.deliveryGroup && order.deliveryGroup.size > 1 ? order.deliveryGroup : null
+          const money = (byCurrency?: Partial<Record<"USD" | "CDF", number>>) =>
+            Object.entries(byCurrency ?? {}).map(([c, v]) => formatMoney(v ?? 0, c as "USD" | "CDF")).join(" + ")
           return (
             <Card key={order.id}>
               <CardContent className="space-y-4 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-semibold">{order.orderNumber}</p>
-                    <p className="text-sm text-muted-foreground">{items} article{items > 1 ? "s" : ""}</p>
+                    {group
+                      ? <p className="flex items-center gap-1.5 font-semibold"><Truck className="h-4 w-4 text-primary" /> Course groupée · {group.size} boutiques</p>
+                      : <p className="font-semibold">{order.orderNumber}</p>}
+                    <p className="text-sm text-muted-foreground">{group ? "Un seul client, un seul code de livraison" : `${items} article${items > 1 ? "s" : ""}`}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-xl font-bold text-primary">{formatMoney(order.driverEarning ?? 0, order.currency)}</p>
+                    <p className="text-xl font-bold text-primary">{group?.earnings ? money(group.earnings) : formatMoney(order.driverEarning ?? 0, order.currency)}</p>
                     <p className="text-xs text-muted-foreground">votre gain</p>
+                    {order.bonus && order.bonus.amount > 0 && (
+                      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">
+                        {order.bonus.reason?.includes("Pluie") ? <CloudRain className="h-3 w-3" /> : <Zap className="h-3 w-3" />}
+                        +{formatMoney(order.bonus.amount, order.currency)} bonus{order.bonus.reason ? ` · ${order.bonus.reason}` : ""}
+                      </p>
+                    )}
                   </div>
                 </div>
+
+                {group && (
+                  <ol className="space-y-1 rounded-md bg-muted/50 p-3 text-sm">
+                    {group.orders.map((o, i) => (
+                      <li key={o.id} className="flex gap-2">
+                        <span className="font-medium text-primary">{i + 1}.</span>
+                        <span><strong translate="no">{o.shop}</strong>{o.address && <span className="text-muted-foreground"> · {o.address}</span>}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
 
                 <div className="space-y-2 text-sm">
                   <p className="flex items-start gap-2">
@@ -133,7 +159,12 @@ export default function AvailableOrdersPage() {
 
                 <div className="flex flex-wrap gap-2">
                   {order.lockedReason?.startsWith("Grosse") && <Badge className="bg-purple-100 text-purple-800">Grosse commande</Badge>}
-                  {cash && <Badge className="gap-1 bg-amber-100 text-amber-900"><Banknote className="h-3 w-3" />Espèces à encaisser : {formatMoney(cash.amount, cash.currency)}</Badge>}
+                  {order.sizeClass && order.sizeClass !== "standard" && (
+                    <Badge className="bg-slate-200 text-slate-800">{order.sizeClass === "xl" ? "Très volumineux" : "Volumineux"}</Badge>
+                  )}
+                  {group && group.cash && Object.keys(group.cash).length > 0
+                    ? <Badge className="gap-1 bg-amber-100 text-amber-900"><Banknote className="h-3 w-3" />Espèces à encaisser : {money(group.cash)}</Badge>
+                    : cash && <Badge className="gap-1 bg-amber-100 text-amber-900"><Banknote className="h-3 w-3" />Espèces à encaisser : {formatMoney(cash.amount, cash.currency)}</Badge>}
                   {order.traffic?.level && <Badge className={TRAFFIC[order.traffic.level].className}>{TRAFFIC[order.traffic.level].label}</Badge>}
                 </div>
 
@@ -141,7 +172,7 @@ export default function AvailableOrdersPage() {
                   <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{order.lockedReason}</p>
                 )}
                 <Button className="w-full" onClick={() => claim(order)} disabled={claiming !== null || Boolean(order.lockedReason)}>
-                  {order.lockedReason ? "Indisponible pour vous" : claiming === order.id ? "Un instant…" : "Prendre cette commande"}
+                  {order.lockedReason ? "Indisponible pour vous" : claiming === order.id ? "Un instant…" : group ? "Prendre la course groupée" : "Prendre cette commande"}
                 </Button>
               </CardContent>
             </Card>

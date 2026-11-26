@@ -35,6 +35,11 @@ async function request<T>(method: string, path: string, body?: Body): Promise<T>
       window.dispatchEvent(new Event('astore:unauthenticated'))
     }
 
+    // Fonction non incluse dans la formule d'abonnement de la boutique : proposer de changer de formule
+    if (response.status === 403 && data?.code === 'plan_required' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('astore:plan-required', { detail: { message: data?.message, plan: data?.plan } }))
+    }
+
     // Erreur du serveur : jamais de détail technique (SQL) affiché à l'utilisateur
     const isServerError = response.status >= 500
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { PlanGate } from "@/components/subscription/plan-gate"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ArrowDownRight, ArrowUpRight, Loader2, Minus } from "lucide-react"
@@ -73,6 +74,7 @@ export default function VendorSalesPage() {
 
   return (
     <DashboardShell role="vendeur" title="Ventes" description="Commandes livrées seulement : c'est l'argent réellement gagné">
+      <PlanGate feature="sales_charts">
       <div className="mb-6 flex flex-wrap items-center gap-2">
         {PERIODS.map((period) => (
           <button key={period.days} onClick={() => setDays(period.days)}
@@ -221,6 +223,7 @@ export default function VendorSalesPage() {
           </div>
         </div>
       )}
+    </PlanGate>
     </DashboardShell>
   )
 }

@@ -7,6 +7,7 @@ import Link from "next/link"
 import { AlertTriangle, Banknote, Camera, CheckCircle2, KeyRound, Loader2, MapPin, Navigation, Phone, Store, Truck, User } from "lucide-react"
 import { toast } from "sonner"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { AlertTeamButton } from "@/components/alerts/alert-team-button"
 import { MapEmbed } from "@/components/maps/map-embed"
 import { FailDeliveryDialog } from "@/components/driver/fail-delivery-dialog"
 import {
@@ -63,8 +64,15 @@ export default function ActiveDeliveryPage() {
   // La livraison affichée : celle choisie, sinon la première
   const delivery = deliveries.find((d) => d.id === selectedId) ?? deliveries[0] ?? null
 
+  // Livraison groupée : le client a un seul code ; une fois saisi, il est repris pour les autres commandes du groupe
+  const [groupCodes, setGroupCodes] = useState<Record<string, string>>({})
+
   // Changer de livraison efface le code et l'erreur précédents
-  useEffect(() => { setCode(""); setLastError(null) }, [delivery?.id])
+  useEffect(() => {
+    const shared = delivery?.order.deliveryGroup && delivery.status !== "acceptee" ? groupCodes[delivery.order.checkoutId] : undefined
+    setCode(shared ?? "")
+    setLastError(null)
+  }, [delivery?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const { position: myPosition, error: gpsError } = useLocationSharing(deliveries.length > 0)
 
@@ -113,8 +121,10 @@ export default function ActiveDeliveryPage() {
 
   async function confirm() {
     // Position au moment de la remise : contrôle anti-fraude (si l'équipe l'a activé)
+    const used = code
     const updated = await act("confirm", { code, ...(myPosition ? { latitude: myPosition.latitude, longitude: myPosition.longitude } : {}) })
     if (updated) {
+      if (updated.order.deliveryGroup) setGroupCodes((c) => ({ ...c, [updated.order.checkoutId]: used }))
       setDone(updated)
       setDeliveries((list) => list.filter((d) => d.id !== updated.id))
     }
@@ -193,7 +203,8 @@ export default function ActiveDeliveryPage() {
   const target = delivery.status === "acceptee" || delivery.status === "retour" ? shop?.location : client.location
 
   return (
-    <DashboardShell role="livreur" title="Livraison en cours" description={`${deliveries.length} livraison${deliveries.length > 1 ? "s" : ""} en cours`}>
+    <DashboardShell role="livreur" title="Livraison en cours" description={`${deliveries.length} livraison${deliveries.length > 1 ? "s" : ""} en cours`}
+      actions={<AlertTeamButton variant="sos" orderId={delivery?.order.id} />}>
       {/* Plusieurs livraisons : un onglet par commande */}
       {deliveries.length > 1 && (
         <div className="mb-6 flex flex-wrap gap-2">
@@ -211,6 +222,21 @@ export default function ActiveDeliveryPage() {
         <p className="text-2xl font-bold tracking-wide">{order.orderNumber}</p>
         <p className="text-sm text-muted-foreground">{shop?.businessName ?? order.vendor?.name} → {client.district ?? client.city}</p>
       </div>
+
+      {order.deliveryGroup && order.deliveryGroup.size > 1 && (
+        <div className="mb-6 space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
+          <p className="flex items-center gap-2 font-medium"><Truck className="h-4 w-4 text-primary" /> Course groupée : {order.deliveryGroup.size} commandes pour le même client</p>
+          <p className="text-muted-foreground">
+            Récupérez chaque colis avec le code de remise de sa boutique. Chez le client, un seul code de livraison vaut pour toutes les commandes :
+            saisissez-le pour la première, il est repris pour les suivantes.
+          </p>
+          <ul className="flex flex-wrap gap-2">
+            {order.deliveryGroup.orders.map((o) => (
+              <li key={o.id} className="rounded-full border bg-background px-2.5 py-0.5 text-xs"><span translate="no">{o.shop}</span> · {o.orderNumber}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {gpsError && <p role="alert" className="mb-6 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">{gpsError} Le client ne peut pas vous suivre.</p>}
 
@@ -391,8 +417,18 @@ export default function ActiveDeliveryPage() {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><User className="h-5 w-5" />Client</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <p className="font-semibold">{order.client?.name}</p>
+            {order.recipient ? (
+              <div className="space-y-1 rounded-md border border-pink-200 bg-pink-50 p-2 dark:bg-pink-950/20">
+                <p className="font-medium">🎁 Cadeau : à remettre à <strong translate="no">{order.recipient.name}</strong></p>
+                <p className="text-xs text-muted-foreground">Offert par {order.client?.name}. Le code de livraison est donné par la personne qui reçoit.</p>
+              </div>
+            ) : <p className="font-semibold">{order.client?.name}</p>}
             <p className="text-muted-foreground">{[client.street, client.district, client.city].filter(Boolean).join(", ")}</p>
+            {order.recipient?.phone && delivery.status !== "acceptee" && (
+              <Button variant="outline" className="w-full gap-2 bg-transparent" asChild>
+                <a href={`tel:+${order.recipient.phone}`}><Phone className="h-4 w-4" />Appeler {order.recipient.name}</a>
+              </Button>
+            )}
             {order.notes && <p className="rounded-md bg-muted p-2 italic">« {order.notes} »</p>}
             {order.client?.phone && delivery.status !== "acceptee" && (
               <Button variant="outline" className="w-full gap-2 bg-transparent" asChild>

@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useDataSaver } from '@/components/providers/data-saver-provider'
 
 /** Images de couverture qui défilent toutes les 5 secondes (pause au survol). */
 export function BannerCarousel({ images, alt }: { images: string[]; alt: string }) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
+  const { saving } = useDataSaver()
+  if (saving) images = images.slice(0, 1)   // économie de données : une seule bannière, pas de défilement
 
   useEffect(() => {
     if (images.length < 2 || paused) return

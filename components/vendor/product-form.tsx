@@ -12,11 +12,14 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError } from '@/lib/api'
-import type { Category, CategoryAttribute, Currency, VendorProduct } from '@/lib/api-types'
+import type { Category, CategoryAttribute, Currency, SizeClass, VendorProduct } from '@/lib/api-types'
 import { ProductDetailsEditor, type VariantRow } from '@/components/vendor/product-details-editor'
 import { compressImage } from '@/lib/image'
 import { AiProductHelper } from '@/components/vendor/ai-product-helper'
 import { useFeature } from '@/components/providers/features-provider'
+import { SIZE_CLASSES } from '@/lib/labels'
+import { PlanUpsell } from '@/components/subscription/plan-gate'
+import { usePlan } from '@/hooks/use-plan'
 
 const MAX_IMAGES = 5
 
@@ -38,9 +41,21 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
     sale_ends_at: product?.saleEndsAt ? product.saleEndsAt.slice(0, 10) : '',
     search_keywords: product?.searchKeywords ?? '',
     negotiable: product?.negotiable ?? false,
+    low_stock_alert: product?.lowStockAlert != null ? String(product.lowStockAlert) : '',
     auto_accept_price: product?.autoAcceptPrice != null ? String(product.autoAcceptPrice) : '',
+    group_on: product?.groupPrice != null,
+    group_price: product?.groupPrice != null ? String(product.groupPrice) : '',
+    group_size: product?.groupSize != null ? String(product.groupSize) : '3',
+    group_hours: product?.groupHours != null ? String(product.groupHours) : '48',
+    size_class: (product?.sizeClass ?? 'standard') as SizeClass,
+    deposit_on: product?.depositPercent != null,
+    deposit_percent: product?.depositPercent != null ? String(product.depositPercent) : '10',
   })
-  const aiAssistant = useFeature('ai_product_assistant')
+  const heavyOn = useFeature('heavy_items')
+  const depositOn = useFeature('deposit_booking')
+  const groupBuyOn = useFeature('group_buy')
+  const plan = usePlan()
+  const aiAssistant = useFeature('ai_product_assistant') && plan.allows('ai_assistant')
   const offersOn = useFeature('price_offers')
   const [attributes, setAttributes] = useState<CategoryAttribute[]>([])
   const [specs, setSpecs] = useState<Record<string, string>>(
@@ -123,7 +138,17 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
       sale_price: form.sale_price.trim() ? Number(form.sale_price.replace(',', '.')) : null,
       sale_starts_at: form.sale_price.trim() && form.sale_starts_at ? form.sale_starts_at : null,
       sale_ends_at: form.sale_price.trim() && form.sale_ends_at ? `${form.sale_ends_at} 23:59:59` : null,
+      low_stock_alert: form.low_stock_alert.trim() === '' ? null : Number(form.low_stock_alert),
       auto_accept_price: form.negotiable && form.auto_accept_price.trim() ? Number(form.auto_accept_price.replace(',', '.')) : null,
+      group_on: undefined,
+      deposit_on: undefined,
+      // Réservation avec acompte : vide = vente normale
+      deposit_percent: depositOn && form.deposit_on ? Number(form.deposit_percent) || null : depositOn ? null : undefined,
+      size_class: heavyOn ? form.size_class : undefined,
+      // Achat groupé : désactivé = champs vides
+      group_price: form.group_on && form.group_price.trim() ? Number(form.group_price.replace(',', '.')) : null,
+      group_size: form.group_on && form.group_price.trim() ? Number(form.group_size) || null : null,
+      group_hours: form.group_on && form.group_price.trim() ? Number(form.group_hours) || null : null,
       specs: Object.fromEntries(Object.entries(specs).filter(([, v]) => v.trim() !== '')),
       variants: useVariants
         ? variantRows.map((r) => ({
@@ -316,6 +341,47 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
               {useVariants && <p className="text-xs text-muted-foreground">Calculé à partir des variantes.</p>}
               {error('stock')}
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="low_stock_alert">M’alerter quand il reste</Label>
+              <Input id="low_stock_alert" type="number" min={0} inputMode="numeric" placeholder="5" value={form.low_stock_alert} onChange={field('low_stock_alert')} />
+              <p className="text-xs text-muted-foreground">Vous (et vos employés « Catalogue ») êtes prévenus à ce seuil, puis à la rupture. 0 = pas d’alerte.</p>
+              {error('low_stock_alert')}
+            </div>
+            {heavyOn && (
+              <div className="space-y-2 border-t pt-4">
+                <Label>Taille du colis</Label>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {SIZE_CLASSES.map((c) => (
+                    <button key={c.value} type="button" onClick={() => setForm({ ...form, size_class: c.value })}
+                      className={`rounded-lg border p-2 text-left text-sm transition ${form.size_class === c.value ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:border-primary/50'}`}>
+                      <span className="font-medium">{c.label}</span>
+                      <span className="block text-xs text-muted-foreground">{c.hint}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">Les colis volumineux ont un supplément de livraison et ne sont proposés qu&apos;aux livreurs équipés du bon véhicule.</p>
+                {error('size_class')}
+              </div>
+            )}
+            {depositOn && (
+              <div className="space-y-2 border-t pt-4">
+                <div className="flex items-start gap-3">
+                  <Switch checked={form.deposit_on} onCheckedChange={(v) => setForm({ ...form, deposit_on: v })} />
+                  <div>
+                    <p className="text-sm font-medium">Réservation avec acompte</p>
+                    <p className="text-xs text-muted-foreground">Pour un véhicule ou un gros équipement : le client paie un acompte en ligne, vient voir l&apos;article à la boutique et vous paie le reste sur place. La commission AStore est prise sur l&apos;acompte.</p>
+                  </div>
+                </div>
+                {form.deposit_on && (
+                  <div className="flex items-center gap-2">
+                    <Input type="number" min={1} max={90} inputMode="numeric" className="w-24" value={form.deposit_percent} onChange={field('deposit_percent')} />
+                    <span className="text-sm text-muted-foreground">% du prix
+                      {form.price && Number(form.deposit_percent) > 0 ? ` (soit environ ${Math.ceil(Number(form.price.replace(',', '.')) * Number(form.deposit_percent) / 100).toLocaleString('fr-FR')} ${form.currency === 'CDF' ? 'FC' : '$'})` : ''}</span>
+                  </div>
+                )}
+                {error('deposit_percent')}
+              </div>
+            )}
             <div className="space-y-3 border-t pt-4">
               <div>
                 <p className="text-sm font-medium">Promotion (facultatif)</p>
@@ -361,8 +427,9 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
                   <div>
                     <p className="text-sm font-medium">Prix négociable</p>
                     <p className="text-xs text-muted-foreground">Les clients peuvent vous proposer un prix ; vous acceptez, refusez ou contre-proposez.</p>
+                    {!plan.allows('price_offers') && <PlanUpsell compact feature="price_offers" planName={plan.planWith('price_offers')?.name ?? null} />}
                   </div>
-                  <Switch checked={form.negotiable} onCheckedChange={(v) => setForm({ ...form, negotiable: v })} />
+                  <Switch checked={form.negotiable} disabled={!plan.allows('price_offers') && !form.negotiable} onCheckedChange={(v) => setForm({ ...form, negotiable: v })} />
                 </div>
                 {form.negotiable && (
                   <div className="space-y-1">
@@ -370,6 +437,38 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
                     <Input id="auto_accept_price" inputMode="decimal" placeholder="Ex. 28" value={form.auto_accept_price} onChange={field('auto_accept_price')} />
                     <p className="text-xs text-muted-foreground">Toute offre à ce prix ou plus est acceptée sans attendre. Ce prix n’est jamais montré au client.</p>
                     {error('auto_accept_price')}
+                  </div>
+                )}
+              </div>
+            )}
+            {groupBuyOn && (
+              <div className="space-y-3 border-t pt-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-medium">Achat groupé</p>
+                    <p className="text-xs text-muted-foreground">Un prix plus bas quand plusieurs clients achètent ensemble. Ils paient d’avance ; vous ne recevez les commandes que si le groupe est complet.</p>
+                    {!plan.allows('group_buy') && <PlanUpsell compact feature="group_buy" planName={plan.planWith('group_buy')?.name ?? null} />}
+                  </div>
+                  <Switch checked={form.group_on} disabled={!plan.allows('group_buy') && !form.group_on} onCheckedChange={(v) => setForm({ ...form, group_on: v })} />
+                </div>
+                {form.group_on && (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="group_price">Prix de groupe</Label>
+                      <Input id="group_price" inputMode="decimal" placeholder="Ex. 25" value={form.group_price} onChange={field('group_price')} />
+                      {error('group_price')}
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="group_size">Participants</Label>
+                      <Input id="group_size" type="number" min={2} max={50} value={form.group_size} onChange={field('group_size')} />
+                      {error('group_size')}
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="group_hours">Durée (heures)</Label>
+                      <Input id="group_hours" type="number" min={1} max={168} value={form.group_hours} onChange={field('group_hours')} />
+                      {error('group_hours')}
+                    </div>
+                    <p className="text-xs text-muted-foreground sm:col-span-3">Le prix de groupe doit être inférieur au prix normal. Le stock est réservé dès le paiement de chaque participant.</p>
                   </div>
                 )}
               </div>

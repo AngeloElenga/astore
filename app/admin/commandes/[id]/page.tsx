@@ -1,5 +1,6 @@
 "use client"
 
+import { liveInterval } from "@/lib/data-saver"
 import { use, useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { ChevronLeft, Download, Loader2, MapPin, UserMinus, XCircle } from "lucide-react"
@@ -42,7 +43,7 @@ export default function AdminOrderPage({ params }: { params: Promise<{ id: strin
   useEffect(() => watchOrder(Number(id)), [watchOrder, id])
   useLive(["astore:order"], () => load())
   useEffect(() => {
-    const timer = setInterval(load, 20000)
+    const timer = setInterval(load, liveInterval(20000))
     return () => clearInterval(timer)
   }, [load])
 

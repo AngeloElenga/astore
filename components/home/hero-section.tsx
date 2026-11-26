@@ -1,5 +1,6 @@
 "use client"
 
+import { useDataSaver } from "@/components/providers/data-saver-provider"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -15,9 +16,9 @@ const features = [
 
 const SLIDE_INTERVAL = 5000
 
-/** Fond animé : les photos des produits populaires du moment (aucune image fixe à maintenir). */
 export function HeroSection({ images = [] }: { images?: string[] }) {
-  const SLIDES = images
+  const { saving } = useDataSaver()
+  const SLIDES = saving ? [] : images
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
   const [current, setCurrent] = useState(0)
@@ -42,7 +43,8 @@ export function HeroSection({ images = [] }: { images?: string[] }) {
       aria-labelledby="hero-title"
       className="relative overflow-hidden bg-sidebar text-sidebar-foreground"
     >
-      <div aria-hidden="true" className="absolute inset-0">
+      {/* Images en arrière-plan, avec un léger voile sombre pour la lisibilité */}
+      <div aria-hidden="true" className="saver-hide absolute inset-0">
         {SLIDES.map((src, index) => (
           <div
             key={src}
@@ -60,37 +62,39 @@ export function HeroSection({ images = [] }: { images?: string[] }) {
               src={src}
               alt=""
               className="h-full w-full object-cover"
-              loading={index === 0 ? "eager" : "lazy"}
+              loading="lazy"
               onLoad={() => setLoaded((s) => ({ ...s, [index]: true }))}
               onError={(e) => {
-                e.currentTarget.style.display = "none"   // photo supprimée entre-temps : on garde le fond
+                e.currentTarget.style.display = "none"
               }}
             />
           </div>
         ))}
 
-        <div className="absolute inset-0 bg-sidebar/80" />
-        <div className="absolute inset-0 bg-gradient-to-r from-sidebar/95 via-sidebar/70 to-sidebar/40" />
+        {/* ⚠️ Overlay léger : image visible, texte lisible */}
+        <div className="absolute inset-0 bg-black/30" />
+        {/* Dégradé subtil de gauche à droite pour renforcer le contraste côté texte */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/20 to-transparent" />
       </div>
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="py-16 sm:py-20 lg:py-28">
           <div className="max-w-3xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-primary/20 px-4 py-2 text-sm text-primary ring-1 ring-primary/30 backdrop-blur-sm">
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm text-white ring-1 ring-white/30 backdrop-blur-sm">
               <MapPin className="h-4 w-4" aria-hidden="true" />
               <span>Livraison disponible partout à Kinshasa</span>
             </div>
 
             <h1
               id="hero-title"
-              className="text-4xl font-bold tracking-tight text-balance drop-shadow-lg sm:text-5xl lg:text-6xl"
+              className="text-4xl font-bold tracking-tight text-balance text-white drop-shadow-2xl sm:text-5xl lg:text-6xl"
             >
               Achetez facilement,{" "}
-              <span className="text-primary">livraison rapide</span>{" "}
+              <span className="text-primary drop-shadow-lg">livraison rapide</span>{" "}
               avec suivi GPS
             </h1>
 
-            <p className="mt-6 max-w-2xl text-lg text-pretty text-sidebar-foreground/80 drop-shadow sm:text-xl">
+            <p className="mt-6 max-w-2xl text-lg text-pretty text-white/90 drop-shadow-lg sm:text-xl">
               Découvrez des milliers de produits de vendeurs locaux et faites-vous
               livrer rapidement. Suivez votre commande en temps réel sur la carte.
             </p>
@@ -130,7 +134,7 @@ export function HeroSection({ images = [] }: { images?: string[] }) {
                 asChild
                 size="lg"
                 variant="outline"
-                className="border-sidebar-border bg-transparent text-sidebar-foreground backdrop-blur-sm hover:bg-sidebar-accent"
+                className="border-white/40 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20"
               >
                 <Link href="/comment-ca-marche">Comment ça marche ?</Link>
               </Button>
@@ -138,7 +142,7 @@ export function HeroSection({ images = [] }: { images?: string[] }) {
                 asChild
                 size="lg"
                 variant="ghost"
-                className="text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                className="text-white/90 hover:bg-white/15 hover:text-white"
               >
                 <Link href="/a-propos">À propos de nous</Link>
               </Button>
@@ -152,14 +156,14 @@ export function HeroSection({ images = [] }: { images?: string[] }) {
             {features.map((feature) => (
               <li
                 key={feature.title}
-                className="flex items-center gap-4 rounded-xl bg-sidebar-accent/60 p-4 ring-1 ring-sidebar-border/40 backdrop-blur-sm"
+                className="flex items-center gap-4 rounded-xl bg-white/15 p-4 ring-1 ring-white/20 backdrop-blur-md"
               >
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <feature.icon className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="truncate font-semibold">{feature.title}</h2>
-                  <p className="truncate text-sm text-sidebar-foreground/70">
+                  <h2 className="truncate font-semibold text-white">{feature.title}</h2>
+                  <p className="truncate text-sm text-white/80">
                     {feature.description}
                   </p>
                 </div>
@@ -177,8 +181,8 @@ export function HeroSection({ images = [] }: { images?: string[] }) {
                   aria-label={`Image ${i + 1}`}
                   className={`h-1.5 rounded-full transition-all ${
                     i === current
-                      ? "w-8 bg-primary"
-                      : "w-1.5 bg-sidebar-foreground/40 hover:bg-sidebar-foreground/70"
+                      ? "w-8 bg-white"
+                      : "w-1.5 bg-white/40 hover:bg-white/70"
                   }`}
                 />
               ))}

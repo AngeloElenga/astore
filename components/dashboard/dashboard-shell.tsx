@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { DashboardSidebar } from '@/components/dashboard/sidebar'
 import { LegalBanner } from '@/components/layout/legal-banner'
 import { NotificationBell } from '@/components/layout/notification-bell'
@@ -26,6 +27,17 @@ export function DashboardShell(props: {
   const router = useRouter()
   const pathname = usePathname()
   const { user, loading } = useAuth()
+
+  // Fonction hors formule : proposer de voir les formules (une seule fois, même si plusieurs appels échouent)
+  useEffect(() => {
+    if (props.role !== 'vendeur') return
+    const onPlan = () => toast.info('Fonction non incluse dans votre formule.', {
+      id: 'plan-required',
+      action: user?.role === 'vendeur' ? { label: 'Voir les formules', onClick: () => router.push('/vendeur/abonnement') } : undefined,
+    })
+    window.addEventListener('astore:plan-required', onPlan)
+    return () => window.removeEventListener('astore:plan-required', onPlan)
+  }, [props.role, router, user?.role])
 
   // Garde-fou dev : si le rôle n'est pas fourni, on le voit tout de suite.
   if (process.env.NODE_ENV !== 'production' && !props.role) {

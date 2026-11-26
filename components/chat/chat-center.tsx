@@ -1,5 +1,6 @@
 'use client'
 
+import { liveInterval } from '@/lib/data-saver'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -50,7 +51,7 @@ export function ChatCenter({ emptyHint, allowDirect = false }: { emptyHint: stri
   useEffect(() => { loadList() }, [loadList])
   useEffect(() => {
     if (connected) return
-    const t = setInterval(loadList, 20000)
+    const t = setInterval(loadList, liveInterval(20000))
     return () => clearInterval(t)
   }, [connected, loadList])
   useLive(['astore:chat'], () => loadList())
@@ -179,7 +180,7 @@ function Thread({ id, productId, onBack, onActivity }: { id: number; productId: 
   useEffect(() => { fetchNew() }, [fetchNew])
   useEffect(() => {
     if (connected) return
-    const t = setInterval(fetchNew, 6000)
+    const t = setInterval(fetchNew, liveInterval(6000))
     return () => clearInterval(t)
   }, [connected, fetchNew])
   useLive(['astore:chat'], (d) => { if ((d as { conversationId?: number })?.conversationId === id) fetchNew() })

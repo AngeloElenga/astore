@@ -1,5 +1,6 @@
 "use client"
 
+import { liveInterval } from "@/lib/data-saver"
 import { Suspense, useCallback, useEffect, useState } from "react"
 import { useLive } from "@/lib/live"
 import Link from "next/link"
@@ -48,7 +49,7 @@ function OrdersContent() {
 
   useEffect(() => {
     load()
-    const timer = setInterval(load, 30000)
+    const timer = setInterval(load, liveInterval(30000))
     return () => clearInterval(timer)
   }, [load])
 

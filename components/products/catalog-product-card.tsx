@@ -41,6 +41,9 @@ export function CatalogProductCard({ product }: { product: Product }) {
           {product.stock <= 0 && (
             <Badge className="absolute left-2 top-2 bg-destructive text-destructive-foreground">Rupture de stock</Badge>
           )}
+          {product.stock > 0 && product.groupBuy && (
+            <Badge className="absolute bottom-2 right-2 bg-primary text-primary-foreground">Achat groupé</Badge>
+          )}
         </Link>
         <FavoriteButton productId={product.id} className="absolute right-2 top-2" />
       </div>

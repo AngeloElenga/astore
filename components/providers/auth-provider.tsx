@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { TwoFactorRequired } from '@/lib/auth'
 import { api, ApiError } from '@/lib/api'
 import type { User } from '@/lib/api-types'
+import { hasLangCookie, writeLangCookie } from '@/lib/i18n'
 
 export interface RegisterInput {
   name: string
@@ -58,6 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => window.removeEventListener('astore:unauthenticated', onUnauthenticated)
   }, [refresh])
+
+  // Nouvel appareil : le site reprend la langue du compte (celle de ses notifications)
+  useEffect(() => {
+    const locale = user?.locale
+    if (!locale || locale === 'fr' || hasLangCookie()) return
+    writeLangCookie(locale)
+    window.location.reload()
+  }, [user?.locale])
 
   const login = useCallback(async (email: string, password: string) => {
     const data = await api.post<{ user?: User; twoFactorRequired?: boolean; challenge?: string }>('/session/login', { email, password })

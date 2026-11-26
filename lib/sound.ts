@@ -58,7 +58,7 @@ export function setSoundEnabled(on: boolean) {
 
 /** Quel son pour quel type de notification. */
 export function alertKind(type: string): AlertKind {
-  if (/^(order\.new|order\.available|delivery\.arrived|claim\.opened|payment\.review|refund\.failed|order\.annulee|delivery\.released)/.test(type)) return 'urgent'
+  if (/^(alert\.|stock\.out|order\.new|order\.available|delivery\.arrived|claim\.opened|payment\.review|refund\.failed|order\.annulee|delivery\.released)/.test(type)) return 'urgent'
   if (/^(order\.|delivery\.|payment\.|claim\.|payout\.)/.test(type)) return 'step'
   return 'info'
 }

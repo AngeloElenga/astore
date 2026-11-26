@@ -1,5 +1,6 @@
 "use client";
 
+import { useDataSaver } from "@/components/providers/data-saver-provider";
 import { useEffect, useRef, useState } from "react";
 import { AdvancedMarker, APIProvider, Map, Pin, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { distanceKm } from "@/lib/geo";
@@ -241,6 +242,8 @@ export function MapEmbed({
   const shouldShowRoute = showRoute ?? Boolean(destination);
   const [routeInfo, setRouteInfo] = useState<{ distance: string; duration: string } | null>(null);
   const [fitNonce, setFitNonce] = useState(0);
+  const { saving } = useDataSaver();
+  const [showAnyway, setShowAnyway] = useState(false);
   const viewer = useViewerPosition(locateViewer);
 
   const markers: ExtraMarker[] = [
@@ -253,6 +256,21 @@ export function MapEmbed({
   const crowKm = viewer.pos && !destination
     ? distanceKm({ latitude: viewer.pos.lat, longitude: viewer.pos.lng }, { latitude, longitude })
     : null;
+
+  // Économie de données : la carte (lourde) ne se charge qu'à la demande
+  if (saving && !showAnyway) {
+    const target = destination ?? origin;
+    return (
+      <div className={`flex w-full flex-col items-center justify-center gap-3 rounded-lg border bg-muted/60 p-4 text-center text-sm text-muted-foreground ${className}`} style={{ height: typeof height === "number" ? Math.min(height, 220) : 220 }}>
+        <p>Mode économie de données : la carte n’est pas chargée.</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={() => setShowAnyway(true)} className="rounded-md border bg-background px-3 py-1.5 text-foreground hover:bg-muted">Afficher la carte</button>
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`} target="_blank" rel="noreferrer"
+            className="rounded-md border bg-background px-3 py-1.5 text-foreground hover:bg-muted">Ouvrir dans Google Maps</a>
+        </div>
+      </div>
+    );
+  }
 
   if (!apiKey) {
     return (

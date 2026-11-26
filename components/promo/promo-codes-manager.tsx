@@ -14,7 +14,7 @@ import { api, ApiError } from '@/lib/api'
 import type { LaravelPage, PromoCode } from '@/lib/api-types'
 import { formatMoney } from '@/lib/format'
 
-const EMPTY = { code: '', type: 'percent', value: '', currency: 'USD', min_subtotal: '', max_discount: '', starts_at: '', ends_at: '', max_uses: '', max_uses_per_client: '1', first_order_only: false }
+const EMPTY = { code: '', type: 'percent', value: '', currency: 'USD', min_subtotal: '', max_discount: '', starts_at: '', ends_at: '', max_uses: '', max_uses_per_client: '1', first_order_only: false, advertised: true }
 
 export function PromoCodesManager({ basePath, isAdmin }: { basePath: string; isAdmin: boolean }) {
   const [codes, setCodes] = useState<PromoCode[] | null>(null)
@@ -38,7 +38,7 @@ export function PromoCodesManager({ basePath, isAdmin }: { basePath: string; isA
         code: form.code, type: form.type, value: num(form.value), currency: form.currency,
         min_subtotal: num(form.min_subtotal), max_discount: form.type === 'percent' ? num(form.max_discount) : null,
         starts_at: form.starts_at || null, ends_at: form.ends_at || null,
-        max_uses: num(form.max_uses), max_uses_per_client: num(form.max_uses_per_client) ?? 1, first_order_only: form.first_order_only,
+        max_uses: num(form.max_uses), max_uses_per_client: num(form.max_uses_per_client) ?? 1, first_order_only: form.first_order_only, advertised: form.advertised,
       })
       toast.success('Code créé.')
       setForm(null)
@@ -54,6 +54,16 @@ export function PromoCodesManager({ basePath, isAdmin }: { basePath: string; isA
   async function toggle(code: PromoCode) {
     try {
       await api.patch(`${basePath}/${code.id}`, { is_active: !code.isActive })
+      load()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Action impossible.')
+    }
+  }
+
+  async function advertise(code: PromoCode) {
+    try {
+      await api.patch(`${basePath}/${code.id}`, { advertised: !code.advertised })
+      toast.success(code.advertised ? 'Code retiré des « Bons plans ».' : 'Code affiché dans les « Bons plans » AStore.')
       load()
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Action impossible.')
@@ -117,6 +127,10 @@ export function PromoCodesManager({ basePath, isAdmin }: { basePath: string; isA
                   {c.firstOrderOnly ? ' · Première commande' : ''}
                   {c.endsAt ? ` · ${expired ? 'Expiré le' : "Jusqu'au"} ${new Date(c.endsAt).toLocaleDateString('fr-FR')}` : ''}
                 </p>
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Switch checked={c.advertised} onCheckedChange={() => advertise(c)} aria-label="Afficher dans les Bons plans" />
+                  Affiché à tous dans les « Bons plans »
+                </label>
               </CardContent>
             </Card>
           )
@@ -166,6 +180,10 @@ export function PromoCodesManager({ basePath, isAdmin }: { basePath: string; isA
               <div className="flex items-center gap-2">
                 <Switch checked={form.first_order_only} onCheckedChange={(v) => setForm({ ...form, first_order_only: v })} />
                 <Label>Réservé à une première commande</Label>
+              </div>
+              <div className="flex items-start gap-2">
+                <Switch checked={form.advertised} onCheckedChange={(v) => setForm({ ...form, advertised: v })} />
+                <Label className="leading-snug">Faire la publicité de ce code<span className="block text-xs font-normal text-muted-foreground">Il apparaît dans la fenêtre « Bons plans » montrée aux visiteurs d&apos;AStore.</span></Label>
               </div>
             </div>
           )}

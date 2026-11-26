@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { AlertTriangle, ArrowRight, Bike, CheckCircle, Clock, DollarSign, Package, ShoppingCart, Store, Truck, Users } from "lucide-react"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
+import { ActivityChart } from "@/components/admin/activity-chart"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -18,16 +19,21 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState<AdminStats | null>(null)
   const [pending, setPending] = useState<User[] | null>(null)
   const [orders, setOrders] = useState<Order[] | null>(null)
+  const [days, setDays] = useState(14)
+  const [loadingStats, setLoadingStats] = useState(true)
 
   useEffect(() => {
-    api.get<AdminStats>("/admin/stats").then(setStats).catch(() => null)
+    setLoadingStats(true)
+    api.get<AdminStats>(`/admin/stats?days=${days}`).then(setStats).catch(() => null).finally(() => setLoadingStats(false))
+  }, [days])
+
+  useEffect(() => {
     api.get<Paginated<User>>("/admin/users?validation=pending").then((r) => setPending(r.data.slice(0, 5))).catch(() => setPending([]))
     api.get<Paginated<Order>>("/admin/orders").then((r) => setOrders(r.data.slice(0, 6))).catch(() => setOrders([]))
   }, [])
 
   const currencies = stats ? (Object.keys(stats.revenue) as Currency[]) : []
   const byStatus = stats?.orders.byStatus
-  const maxDaily = Math.max(1, ...(stats?.daily.map((d) => d.orders) ?? [1]))
 
   // Alertes : uniquement ce qui demande une action
   const alerts = stats ? [
@@ -102,21 +108,7 @@ export default function AdminDashboard() {
       </div>
 
       <div className="mb-8 grid gap-6 lg:grid-cols-3">
-        {/* Commandes des 14 derniers jours */}
-        <Card className="lg:col-span-2">
-          <CardHeader><CardTitle className="text-lg">Commandes des 14 derniers jours</CardTitle></CardHeader>
-          <CardContent>
-            <div className="flex h-40 items-end gap-1">
-              {stats?.daily.map((day) => (
-                <div key={day.date} className="group flex flex-1 flex-col items-center gap-1">
-                  <span className="text-xs text-muted-foreground opacity-0 group-hover:opacity-100">{day.orders}</span>
-                  <div className="w-full rounded-t bg-primary/70" style={{ height: `${(day.orders / maxDaily) * 100}%`, minHeight: day.orders ? 4 : 1 }} />
-                  <span className="text-[10px] text-muted-foreground">{new Date(day.date).getDate()}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <ActivityChart daily={stats?.daily} days={days} onDays={setDays} loading={loadingStats} />
 
         {/* Où en sont les commandes */}
         <Card>

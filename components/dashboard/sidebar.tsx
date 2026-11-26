@@ -5,8 +5,9 @@ import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 import {
   BarChart3, TicketPercent, MessageSquareWarning, Inbox, UserCog, History, Tag,  UserCircle, CheckCircle, ChevronLeft, Clock, ExternalLink, LayoutDashboard, LogOut, MapPin, Menu, Package,
-  Settings, Shield, ShoppingCart, Store, Truck, Users, Wallet, Activity, Star, MessagesSquare, HandCoins } from "lucide-react"
+  Settings, Shield, ShoppingCart, Store, Truck, Users, Wallet, Activity, Star, MessagesSquare, HandCoins, Siren, MapPinned, Crown, BadgeCheck, CloudRain } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { BrandLogo } from "@/components/brand/brand-logo"
 import { useAuth } from "@/components/providers/auth-provider"
 import type { UserRole } from "@/lib/api-types"
 import { cn } from "@/lib/utils"
@@ -23,6 +24,7 @@ interface SidebarProps {
 }
 
 /** perm : l'une de ces permissions suffit (équipe admin) */
+/** feature : « a|b » = l'une des deux suffit */
 type Item = { name: string; href: string; icon: typeof Store; perm?: string[]; feature?: string; badge?: "chat" }
 
 const MENU: Record<UserRole, Item[]> = {
@@ -34,8 +36,11 @@ const MENU: Record<UserRole, Item[]> = {
     { name: "Avis clients", href: "/vendeur/avis", icon: Star },
     { name: "Messages", href: "/vendeur/messages", icon: MessagesSquare, badge: "chat" },
     { name: "Offres de prix", href: "/vendeur/offres", icon: HandCoins, feature: "price_offers" },
+    { name: "Achats groupés", href: "/vendeur/groupes", icon: Users, feature: "group_buy" },
     { name: "Réclamations", href: "/vendeur/reclamations", icon: MessageSquareWarning },
     { name: "Portefeuille", href: "/vendeur/portefeuille", icon: Wallet },
+    { name: "Abonnement", href: "/vendeur/abonnement", icon: Crown, feature: "subscriptions" },
+    { name: "Vérification", href: "/vendeur/verification", icon: BadgeCheck, feature: "vendor_kyb" },
     { name: "Ma boutique", href: "/vendeur/boutique", icon: Store },
     { name: "Codes promo", href: "/vendeur/promotions", icon: TicketPercent },
     { name: "Employés", href: "/vendeur/employes", icon: UserCog, feature: "vendor_staff" },
@@ -47,20 +52,25 @@ const MENU: Record<UserRole, Item[]> = {
     { name: "En cours", href: "/livreur/en-cours", icon: MapPin },
     { name: "Historique", href: "/livreur/historique", icon: CheckCircle },
     { name: "Mes revenus", href: "/livreur/revenus", icon: Wallet },
+    { name: "Zones et horaires", href: "/livreur/zones", icon: MapPinned, feature: "work_zones" },
     { name: "Mon profil livreur", href: "/livreur/profil", icon: Truck },
     { name: "Mon compte", href: "/compte/parametres", icon: UserCircle },
   ],    
   admin: [
     { name: "Tableau de bord", href: "/admin", icon: LayoutDashboard },
     { name: "Validations", href: "/admin/validations", icon: Clock, perm: ["users.manage"] },
+    { name: "Vérification boutiques", href: "/admin/verifications", icon: BadgeCheck, perm: ["users.view", "users.manage"], feature: "vendor_kyb" },
     { name: "Utilisateurs", href: "/admin/utilisateurs", icon: Users, perm: ["users.view", "users.manage"] },
     { name: "Commandes", href: "/admin/commandes", icon: ShoppingCart, perm: ["orders.view", "orders.manage"] },
+    { name: "Alertes", href: "/admin/alertes", icon: Siren, perm: ["orders.manage"], feature: "team_alerts" },
     { name: "Réclamations", href: "/admin/reclamations", icon: MessageSquareWarning, perm: ["claims.manage"] },
     { name: "Discussions", href: "/admin/discussions", icon: MessagesSquare, feature: "chat_admin", badge: "chat" },
     { name: "Messages", href: "/admin/messages", icon: Inbox, perm: ["messages.manage"] },
     { name: "Finances", href: "/admin/finances", icon: Wallet, perm: ["finance.view", "finance.manage"] },
     { name: "Catalogue", href: "/admin/catalogue", icon: Tag, perm: ["catalog.manage", "reviews.manage"] },
     { name: "Codes promo", href: "/admin/promotions", icon: TicketPercent, perm: ["promo.manage"] },
+    { name: "Abonnements", href: "/admin/abonnements", icon: Crown, perm: ["finance.view", "finance.manage", "settings.manage"], feature: "subscriptions" },
+    { name: "Bonus et niveaux livreurs", href: "/admin/bonus-livreurs", icon: CloudRain, perm: ["settings.manage", "orders.manage"], feature: "surge_bonus|driver_levels" },
     { name: "Équipe", href: "/admin/equipe", icon: UserCog, perm: ["team.manage"] },
     { name: "Journal d'audit", href: "/admin/journal", icon: History, perm: ["audit.view"] },
     { name: "Sécurité", href: "/admin/securite", icon: Shield },
@@ -96,7 +106,7 @@ export function DashboardSidebar(_props: SidebarProps) {
   // Équipe admin et employés : chacun ne voit que ce que son rôle permet
   const items = MENU[menuRole].filter((item) =>
     (!item.perm || adminCan(user, ...item.perm))
-    && (!item.feature || features[item.feature])
+    && (!item.feature || item.feature.split("|").some((f) => features[f]))
     && (!staff || item.href === "/compte/parametres" || canUseVendorArea(user, vendorPageArea(item.href))))
   const RoleIcon = ROLE_ICON[menuRole]
   const displayName = staff ? `${staff.businessName} · ${staff.roleLabel}` : (user.vendorProfile?.businessName ?? user.name)
@@ -145,9 +155,7 @@ export function DashboardSidebar(_props: SidebarProps) {
           {/* Logo */}
           <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
             <Link href="/" className={cn("flex items-center gap-2", collapsed && "mx-auto")}>
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-                <Truck className="h-5 w-5 text-primary-foreground" />
-              </div>
+              <BrandLogo size={36} />
               {!collapsed && <span className="text-lg font-bold">AStore</span>}
             </Link>
             <Button

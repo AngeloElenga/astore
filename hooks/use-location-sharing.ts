@@ -20,17 +20,19 @@ export function useLocationSharing(enabled: boolean) {
         setPosition(point)
         setError(null)
 
+        // Le client et la boutique suivent le livreur : envoi dès qu'il a bougé d'une quinzaine de mètres
+        // (au plus toutes les 8 s), et au moins toutes les 45 s même à l'arrêt (bouchon, attente à la boutique)
         const previous = last.current
-        const moved = !previous || distanceKm(previous.point, point) > 0.03
-        const late = !previous || Date.now() - previous.at > 30000
+        const elapsed = previous ? Date.now() - previous.at : Infinity
+        const moved = !previous || distanceKm(previous.point, point) > 0.015
 
-        if (moved && late) {
+        if ((moved && elapsed > 8000) || elapsed > 45000) {
           last.current = { point, at: Date.now() }
           api.post('/driver/location', point).catch(() => null)   // un envoi raté sera refait au suivant
         }
       },
       () => setError('Position indisponible : activez la localisation du téléphone.'),
-      { enableHighAccuracy: true, maximumAge: 10000 },
+      { enableHighAccuracy: true, maximumAge: 5000 },
     )
 
     return () => navigator.geolocation.clearWatch(watchId)
