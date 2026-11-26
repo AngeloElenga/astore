@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 class RoutingTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function useGoogle(): void
     {

@@ -24,8 +24,8 @@ class OrderReadyForDrivers implements ShouldBroadcastNow
     public function broadcastWith(): array
     {
         return [
-            'id'        => $this->order->id,
-            'latitude'  => $this->order->pickup_latitude,
+            'id' => $this->order->id,
+            'latitude' => $this->order->pickup_latitude,
             'longitude' => $this->order->pickup_longitude,
         ];
     }

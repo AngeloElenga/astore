@@ -24,7 +24,7 @@ class Realtime
         try {
             broadcast($event);
         } catch (\Throwable $e) {
-            Log::warning('Temps réel indisponible : ' . $e->getMessage());
+            Log::warning('Temps réel indisponible : '.$e->getMessage());
         }
     }
 }

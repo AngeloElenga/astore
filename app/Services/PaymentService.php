@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CheckoutStatus;
+use App\Enums\Currency;
 use App\Enums\LedgerAccount;
 use App\Enums\MobileOperator;
 use App\Enums\OrderPaymentStatus;
@@ -13,7 +14,6 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Payments\PaymentGateway;
 use Illuminate\Support\Facades\DB;
-use App\Services\Notifier;
 
 class PaymentService
 {
@@ -42,10 +42,10 @@ class PaymentService
             return $checkout->payments()->create([
                 'provider' => $this->gateway->name(),
                 'operator' => $operator,
-                'phone'    => $phone,
+                'phone' => $phone,
                 'currency' => $checkout->payment_currency,
-                'amount'   => $checkout->total,
-                'status'   => PaymentStatus::Pending,
+                'amount' => $checkout->total,
+                'status' => PaymentStatus::Pending,
             ]);
         });
 
@@ -81,22 +81,31 @@ class PaymentService
             return null;
         }
 
+        // Paiement d'un abonnement de boutique (pas de panier)
+        if ($payment->vendor_subscription_id !== null) {
+            return app(SubscriptionService::class)->applyPayment($payment, $outcome, $amount, $currency, $payload);
+        }
+        // Paiement d'un abonnement livraison (client)
+        if ($payment->delivery_pass_id !== null) {
+            return app(DeliveryPassService::class)->applyPayment($payment, $outcome, $amount, $currency, $payload);
+        }
+
         return DB::transaction(function () use ($payment, $outcome, $amount, $currency, $payload) {
             // Même ordre de verrous partout : le panier d'abord, puis le paiement
             $checkout = Checkout::whereKey($payment->checkout_id)->lockForUpdate()->firstOrFail();
-            $payment  = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
             if ($payment->status !== PaymentStatus::Pending) {
                 // Succès annoncé après un échec ou une expiration : l'argent est pris, la commande est annulée
                 if ($outcome === 'succeeded'
                     && in_array($payment->status, [PaymentStatus::Failed, PaymentStatus::Expired], true)) {
                     $payment->update([
-                        'status'           => PaymentStatus::Review,
-                        'failure_reason'   => 'late_success',
+                        'status' => PaymentStatus::Review,
+                        'failure_reason' => 'late_success',
                         'provider_payload' => $payload,
                     ]);
 
-                    $this->notifier->paymentToReview($payment); // 
+                    $this->notifier->paymentToReview($payment); //
                 }
 
                 return $payment; // doublon : rien à faire
@@ -104,9 +113,9 @@ class PaymentService
 
             if ($outcome === 'failed') {
                 $payment->update([
-                    'status'           => PaymentStatus::Failed,
-                    'failure_reason'   => $payload['reason'] ?? 'declined',
-                    'completed_at'     => now(),
+                    'status' => PaymentStatus::Failed,
+                    'failure_reason' => $payload['reason'] ?? 'declined',
+                    'completed_at' => now(),
                     'provider_payload' => $payload,
                 ]);
 
@@ -119,9 +128,9 @@ class PaymentService
 
             if (! $amountOk || $checkout->status !== CheckoutStatus::PendingPayment) {
                 $payment->update([
-                    'status'           => PaymentStatus::Review,
-                    'failure_reason'   => $amountOk ? 'late_success' : 'amount_mismatch',
-                    'completed_at'     => now(),
+                    'status' => PaymentStatus::Review,
+                    'failure_reason' => $amountOk ? 'late_success' : 'amount_mismatch',
+                    'completed_at' => now(),
                     'provider_payload' => $payload,
                 ]);
 
@@ -131,15 +140,21 @@ class PaymentService
             }
 
             $payment->update([
-                'status'           => PaymentStatus::Succeeded,
-                'completed_at'     => now(),
+                'status' => PaymentStatus::Succeeded,
+                'completed_at' => now(),
                 'provider_payload' => $payload,
             ]);
 
             $checkout->update(['status' => CheckoutStatus::Paid, 'paid_at' => now()]);
 
-            foreach (Order::with('vendor')->where('checkout_id', $checkout->id)->get() as $order) {
-                $this->notifier->newOrder($order);
+            $checkoutOrders = Order::with('vendor')->where('checkout_id', $checkout->id)->get();
+            $held = $checkoutOrders->where('group_hold', true);
+
+            foreach ($checkoutOrders as $order) {
+                // Achat groupé : le vendeur ne la reçoit qu'une fois le groupe complet
+                if (! $order->group_hold) {
+                    $this->notifier->newOrder($order);
+                }
                 $this->emails->receipt($order);
             }
 
@@ -147,9 +162,11 @@ class PaymentService
                 $checkout->client,
                 'payment.confirmed',
                 'Paiement confirmé',
-                'Nous avons bien reçu ' . number_format((float) $payment->amount, $payment->currency === \App\Enums\Currency::Cdf ? 0 : 2, ',', ' ')
-                    . ($payment->currency === \App\Enums\Currency::Cdf ? ' FC' : ' USD')
-                    . '. Votre commande est envoyée au vendeur : nous vous prévenons dès qu\'il l\'accepte.',
+                'Nous avons bien reçu '.number_format((float) $payment->amount, $payment->currency === Currency::Cdf ? 0 : 2, ',', ' ')
+                    .($payment->currency === Currency::Cdf ? ' FC' : ' USD')
+                    .($held->isNotEmpty()
+                        ? ". Votre place dans l'achat groupé est réservée : la commande part chez le vendeur dès que le groupe est complet."
+                        : '. Votre commande est envoyée au vendeur : nous vous prévenons dès qu\'il l\'accepte.'),
                 ['checkoutId' => $checkout->id]
             );
 
@@ -163,6 +180,18 @@ class PaymentService
 
             Order::where('checkout_id', $checkout->id)
                 ->update(['payment_status' => OrderPaymentStatus::Paid->value]);
+
+            // Achat groupé : ce paiement compte dans le groupe (et le complète peut-être)
+            foreach ($held as $order) {
+                app(GroupBuyService::class)->paid($order->fresh());
+            }
+
+            // Cadeau d'une liste d'envies : l'organisateur est prévenu
+            foreach ($checkoutOrders as $order) {
+                if ($order->items()->whereNotNull('wishlist_item_id')->exists()) {
+                    DB::afterCommit(fn () => app(WishlistService::class)->giftPlaced($order->fresh()));
+                }
+            }
 
             return $payment;
         });
@@ -201,7 +230,7 @@ class PaymentService
             ->orderBy('created_at')->limit(100)->get()
             ->each(function (Payment $payment) use (&$count) {
                 $before = $payment->status;
-                $after  = $this->syncWithGateway($payment)?->status;
+                $after = $this->syncWithGateway($payment)?->status;
                 // Un paiement expiré que le fournisseur confirme échoué : rien à signaler
                 if ($after && $after !== $before) {
                     $count++;

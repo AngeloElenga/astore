@@ -20,7 +20,7 @@ class SendWhatsAppMessages extends Command
 
     public function handle(WhatsAppService $whatsapp): int
     {
-        $this->info($whatsapp->processPending() . ' message(s) traité(s).');
+        $this->info($whatsapp->processPending().' message(s) traité(s).');
 
         return self::SUCCESS;
     }

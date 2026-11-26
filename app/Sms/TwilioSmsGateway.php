@@ -14,11 +14,11 @@ class TwilioSmsGateway implements SmsGateway
 {
     public function send(string $to, string $message): array
     {
-        $sid   = (string) config('services.sms.twilio.sid');
+        $sid = (string) config('services.sms.twilio.sid');
         $token = (string) config('services.sms.twilio.token');
         throw_if($sid === '' || $token === '', new \RuntimeException('TWILIO_SID / TWILIO_TOKEN manquants dans .env'));
 
-        $params = ['To' => '+' . ltrim($to, '+'), 'Body' => $message];
+        $params = ['To' => '+'.ltrim($to, '+'), 'Body' => $message];
         $service = (string) config('services.sms.twilio.messaging_service');
         $service !== '' ? $params['MessagingServiceSid'] = $service : $params['From'] = (string) config('services.sms.twilio.from');
 
@@ -27,6 +27,7 @@ class TwilioSmsGateway implements SmsGateway
                 ->post("https://api.twilio.com/2010-04-01/Accounts/{$sid}/Messages.json", $params);
         } catch (ConnectionException $e) {
             report($e);
+
             return ['id' => null, 'status' => 'failed', 'error' => 'network'];
         }
 

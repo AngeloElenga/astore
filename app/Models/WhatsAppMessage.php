@@ -2,14 +2,15 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 
 class WhatsAppMessage extends Model
 {
     use HasUuids;
 
     protected $table = 'whatsapp_messages';
+
     protected $guarded = [];
 
     protected function casts(): array

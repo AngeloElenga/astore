@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 class AiFeaturesTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -35,7 +35,7 @@ class AiFeaturesTest extends TestCase
     public function test_l_assistant_redige_une_fiche_et_ne_garde_que_des_valeurs_valides(): void
     {
         $this->enable('ai_product_assistant');
-        $vendor   = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $category = Category::create(['name' => 'Mode', 'slug' => 'mode']);
         $category->attributeDefinitions()->create(['name' => 'Couleur', 'key' => 'couleur', 'type' => 'select', 'options' => ['Rouge', 'Bleu']]);
         $category->attributeDefinitions()->create(['name' => 'Matière', 'key' => 'matiere', 'type' => 'text']);
@@ -61,7 +61,7 @@ class AiFeaturesTest extends TestCase
 
     public function test_la_moderation_signale_sans_bloquer_par_defaut(): void
     {
-        $admin   = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $product = $this->makeProduct($this->makeVendor());
 
         $this->gemini(['verdict' => 'reject', 'category' => 'weapon', 'confidence' => 0.95, 'reason' => 'Arme à feu.']);

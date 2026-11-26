@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
+use App\Models\Product;
 use App\Models\ProductReview;
+use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -12,9 +15,9 @@ use Tests\TestCase;
 
 class ReviewsAndSalesTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
-    /** @return array{0: \App\Models\Order, 1: \App\Models\User, 2: \App\Models\User, 3: \App\Models\Product} */
+    /** @return array{0: Order, 1: User, 2: User, 3: Product} */
     private function reviewed(): array
     {
         [$order, $vendor, $client, $product] = $this->readyOrder();
@@ -62,7 +65,7 @@ class ReviewsAndSalesTest extends TestCase
     {
         [$order, $vendor] = $this->reviewed();
 
-        $this->signIn($vendor)->getJson('/api/vendor/stats/sales?days=30&currency=' . $order->currency->value)->assertOk()
+        $this->signIn($vendor)->getJson('/api/vendor/stats/sales?days=30&currency='.$order->currency->value)->assertOk()
             ->assertJsonPath('totals.orders', 1)
             ->assertJsonPath('topProducts.0.quantity', (int) $order->items()->sum('quantity'))
             ->assertJsonCount(30, 'series');

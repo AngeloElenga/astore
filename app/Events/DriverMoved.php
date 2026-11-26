@@ -2,7 +2,6 @@
 
 namespace App\Events;
 
-
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 
@@ -13,7 +12,7 @@ class DriverMoved implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('orders.' . $this->orderId)];
+        return [new PrivateChannel('orders.'.$this->orderId)];
     }
 
     public function broadcastAs(): string
@@ -24,9 +23,9 @@ class DriverMoved implements ShouldBroadcastNow
     public function broadcastWith(): array
     {
         return [
-            'orderId'           => $this->orderId,
-            'latitude'          => $this->latitude,
-            'longitude'         => $this->longitude,
+            'orderId' => $this->orderId,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
             'estimatedDelivery' => $this->estimatedDelivery,
         ];
     }

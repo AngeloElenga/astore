@@ -6,14 +6,17 @@ use App\Enums\Currency;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\Ai\ProductModerator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Reader\Csv;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
@@ -26,22 +29,22 @@ class ProductImportService
 
     /** En-tête du fichier → champ */
     public const COLUMNS = [
-        'ID AStore'           => 'id',
-        'Nom'                 => 'name',
-        'Description'         => 'description',
-        'Catégorie'           => 'category',
-        'Prix'                => 'price',
-        'Devise'              => 'currency',
-        'Stock'               => 'stock',
-        'Prix promo'          => 'sale_price',
-        'Mots-clés'           => 'search_keywords',
-        'Actif (oui/non)'     => 'is_active',
+        'ID AStore' => 'id',
+        'Nom' => 'name',
+        'Description' => 'description',
+        'Catégorie' => 'category',
+        'Prix' => 'price',
+        'Devise' => 'currency',
+        'Stock' => 'stock',
+        'Prix promo' => 'sale_price',
+        'Mots-clés' => 'search_keywords',
+        'Actif (oui/non)' => 'is_active',
     ];
 
     /** Fichier modèle (vide) ou export du catalogue actuel. */
     public function spreadsheet(User $vendor, bool $withProducts): string
     {
-        $book  = new Spreadsheet();
+        $book = new Spreadsheet;
         $sheet = $book->getActiveSheet()->setTitle('Produits');
         $headers = array_keys(self::COLUMNS);
         $sheet->fromArray($headers, null, 'A1');
@@ -68,17 +71,17 @@ class ProductImportService
         $lists = $book->createSheet()->setTitle('Listes');
         $categories = Category::where('is_active', true)->orderBy('name')->pluck('name')->values();
         foreach ($categories as $i => $name) {
-            $lists->setCellValue('A' . ($i + 1), $name);
+            $lists->setCellValue('A'.($i + 1), $name);
         }
-        $lists->setSheetState(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN);
+        $lists->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
 
         $validate = function (string $col, string $formula) use ($sheet) {
             $v = $sheet->getCell("{$col}2")->getDataValidation();
             $v->setType(DataValidation::TYPE_LIST)->setAllowBlank(true)->setShowDropDown(true)->setFormula1($formula);
-            $sheet->setDataValidation("{$col}2:{$col}" . (self::MAX_ROWS + 1), $v);
+            $sheet->setDataValidation("{$col}2:{$col}".(self::MAX_ROWS + 1), $v);
         };
         if ($categories->isNotEmpty()) {
-            $validate('D', "Listes!\$A\$1:\$A\$" . $categories->count());
+            $validate('D', 'Listes!$A$1:$A$'.$categories->count());
         }
         $validate('F', '"USD,CDF"');
         $validate('J', '"oui,non"');
@@ -88,7 +91,7 @@ class ProductImportService
         }
         $book->setActiveSheetIndex(0);
 
-        $path = tempnam(sys_get_temp_dir(), 'astore') . '.xlsx';
+        $path = tempnam(sys_get_temp_dir(), 'astore').'.xlsx';
         (new Xlsx($book))->save($path);
 
         return $path;
@@ -96,13 +99,14 @@ class ProductImportService
 
     /**
      * Lit le fichier et contrôle chaque ligne. Avec $apply, enregistre les lignes valides.
+     *
      * @return array{rows: array, created: int, updated: int, invalid: int}
      */
     public function import(User $vendor, UploadedFile $file, bool $apply): array
     {
         $rows = $this->read($file);
         abort_if(count($rows) === 0, 422, 'Le fichier ne contient aucun produit.');
-        abort_if(count($rows) > self::MAX_ROWS, 422, 'Trop de lignes : ' . self::MAX_ROWS . ' produits au maximum par fichier.');
+        abort_if(count($rows) > self::MAX_ROWS, 422, 'Trop de lignes : '.self::MAX_ROWS.' produits au maximum par fichier.');
 
         $categories = Category::where('is_active', true)->get()->keyBy(fn ($c) => $this->key($c->name));
         $own = Product::where('vendor_id', $vendor->id)->withCount('variants')->get()->keyBy('id');
@@ -110,6 +114,7 @@ class ProductImportService
         $report = [];
         $created = $updated = $invalid = 0;
 
+        $activeRoom = null;   // produits encore possibles en vente (formule d'abonnement)
         foreach ($rows as $line => $raw) {
             $data = [];
             foreach (self::COLUMNS as $field) {
@@ -135,13 +140,13 @@ class ProductImportService
             }
 
             $values = array_filter([
-                'name'            => $data['name'],
-                'description'     => $data['description'],
-                'category_id'     => $category?->id,
-                'price'           => $data['price'] !== null ? $this->number($data['price']) : null,
-                'currency'        => $data['currency'] !== null ? strtoupper($data['currency']) : null,
-                'stock'           => $data['stock'] !== null ? $this->number($data['stock']) : null,
-                'sale_price'      => $data['sale_price'] !== null ? $this->number($data['sale_price']) : null,
+                'name' => $data['name'],
+                'description' => $data['description'],
+                'category_id' => $category?->id,
+                'price' => $data['price'] !== null ? $this->number($data['price']) : null,
+                'currency' => $data['currency'] !== null ? strtoupper($data['currency']) : null,
+                'stock' => $data['stock'] !== null ? $this->number($data['stock']) : null,
+                'sale_price' => $data['sale_price'] !== null ? $this->number($data['sale_price']) : null,
                 'search_keywords' => $data['search_keywords'],
             ], fn ($v) => $v !== null);
 
@@ -151,13 +156,13 @@ class ProductImportService
 
             $required = $existing ? 'sometimes' : 'required';
             $validator = Validator::make($values, [
-                'name'            => [$required, 'string', 'max:255'],
-                'description'     => [$required, 'string', 'max:5000'],
-                'category_id'     => [$required, 'integer'],
-                'price'           => [$required, 'numeric', 'min:0.01', 'max:9999999999'],
-                'currency'        => [$required, 'in:' . implode(',', array_map(fn ($c) => $c->value, Currency::cases()))],
-                'stock'           => [$required, 'integer', 'min:0', 'max:1000000'],
-                'sale_price'      => ['nullable', 'numeric', 'min:0.01'],
+                'name' => [$required, 'string', 'max:255'],
+                'description' => [$required, 'string', 'max:5000'],
+                'category_id' => [$required, 'integer'],
+                'price' => [$required, 'numeric', 'min:0.01', 'max:9999999999'],
+                'currency' => [$required, 'in:'.implode(',', array_map(fn ($c) => $c->value, Currency::cases()))],
+                'stock' => [$required, 'integer', 'min:0', 'max:1000000'],
+                'sale_price' => ['nullable', 'numeric', 'min:0.01'],
                 'search_keywords' => ['nullable', 'string', 'max:300'],
             ], [
                 'name.required' => 'Nom manquant.', 'description.required' => 'Description manquante.',
@@ -187,6 +192,19 @@ class ProductImportService
                 $warnings[] = 'Pensez à ajouter des photos : un produit sans photo se vend mal.';
             }
 
+            // Limite de produits en vente de la formule d'abonnement : au-delà, enregistré mais pas mis en vente
+            if (! $errors && ($values['is_active'] ?? false) && ! ($existing?->is_active)) {
+                $activeRoom ??= ($max = app(SubscriptionService::class)->limit($vendor->id, 'max_products')) === null
+                    ? PHP_INT_MAX
+                    : max(0, $max - $vendor->products()->where('is_active', true)->count());
+                if ($activeRoom <= 0) {
+                    $values['is_active'] = false;
+                    $warnings[] = 'Limite de produits en vente de votre formule atteinte : enregistré sans être mis en vente.';
+                } else {
+                    $activeRoom--;
+                }
+            }
+
             $action = $errors ? 'error' : ($existing ? 'update' : 'create');
             $errors ? $invalid++ : ($existing ? $updated++ : $created++);
 
@@ -197,20 +215,20 @@ class ProductImportService
                         $existing->update($values);
                         app(StockAlertService::class)->restocked($existing->refresh(), $previous);
                         if (isset($values['name']) || isset($values['description'])) {
-                            \App\Services\Ai\ProductModerator::queue($existing);
+                            ProductModerator::queue($existing);
                         }
                     } else {
                         $product = $vendor->products()->create($values + ['specs' => []]);
-                        \App\Services\Ai\ProductModerator::queue($product);
+                        ProductModerator::queue($product);
                     }
                 });
             }
 
             $report[] = [
-                'line'     => $line,
-                'action'   => $action,
-                'name'     => $values['name'] ?? $existing?->name,
-                'errors'   => $errors,
+                'line' => $line,
+                'action' => $action,
+                'name' => $values['name'] ?? $existing?->name,
+                'errors' => $errors,
                 'warnings' => $warnings,
             ];
         }
@@ -224,12 +242,12 @@ class ProductImportService
         try {
             $type = match (strtolower($file->getClientOriginalExtension())) {
                 'csv', 'txt' => 'Csv',
-                'xls'        => 'Xls',
-                default      => 'Xlsx',
+                'xls' => 'Xls',
+                default => 'Xlsx',
             };
             $reader = IOFactory::createReader($type);
-            if ($reader instanceof \PhpOffice\PhpSpreadsheet\Reader\Csv) {
-                $reader->setInputEncoding(\PhpOffice\PhpSpreadsheet\Reader\Csv::GUESS_ENCODING);   // Excel enregistre souvent en Windows-1252
+            if ($reader instanceof Csv) {
+                $reader->setInputEncoding(Csv::GUESS_ENCODING);   // Excel enregistre souvent en Windows-1252
             }
             $reader->setReadDataOnly(true);
             $sheet = $reader->load($file->getRealPath())->getSheet(0);

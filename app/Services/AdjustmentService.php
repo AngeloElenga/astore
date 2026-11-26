@@ -48,16 +48,16 @@ class AdjustmentService
             );
 
             $currency = $order->payment_currency ?? $order->currency;
-            $isCash   = $order->checkout?->payment_method === PaymentMethod::Cash;
-            $total    = $vendorCents + $driverCents + $platformCents;
-            $left     = $this->cents($order->charge_amount ?? $order->total) - $this->cents($order->refunded_amount);
+            $isCash = $order->checkout?->payment_method === PaymentMethod::Cash;
+            $total = $vendorCents + $driverCents + $platformCents;
+            $left = $this->cents($order->charge_amount ?? $order->total) - $this->cents($order->refunded_amount);
 
             $errors = [];
 
             if ($total <= 0) {
                 $errors['vendor_amount'][] = 'Le remboursement doit être supérieur à zéro.';
             } elseif ($total > $left) {
-                $errors['vendor_amount'][] = 'Le remboursement dépasse ce qui reste remboursable (' . $this->fmt($left) . ' ' . $currency->value . ').';
+                $errors['vendor_amount'][] = 'Le remboursement dépasse ce qui reste remboursable ('.$this->fmt($left).' '.$currency->value.').';
             }
 
             if ($vendorCents > $this->remaining($order, LedgerAccount::Vendor, 'order_sale')) {
@@ -88,18 +88,18 @@ class AdjustmentService
                 }
 
                 $operator = $payment->operator;
-                $phone    = $payment->phone;
+                $phone = $payment->phone;
             }
 
             $adjustment = Adjustment::create([
                 'admin_id' => $admin->id,
-                'user_id'  => $order->client_id,
+                'user_id' => $order->client_id,
                 'order_id' => $order->id,
-                'type'     => 'refund',
+                'type' => 'refund',
                 'currency' => $currency,
-                'amount'   => $this->fmt($total),
-                'split'    => ['vendor' => $vendorCents / 100, 'driver' => $driverCents / 100, 'platform' => $platformCents / 100],
-                'reason'   => $reason,
+                'amount' => $this->fmt($total),
+                'split' => ['vendor' => $vendorCents / 100, 'driver' => $driverCents / 100, 'platform' => $platformCents / 100],
+                'reason' => $reason,
             ]);
 
             $note = "Ajustement #{$adjustment->id} : {$reason}";
@@ -109,21 +109,21 @@ class AdjustmentService
             $this->ledger->add(LedgerAccount::Platform, null, $currency, -$platformCents, 'adjustment_refund', $order, note: $note);
 
             Payout::create([
-                'user_id'  => $order->client_id,
-                'type'     => PayoutType::Refund,
+                'user_id' => $order->client_id,
+                'type' => PayoutType::Refund,
                 'order_id' => $order->id,
                 'operator' => $operator,
-                'phone'    => $phone,
+                'phone' => $phone,
                 'currency' => $currency,
-                'amount'   => $this->fmt($total),
-                'status'   => PayoutStatus::Pending,
+                'amount' => $this->fmt($total),
+                'status' => PayoutStatus::Pending,
             ]);
 
             $refunded = $this->cents($order->refunded_amount) + $total;
 
             $order->update([
                 'refunded_amount' => $this->fmt($refunded),
-                'payment_status'  => $refunded >= $this->cents($order->charge_amount ?? $order->total)
+                'payment_status' => $refunded >= $this->cents($order->charge_amount ?? $order->total)
                     ? OrderPaymentStatus::Refunded
                     : $order->payment_status,
             ]);
@@ -132,11 +132,14 @@ class AdjustmentService
                 if ($user && $cents > 0) {
                     $this->notifier->notify(
                         $user, 'wallet.adjustment', 'Remboursement client',
-                        $this->fmt($cents) . " {$currency->value} ont été retirés de votre portefeuille (commande {$order->order_number}) : {$reason}",
+                        $this->fmt($cents)." {$currency->value} ont été retirés de votre portefeuille (commande {$order->order_number}) : {$reason}",
                         ['orderId' => $order->id],
                     );
                 }
             }
+
+            // Fidélité : les points de cette commande sont repris
+            app(LoyaltyService::class)->orderRefunded($order);
 
             return $adjustment;
         });
@@ -157,16 +160,16 @@ class AdjustmentService
 
             $adjustment = Adjustment::create([
                 'admin_id' => $admin->id,
-                'user_id'  => $user->id,
+                'user_id' => $user->id,
                 'order_id' => $order?->id,
-                'type'     => 'wallet',
+                'type' => 'wallet',
                 'currency' => $currency,
-                'amount'   => $this->fmt($cents),
-                'reason'   => $reason,
+                'amount' => $this->fmt($cents),
+                'reason' => $reason,
             ]);
 
             $account = $user->role === UserRole::Vendeur ? LedgerAccount::Vendor : LedgerAccount::Driver;
-            $note    = "Ajustement #{$adjustment->id} : {$reason}";
+            $note = "Ajustement #{$adjustment->id} : {$reason}";
 
             $this->ledger->add($account, $user->id, $currency, $cents, 'adjustment', $order, note: $note);
             $this->ledger->add(LedgerAccount::Platform, null, $currency, -$cents, 'adjustment', $order, note: $note);   // contrepartie
@@ -174,7 +177,7 @@ class AdjustmentService
             $this->notifier->notify(
                 $user, 'wallet.adjustment',
                 $cents > 0 ? 'Votre portefeuille a été crédité' : 'Votre portefeuille a été débité',
-                $this->fmt(abs($cents)) . " {$currency->value} : {$reason}",
+                $this->fmt(abs($cents))." {$currency->value} : {$reason}",
                 ['adjustmentId' => $adjustment->id],
             );
 

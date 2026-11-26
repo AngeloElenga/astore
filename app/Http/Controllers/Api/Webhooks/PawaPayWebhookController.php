@@ -34,8 +34,8 @@ class PawaPayWebhookController extends Controller
 
         $id = (string) $request->input(match ($kind) {
             'deposits' => 'depositId',
-            'payouts'  => 'payoutId',
-            default    => 'refundId',
+            'payouts' => 'payoutId',
+            default => 'refundId',
         });
 
         if ($kind === 'deposits' && ($payment = Payment::find($id))) {

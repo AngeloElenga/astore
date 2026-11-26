@@ -12,7 +12,7 @@ class RecordingSmsGateway implements SmsGateway
     {
         $this->messages[] = compact('to', 'message');
 
-        return ['id' => 'sms-' . count($this->messages), 'status' => 'sent', 'error' => null];
+        return ['id' => 'sms-'.count($this->messages), 'status' => 'sent', 'error' => null];
     }
 
     public function lastCode(): string

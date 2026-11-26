@@ -4,14 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\ExchangeRate;
 use App\Models\UserNotification;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\Support\BuildsScenarios;
 use Tests\TestCase;
 
 class CurrencyPreferenceTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_le_client_choisit_sa_devise_d_affichage(): void
     {

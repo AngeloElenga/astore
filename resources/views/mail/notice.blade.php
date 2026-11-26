@@ -1,10 +1,10 @@
 <x-mail::message>
-# {{ $heading }}
+# @t($heading)
 
 @foreach ($lines as $line)
-{{ $line }}
+@t($line)
 
 @endforeach
-Merci,<br>
-L'équipe {{ config('app.name') }}
+@t('Merci,')<br>
+@t("L'équipe AStore")
 </x-mail::message>

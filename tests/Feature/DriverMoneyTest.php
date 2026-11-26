@@ -8,12 +8,12 @@ use Tests\TestCase;
 
 class DriverMoneyTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_le_livreur_voit_sa_caution_son_niveau_et_ses_consignes(): void
     {
         $driver = $this->makeDriver();
-        $admin  = $this->makeAdmin();
+        $admin = $this->makeAdmin();
 
         $this->signIn($admin)->postJson("/api/admin/drivers/{$driver->id}/deposit", ['currency' => 'USD', 'amount' => 50, 'note' => 'Reçu 001'])->assertOk();
 

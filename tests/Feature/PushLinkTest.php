@@ -11,7 +11,7 @@ use Tests\TestCase;
 /** Toucher une notification poussée ouvre la bonne page, selon le rôle. */
 class PushLinkTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function link($user, string $type, array $data = []): string
     {
@@ -23,9 +23,9 @@ class PushLinkTest extends TestCase
     public function test_chaque_role_arrive_sur_sa_page(): void
     {
         [$client] = $this->makeClient();
-        $vendor   = $this->makeVendor();
-        $driver   = $this->makeDriver();
-        $admin    = $this->makeAdmin();
+        $vendor = $this->makeVendor();
+        $driver = $this->makeDriver();
+        $admin = $this->makeAdmin();
 
         $this->assertSame('/suivi/7', $this->link($client, 'delivery.on_the_way', ['orderId' => 7]));
         $this->assertSame('/vendeur/commandes/7', $this->link($vendor, 'order.new', ['orderId' => 7]));

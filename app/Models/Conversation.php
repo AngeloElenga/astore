@@ -10,8 +10,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Conversation extends Model
 {
     public const SHOP = 'shop';
+
     public const ADMIN_GROUP = 'admin_group';
+
     public const VENDOR_GROUP = 'vendor_group';
+
     public const DIRECT = 'direct';
 
     protected $guarded = [];

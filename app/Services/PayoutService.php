@@ -11,7 +11,6 @@ use App\Enums\UserRole;
 use App\Models\Payout;
 use App\Models\User;
 use App\Payments\PaymentGateway;
-use App\Services\Notifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -29,7 +28,7 @@ class PayoutService
     {
         $minimum = (int) round(((float) $this->settings->all()['payout']['minimum'][$currency->value]) * 100);
         $isVendor = $user->role === UserRole::Vendeur;
-        $account  = $isVendor ? LedgerAccount::Vendor : LedgerAccount::Driver;
+        $account = $isVendor ? LedgerAccount::Vendor : LedgerAccount::Driver;
 
         return DB::transaction(function () use ($user, $currency, $cents, $operator, $phone, $minimum, $isVendor, $account) {
             User::whereKey($user->id)->lockForUpdate()->first();   // un retrait à la fois par personne
@@ -38,24 +37,24 @@ class PayoutService
 
             if ($cents < $minimum) {
                 throw ValidationException::withMessages([
-                    'amount' => ['Retrait minimum : ' . number_format($minimum / 100, 2, '.', '') . ' ' . $currency->value . '.'],
+                    'amount' => ['Retrait minimum : '.number_format($minimum / 100, 2, '.', '').' '.$currency->value.'.'],
                 ]);
             }
 
             if ($cents > $available) {
                 throw ValidationException::withMessages([
-                    'amount' => ['Solde disponible insuffisant (' . number_format($available / 100, 2, '.', '') . ' ' . $currency->value . ').'],
+                    'amount' => ['Solde disponible insuffisant ('.number_format($available / 100, 2, '.', '').' '.$currency->value.').'],
                 ]);
             }
 
             $payout = Payout::create([
-                'user_id'  => $user->id,
-                'type'     => $isVendor ? PayoutType::Vendor : PayoutType::Driver,
+                'user_id' => $user->id,
+                'type' => $isVendor ? PayoutType::Vendor : PayoutType::Driver,
                 'operator' => $operator,
-                'phone'    => $phone,
+                'phone' => $phone,
                 'currency' => $currency,
-                'amount'   => number_format($cents / 100, 2, '.', ''),
-                'status'   => PayoutStatus::Pending,
+                'amount' => number_format($cents / 100, 2, '.', ''),
+                'status' => PayoutStatus::Pending,
             ]);
 
             // L'argent quitte le portefeuille tout de suite : on ne peut pas retirer deux fois le même solde
@@ -131,9 +130,9 @@ class PayoutService
         }
 
         $this->finish($payout, [
-            'status'    => $check['status'],
+            'status' => $check['status'],
             'reference' => $payout->provider_reference ?? $payout->id,
-            'reason'    => $check['reason'] ?? 'declined',
+            'reason' => $check['reason'] ?? 'declined',
         ]);
     }
 
@@ -168,12 +167,13 @@ class PayoutService
 
             if ($result['status'] === 'succeeded') {
                 $payout->update([
-                    'status'             => PayoutStatus::Succeeded,
+                    'status' => PayoutStatus::Succeeded,
                     'provider_reference' => $result['reference'],
-                    'completed_at'       => now(),
+                    'completed_at' => now(),
                 ]);
 
                 $this->notifier->payoutFinished($payout->refresh());
+
                 return;
             }
 
@@ -184,15 +184,15 @@ class PayoutService
             }
 
             $payout->update([
-                'status'         => PayoutStatus::Failed,
+                'status' => PayoutStatus::Failed,
                 'failure_reason' => $result['reason'],
-                'completed_at'   => now(),
+                'completed_at' => now(),
             ]);
 
             // Un retrait échoué retourne dans le portefeuille ; un remboursement reste dû (l'admin le relance)
             if ($payout->type !== PayoutType::Refund) {
                 $account = $payout->type === PayoutType::Vendor ? LedgerAccount::Vendor : LedgerAccount::Driver;
-                
+
                 $this->ledger->add(
                     $account, $payout->user_id, $payout->currency,
                     (int) round(((float) $payout->amount) * 100), 'payout_reversal', null, $payout->id

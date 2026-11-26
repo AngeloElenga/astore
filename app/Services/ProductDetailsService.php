@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CategoryAttribute;
+use App\Models\OrderItem;
 use App\Models\Product;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -20,8 +21,8 @@ class ProductDetailsService
     /** Nettoie et contrôle les caractéristiques envoyées : seules les clés connues de la catégorie sont gardées. */
     public function cleanSpecs(int $categoryId, ?array $specs, bool $hasVariants): array
     {
-        $specs  = $specs ?? [];
-        $clean  = [];
+        $specs = $specs ?? [];
+        $clean = [];
         $errors = [];
 
         foreach ($this->definitions($categoryId) as $attr) {
@@ -36,16 +37,19 @@ class ProductDetailsService
                 if ($attr->is_required) {
                     $errors["specs.{$attr->key}"] = ["« {$attr->name} » est obligatoire."];
                 }
+
                 continue;
             }
 
             if ($attr->type === 'number' && ! is_numeric($value)) {
                 $errors["specs.{$attr->key}"] = ["« {$attr->name} » doit être un nombre."];
+
                 continue;
             }
 
             if ($attr->type === 'select' && ! in_array((string) $value, array_map('strval', $attr->options ?? []), true)) {
                 $errors["specs.{$attr->key}"] = ["Valeur non prévue pour « {$attr->name} »."];
+
                 continue;
             }
 
@@ -63,7 +67,7 @@ class ProductDetailsService
      * Remplace les variantes du produit par celles envoyées.
      * Une variante déjà commandée n'est jamais supprimée : elle est désactivée (l'historique la garde).
      *
-     * @param array<int, array{id?:int, options:array, sku?:string|null, price?:float|null, stock:int, is_active?:bool}> $rows
+     * @param  array<int, array{id?:int, options:array, sku?:string|null, price?:float|null, stock:int, is_active?:bool}>  $rows
      */
     public function syncVariants(Product $product, array $rows): void
     {
@@ -73,7 +77,7 @@ class ProductDetailsService
             throw ValidationException::withMessages(['variants' => ["Cette catégorie n'a pas d'options de variantes (taille, couleur…)."]]);
         }
 
-        $seen   = [];
+        $seen = [];
         $errors = [];
 
         foreach ($rows as $i => $row) {
@@ -82,10 +86,12 @@ class ProductDetailsService
                 $value = trim((string) ($row['options'][$key] ?? ''));
                 if ($value === '') {
                     $errors["variants.{$i}.options.{$key}"] = ["Indiquez « {$axis->name} » pour chaque variante."];
+
                     continue;
                 }
                 if ($axis->type === 'select' && ! in_array($value, array_map('strval', $axis->options ?? []), true)) {
                     $errors["variants.{$i}.options.{$key}"] = ["Valeur non prévue pour « {$axis->name} »."];
+
                     continue;
                 }
                 $options[$key] = $value;
@@ -111,10 +117,10 @@ class ProductDetailsService
 
             foreach ($rows as $row) {
                 $data = [
-                    'options'   => collect($axes->keys())->mapWithKeys(fn ($k) => [$k => trim((string) $row['options'][$k])])->all(),
-                    'sku'       => $row['sku'] ?? null,
-                    'price'     => isset($row['price']) && $row['price'] !== '' ? $row['price'] : null,
-                    'stock'     => (int) ($row['stock'] ?? 0),
+                    'options' => collect($axes->keys())->mapWithKeys(fn ($k) => [$k => trim((string) $row['options'][$k])])->all(),
+                    'sku' => $row['sku'] ?? null,
+                    'price' => isset($row['price']) && $row['price'] !== '' ? $row['price'] : null,
+                    'stock' => (int) ($row['stock'] ?? 0),
                     'is_active' => (bool) ($row['is_active'] ?? true),
                 ];
 
@@ -124,7 +130,7 @@ class ProductDetailsService
             }
 
             foreach ($product->variants()->whereNotIn('id', $keep)->get() as $old) {
-                \App\Models\OrderItem::where('variant_id', $old->id)->exists()
+                OrderItem::where('variant_id', $old->id)->exists()
                     ? $old->update(['is_active' => false, 'stock' => 0])
                     : $old->delete();
             }

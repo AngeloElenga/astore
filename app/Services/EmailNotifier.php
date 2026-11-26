@@ -39,7 +39,7 @@ class EmailNotifier
         $labels = ['terms' => "Conditions d'utilisation", 'privacy' => 'Politique de confidentialité'];
 
         $lines = $documents->map(fn ($d) => ($labels[$d->type] ?? $d->type)
-            . " : version {$d->version}, acceptée le " . Carbon::parse($d->accepted_at)->format('d/m/Y à H:i'))->all();
+            ." : version {$d->version}, acceptée le ".Carbon::parse($d->accepted_at)->format('d/m/Y à H:i'))->all();
 
         $this->send($user, fn () => new NoticeMail(
             'Vos acceptations sur AStore',
@@ -54,7 +54,7 @@ class EmailNotifier
             'Votre mot de passe AStore a été modifié',
             'Mot de passe modifié',
             [
-                'Le mot de passe de votre compte AStore vient d\'être modifié, le ' . now()->format('d/m/Y à H:i') . '.',
+                'Le mot de passe de votre compte AStore vient d\'être modifié, le '.now()->format('d/m/Y à H:i').'.',
                 "Si ce n'est pas vous, réinitialisez-le tout de suite depuis « Mot de passe oublié » et contactez le support.",
             ],
         ));
@@ -74,7 +74,11 @@ class EmailNotifier
 
         DB::afterCommit(function () use ($user, $build) {
             try {
-                Mail::to($user->email)->send($build());
+                $mail = $build();
+                if (property_exists($mail, 'lang')) {
+                    $mail->lang = $user->messageLocale();   // dans la langue du destinataire
+                }
+                Mail::to($user->email)->send($mail);
             } catch (\Throwable $e) {
                 report($e);
             }

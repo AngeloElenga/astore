@@ -3,12 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\Currency;
-use App\Enums\LedgerAccount;
 use App\Enums\PaymentMethod;
 use App\Models\PromoCode;
 use App\Services\CheckoutService;
-use App\Services\LedgerService;
-use App\Services\SettlementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\BuildsScenarios;
@@ -16,7 +13,7 @@ use Tests\TestCase;
 
 class PromoCodeTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -26,15 +23,15 @@ class PromoCodeTest extends TestCase
 
     private function basket(): array
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor, 100, Currency::Usd, 10);
         [$client] = $this->makeClient();
         $address = $client->addresses()->create([
-            'label'     => 'Domicile',
-            'street'    => 'Avenue de test 1',
-            'city'      => 'Kinshasa',
-            'country'   => 'RDC',
-            'latitude'  => -4.33,
+            'label' => 'Domicile',
+            'street' => 'Avenue de test 1',
+            'city' => 'Kinshasa',
+            'country' => 'RDC',
+            'latitude' => -4.33,
             'longitude' => 15.31,
         ]);
 

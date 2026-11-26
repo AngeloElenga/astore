@@ -11,11 +11,11 @@ use Tests\TestCase;
 
 class PriceOfferTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_negociation_complete_puis_commande_au_prix_convenu(): void
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor, 35);
         $product->update(['negotiable' => true]);
         [$client, $address] = $this->makeClient();
@@ -47,7 +47,7 @@ class PriceOfferTest extends TestCase
 
     public function test_garde_fous_et_acceptation_automatique(): void
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor, 40);
         [$client, $address] = $this->makeClient();
         [$other, $otherAddress] = $this->makeClient();

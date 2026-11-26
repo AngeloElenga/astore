@@ -5,17 +5,18 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\UserEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\Support\BuildsScenarios;
 use Tests\TestCase;
 
 class HomeFeedTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function inCategory(string $name, $vendor)
     {
-        $category = Category::create(['name' => $name, 'slug' => \Illuminate\Support\Str::slug($name)]);
-        $product  = $this->makeProduct($vendor);
+        $category = Category::create(['name' => $name, 'slug' => Str::slug($name)]);
+        $product = $this->makeProduct($vendor);
         $product->update(['category_id' => $category->id]);
 
         return [$category, $product];
@@ -35,9 +36,9 @@ class HomeFeedTest extends TestCase
     public function test_les_produits_regardes_orientent_pour_vous_et_recemment_vus(): void
     {
         $vendor = $this->makeVendor();
-        [, $food]  = $this->inCategory('Alimentation', $vendor);
+        [, $food] = $this->inCategory('Alimentation', $vendor);
         [, $phone] = $this->inCategory('Électronique', $vendor);
-        [$client]  = $this->makeClient();
+        [$client] = $this->makeClient();
 
         $this->signIn($client);
         $this->getJson("/api/products/{$phone->id}")->assertOk();
@@ -76,7 +77,7 @@ class HomeFeedTest extends TestCase
 
     public function test_recherche_ajout_au_panier_et_effacement_de_l_historique(): void
     {
-        $product  = $this->makeProduct($this->makeVendor());
+        $product = $this->makeProduct($this->makeVendor());
         [$client] = $this->makeClient();
 
         $this->signIn($client);
@@ -93,7 +94,7 @@ class HomeFeedTest extends TestCase
 
     public function test_le_nettoyage_efface_l_historique_ancien(): void
     {
-        $product  = $this->makeProduct($this->makeVendor());
+        $product = $this->makeProduct($this->makeVendor());
         [$client] = $this->makeClient();
 
         UserEvent::create(['user_id' => $client->id, 'type' => 'view', 'product_id' => $product->id]);

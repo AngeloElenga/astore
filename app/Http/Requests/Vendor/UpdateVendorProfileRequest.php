@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Vendor;
 
+use App\Support\Communes;
+use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateVendorProfileRequest extends FormRequest
@@ -14,26 +16,36 @@ class UpdateVendorProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'business_name'        => ['required', 'string', 'max:255'],
+            'business_name' => ['required', 'string', 'max:255'],
             'business_description' => ['nullable', 'string', 'max:1000'],
-            'street'               => ['required', 'string', 'max:255'],
-            'district'             => ['nullable', 'string', 'max:100'],
-            'city'                 => ['required', 'string', 'max:100'],
-            'latitude'             => ['required', 'numeric', 'between:-90,90'],
-            'longitude'            => ['required', 'numeric', 'between:-180,180'],
+            'street' => ['required', 'string', 'max:255'],
+            'district' => ['nullable', 'string', 'max:100'],
+            'commune' => ['nullable', Communes::rule()],
+            'delivery_communes' => ['nullable', 'array', 'max:24'],
+            'delivery_communes.*' => [Communes::rule()],
+            'city' => ['required', 'string', 'max:100'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
             // Vitrine
-            'slogan'                => ['nullable', 'string', 'max:120'],
-            'whatsapp'              => ['nullable', 'regex:/^243[0-9]{9}$/'],
-            'socials'               => ['nullable', 'array'],
-            'socials.facebook'      => ['nullable', 'url', 'max:200'],
-            'socials.instagram'     => ['nullable', 'url', 'max:200'],
-            'socials.tiktok'        => ['nullable', 'url', 'max:200'],
-            'opening_hours'         => ['nullable', 'array'],
-            'opening_hours.*'       => ['nullable', 'array'],
-            'opening_hours.*.open'  => ['nullable', 'date_format:H:i'],
+            'slogan' => ['nullable', 'string', 'max:120'],
+            'whatsapp' => ['nullable', 'regex:/^243[0-9]{9}$/'],
+            'socials' => ['nullable', 'array'],
+            'socials.facebook' => ['nullable', 'url', 'max:200'],
+            'socials.instagram' => ['nullable', 'url', 'max:200'],
+            'socials.tiktok' => ['nullable', 'url', 'max:200'],
+            'opening_hours' => ['nullable', 'array'],
+            'opening_hours.*' => ['nullable', 'array'],
+            'opening_hours.*.open' => ['nullable', 'date_format:H:i'],
             'opening_hours.*.close' => ['nullable', 'date_format:H:i'],
             'is_temporarily_closed' => ['sometimes', 'boolean'],
-            'closed_message'        => ['nullable', 'string', 'max:200'],
+            'closed_message' => ['nullable', 'string', 'max:200'],
+            // Retrait en boutique et livraison par la boutique
+            'offers_pickup' => ['sometimes', 'boolean'],
+            'pickup_instructions' => ['sometimes', 'nullable', 'string', 'max:300'],
+            'offers_own_delivery' => ['sometimes', 'boolean'],
+            'own_delivery_fee' => ['sometimes', 'nullable', 'array:USD,CDF'],
+            'own_delivery_fee.USD' => ['nullable', 'numeric', 'min:0', 'max:500'],
+            'own_delivery_fee.CDF' => ['nullable', 'numeric', 'min:0', 'max:1500000'],
         ];
     }
 
@@ -41,7 +53,7 @@ class UpdateVendorProfileRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if ($this->filled('whatsapp')) {
-            $this->merge(['whatsapp' => \App\Support\Phone::normalize((string) $this->input('whatsapp'))]);
+            $this->merge(['whatsapp' => Phone::normalize((string) $this->input('whatsapp'))]);
         }
     }
 

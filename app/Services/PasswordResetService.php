@@ -6,6 +6,7 @@ use App\Mail\VerificationCodeMail;
 use App\Models\PasswordResetCode;
 use App\Models\User;
 use App\Support\Phone;
+use App\Support\Translate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -13,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class PasswordResetService
 {
-    private const TTL_MINUTES  = 10;
+    private const TTL_MINUTES = 10;
+
     private const MAX_ATTEMPTS = 5;
 
     public function __construct(private CodeSender $codes, private EmailNotifier $emails) {}
@@ -21,7 +23,7 @@ class PasswordResetService
     /** Code par WhatsApp/SMS (téléphone) ou par email. Ne révèle jamais si le compte existe. */
     public function send(?string $rawPhone, ?string $email, ?string $channel = null): void
     {
-        $key    = $email ? 'email:' . mb_strtolower($email) : 'phone:' . Phone::normalize((string) $rawPhone);
+        $key = $email ? 'email:'.mb_strtolower($email) : 'phone:'.Phone::normalize((string) $rawPhone);
         $limits = [["reset:wait:{$key}", 1, 60], ["reset:hour:{$key}", 3, 3600]];
 
         foreach ($limits as [$limitKey, $max]) {
@@ -46,7 +48,7 @@ class PasswordResetService
 
         try {
             $email
-                ? Mail::to($user->email)->send(new VerificationCodeMail($code, 'reset'))
+                ? Mail::to($user->email)->send(tap(new VerificationCodeMail($code, 'reset'), fn ($m) => $m->lang = Translate::for($user)))
                 : $this->codes->send($user->phone, $code, $channel);
         } catch (\Throwable $e) {
             report($e);
@@ -55,7 +57,7 @@ class PasswordResetService
 
     public function reset(?string $rawPhone, ?string $email, string $code, string $password): void
     {
-        $user   = $this->findUser($rawPhone, $email);
+        $user = $this->findUser($rawPhone, $email);
         $record = $user ? PasswordResetCode::where('user_id', $user->id)->first() : null;
 
         $invalid = fn () => ValidationException::withMessages(['code' => ['Code incorrect ou expiré.']]);

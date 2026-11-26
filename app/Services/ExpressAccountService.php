@@ -18,6 +18,7 @@ use Illuminate\Validation\ValidationException;
 class ExpressAccountService
 {
     private const TTL = 10;          // minutes
+
     private const MAX_ATTEMPTS = 5;
 
     public function __construct(private CodeSender $codes) {}
@@ -45,7 +46,7 @@ class ExpressAccountService
     /** @return array{user: User, created: bool} */
     public function confirm(string $rawPhone, string $code, string $name, bool $whatsapp, ?string $ip, ?string $referral): array
     {
-        $phone  = Phone::normalize($rawPhone);
+        $phone = Phone::normalize($rawPhone);
         $record = Cache::get($this->key($phone));
         $invalid = fn () => ValidationException::withMessages(['code' => ['Code incorrect ou expiré.']]);
 
@@ -91,7 +92,7 @@ class ExpressAccountService
 
     private function key(string $phone): string
     {
-        return 'express-code:' . hash('sha256', $phone);
+        return 'express-code:'.hash('sha256', $phone);
     }
 
     private function hash(string $code): string

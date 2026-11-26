@@ -4,10 +4,10 @@ namespace App\Enums;
 
 enum UserRole: string
 {
-    case Client  = 'client';
+    case Client = 'client';
     case Vendeur = 'vendeur';
     case Livreur = 'livreur';
-    case Admin   = 'admin';
+    case Admin = 'admin';
 
     /**
      * Rôles qu'une personne peut choisir elle-même à l'inscription.

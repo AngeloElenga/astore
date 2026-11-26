@@ -1,4 +1,6 @@
-<?php // FakeWhatsAppGateway.php
+<?php
+
+// FakeWhatsAppGateway.php
 
 namespace App\Whatsapp;
 
@@ -17,7 +19,7 @@ class FakeWhatsAppGateway implements WhatsAppGateway
 
         Log::info('[WhatsApp simulé]', compact('to', 'template', 'variables'));
 
-        return ['id' => 'fake-' . Str::uuid(), 'status' => 'sent', 'error' => null];
+        return ['id' => 'fake-'.Str::uuid(), 'status' => 'sent', 'error' => null];
     }
 
     public function sendOtp(string $to, string $template, string $code, string $language = 'fr'): array
@@ -28,6 +30,6 @@ class FakeWhatsAppGateway implements WhatsAppGateway
 
         Log::info('[WhatsApp simulé] code de vérification', compact('to', 'code'));
 
-        return ['id' => 'fake-' . Str::uuid(), 'status' => 'sent', 'error' => null];
+        return ['id' => 'fake-'.Str::uuid(), 'status' => 'sent', 'error' => null];
     }
 }

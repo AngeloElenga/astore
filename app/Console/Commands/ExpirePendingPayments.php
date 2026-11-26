@@ -20,7 +20,7 @@ class ExpirePendingPayments extends Command
 
     public function handle(PaymentService $payments): int
     {
-        $this->info($payments->expirePending() . ' panier(s) expiré(s).');
+        $this->info($payments->expirePending().' panier(s) expiré(s).');
 
         return self::SUCCESS;
     }

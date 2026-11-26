@@ -28,7 +28,7 @@ class WhatsAppWebhookController extends Controller
 
         abort_if($secret === '', 500, 'Webhook non configuré.');
 
-        $expected = 'sha256=' . hash_hmac('sha256', $request->getContent(), $secret);
+        $expected = 'sha256='.hash_hmac('sha256', $request->getContent(), $secret);
 
         abort_unless(hash_equals($expected, (string) $request->header('X-Hub-Signature-256')), 403, 'Signature invalide.');
 

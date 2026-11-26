@@ -3,7 +3,6 @@
 namespace App\Payments;
 
 use App\Enums\Currency;
-use App\Enums\MobileOperator;
 use App\Models\Payment;
 use App\Models\Payout;
 use Illuminate\Http\Client\ConnectionException;
@@ -22,7 +21,7 @@ class PawaPayGateway implements PaymentGateway
 {
     /** Nos opérateurs → codes pawaPay pour la RDC */
     public const PROVIDERS = [
-        'mpesa'        => 'VODACOM_MPESA_COD',
+        'mpesa' => 'VODACOM_MPESA_COD',
         'airtel_money' => 'AIRTEL_COD',
         'orange_money' => 'ORANGE_COD',
     ];
@@ -46,16 +45,25 @@ class PawaPayGateway implements PaymentGateway
 
         try {
             $response = $this->http()->post('/v2/deposits', [
-                'depositId'         => $payment->id,
-                'amount'            => $this->amount($payment->amount, $payment->currency, $provider),
-                'currency'          => $payment->currency->value,
-                'payer'             => ['type' => 'MMO', 'accountDetails' => ['phoneNumber' => $payment->phone, 'provider' => $provider]],
-                'customerMessage'   => $this->message(),
-                'clientReferenceId' => 'CHK-' . $payment->checkout_id,
-                'metadata'          => [['checkoutId' => (string) $payment->checkout_id]],
+                'depositId' => $payment->id,
+                'amount' => $this->amount($payment->amount, $payment->currency, $provider),
+                'currency' => $payment->currency->value,
+                'payer' => ['type' => 'MMO', 'accountDetails' => ['phoneNumber' => $payment->phone, 'provider' => $provider]],
+                'customerMessage' => $this->message(),
+                'clientReferenceId' => match (true) {
+                    $payment->checkout_id !== null => 'CHK-'.$payment->checkout_id,
+                    $payment->delivery_pass_id !== null => 'PASS-'.$payment->delivery_pass_id,
+                    default => 'SUB-'.$payment->vendor_subscription_id,
+                },
+                'metadata' => [match (true) {
+                    $payment->checkout_id !== null => ['checkoutId' => (string) $payment->checkout_id],
+                    $payment->delivery_pass_id !== null => ['deliveryPassId' => (string) $payment->delivery_pass_id],
+                    default => ['subscriptionId' => (string) $payment->vendor_subscription_id],
+                }],
             ]);
         } catch (ConnectionException $e) {
             report($e);
+
             return ['reference' => $payment->id, 'status' => 'pending', 'reason' => null];   // le rapprochement tranchera
         }
 
@@ -71,15 +79,16 @@ class PawaPayGateway implements PaymentGateway
 
         try {
             $response = $this->http()->post('/v2/payouts', [
-                'payoutId'          => $payout->id,
-                'amount'            => $this->amount($payout->amount, $payout->currency, $provider),
-                'currency'          => $payout->currency->value,
-                'recipient'         => ['type' => 'MMO', 'accountDetails' => ['phoneNumber' => $payout->phone, 'provider' => $provider]],
-                'customerMessage'   => $this->message(),
-                'clientReferenceId' => 'PO-' . substr($payout->id, 0, 8),
+                'payoutId' => $payout->id,
+                'amount' => $this->amount($payout->amount, $payout->currency, $provider),
+                'currency' => $payout->currency->value,
+                'recipient' => ['type' => 'MMO', 'accountDetails' => ['phoneNumber' => $payout->phone, 'provider' => $provider]],
+                'customerMessage' => $this->message(),
+                'clientReferenceId' => 'PO-'.substr($payout->id, 0, 8),
             ]);
         } catch (ConnectionException $e) {
             report($e);
+
             return ['reference' => $payout->id, 'status' => 'pending', 'reason' => null];
         }
 
@@ -145,15 +154,15 @@ class PawaPayGateway implements PaymentGateway
         $data = (array) $response->json('data', []);
 
         return [
-            'status'   => match ($data['status'] ?? null) {
+            'status' => match ($data['status'] ?? null) {
                 'COMPLETED' => 'succeeded',
-                'FAILED'    => 'failed',
-                default     => 'pending',   // ACCEPTED, PROCESSING, ENQUEUED, IN_RECONCILIATION
+                'FAILED' => 'failed',
+                default => 'pending',   // ACCEPTED, PROCESSING, ENQUEUED, IN_RECONCILIATION
             },
-            'amount'   => isset($data['amount']) ? (string) $data['amount'] : null,
+            'amount' => isset($data['amount']) ? (string) $data['amount'] : null,
             'currency' => $data['currency'] ?? null,
-            'reason'   => isset($data['failureReason']['failureCode']) ? strtolower($data['failureReason']['failureCode']) : null,
-            'payload'  => $data,
+            'reason' => isset($data['failureReason']['failureCode']) ? strtolower($data['failureReason']['failureCode']) : null,
+            'payload' => $data,
         ];
     }
 

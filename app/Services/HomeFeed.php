@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Cache;
 class HomeFeed
 {
     private const LIMIT = 12;
-    private const WITH  = ['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images'];
+
+    private const WITH = ['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images'];
 
     /** Les plus vendus des 30 derniers jours, complétés par les mieux notés. */
     public function popular(): Collection
@@ -49,7 +50,7 @@ class HomeFeed
     public function forYou(User $user): Collection
     {
         $scores = [];
-        $add    = function (int $categoryId, int $points) use (&$scores) {
+        $add = function (int $categoryId, int $points) use (&$scores) {
             $scores[$categoryId] = ($scores[$categoryId] ?? 0) + $points;
         };
 
@@ -127,9 +128,9 @@ class HomeFeed
 
     public function nearby(float $lat, float $lng, float $radiusKm = 5): Collection
     {
-        $cos      = cos(deg2rad($lat));
+        $cos = cos(deg2rad($lat));
         $distance = '((vendor_profiles.latitude - ?) * (vendor_profiles.latitude - ?)'
-                  . ' + ((vendor_profiles.longitude - ?) * ?) * ((vendor_profiles.longitude - ?) * ?))';
+                  .' + ((vendor_profiles.longitude - ?) * ?) * ((vendor_profiles.longitude - ?) * ?))';
         $bindings = [$lat, $lat, $lng, $cos, $lng, $cos];
 
         return Product::purchasable()

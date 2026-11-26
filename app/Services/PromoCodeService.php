@@ -27,14 +27,14 @@ class PromoCodeService
                 throw $fail('Ce code promo n’existe pas ou n’est plus actif.');
             }
         } elseif (! ($settings['features']['promo_codes'] ?? false)) {
-            throw $fail("Les codes promo ne sont pas encore disponibles.");
+            throw $fail('Les codes promo ne sont pas encore disponibles.');
         }
 
         if (! $promo || ! $promo->is_active) {
             throw $fail('Ce code promo n’existe pas ou n’est plus actif.');
         }
         if ($promo->starts_at && $promo->starts_at->isFuture()) {
-            throw $fail('Ce code sera valable à partir du ' . $promo->starts_at->format('d/m/Y') . '.');
+            throw $fail('Ce code sera valable à partir du '.$promo->starts_at->format('d/m/Y').'.');
         }
         if ($promo->ends_at && $promo->ends_at->isPast()) {
             throw $fail('Ce code a expiré.');
@@ -68,13 +68,13 @@ class PromoCodeService
     {
         // Bon qui existe dans les deux devises : il prend celle de la plus grosse partie du panier
         if ($promo->amounts) {
-            $rate     = (float) ($this->fx->current()?->rate ?? 2800);
+            $rate = (float) ($this->fx->current()?->rate ?? 2800);
             $currency = $drafts->groupBy(fn (array $d) => $d['currency']->value ?? $d['currency'])
                 ->map(fn ($group, $cur) => $group->sum('subtotal') / ($cur === 'CDF' ? max($rate, 1) : 1))   // comparé en dollars
                 ->sortDesc()->keys()->first();
             if ($currency && (float) ($promo->amounts[$currency] ?? 0) > 0) {
-                $promo->currency     = $currency;
-                $promo->value        = (float) $promo->amounts[$currency];
+                $promo->currency = $currency;
+                $promo->value = (float) $promo->amounts[$currency];
                 $promo->min_subtotal = (float) ($promo->min_amounts[$currency] ?? 0);
             }
         }
@@ -90,11 +90,11 @@ class PromoCodeService
         }
 
         $base = (int) $eligible->sum('subtotal');
-        $min  = $this->cents($promo->min_subtotal ?? 0);
+        $min = $this->cents($promo->min_subtotal ?? 0);
 
         if ($base < $min) {
             throw ValidationException::withMessages(['promo_code' => [
-                'Ce code s’applique à partir de ' . number_format($min / 100, 2, ',', ' ') . " {$promo->currency->value} d’articles{$where}.",
+                'Ce code s’applique à partir de '.number_format($min / 100, 2, ',', ' ')." {$promo->currency->value} d’articles{$where}.",
             ]]);
         }
 
@@ -106,18 +106,18 @@ class PromoCodeService
             $total = min($total, $this->cents($promo->max_discount));
         }
 
-        $step  = $this->fx->step($promo->currency);
+        $step = $this->fx->step($promo->currency);
         $total = min(intdiv($total, $step) * $step, $base);   // arrondi vers le bas, jamais plus que les articles
 
         $shares = $this->allocate($total, $eligible->pluck('subtotal', null)->all(), $step);
-        $keys   = $eligible->keys()->values();
+        $keys = $eligible->keys()->values();
 
         return $drafts->map(function (array $d, $key) use ($keys, $shares, $promo) {
             $index = $keys->search($key);
 
             $d['discountQ'] = $index === false ? 0 : $shares[$index];
-            $d['fundedBy']  = $d['discountQ'] > 0 ? ($promo->isPlatform() ? 'platform' : 'vendor') : null;
-            $d['promoId']   = $promo->id;
+            $d['fundedBy'] = $d['discountQ'] > 0 ? ($promo->isPlatform() ? 'platform' : 'vendor') : null;
+            $d['promoId'] = $promo->id;
 
             return $d;
         });
@@ -127,9 +127,9 @@ class PromoCodeService
     private function allocate(int $total, array $weights, int $step): array
     {
         $weights = array_values($weights);
-        $units   = intdiv($total, $step);
-        $sum     = array_sum($weights);
-        $shares  = array_map(fn ($w) => $sum > 0 ? intdiv($units * $w, $sum) : 0, $weights);
+        $units = intdiv($total, $step);
+        $sum = array_sum($weights);
+        $shares = array_map(fn ($w) => $sum > 0 ? intdiv($units * $w, $sum) : 0, $weights);
 
         for ($i = 0, $left = $units - array_sum($shares); $left > 0; $i = ($i + 1) % count($shares), $left--) {
             $shares[$i]++;

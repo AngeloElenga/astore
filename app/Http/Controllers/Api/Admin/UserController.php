@@ -8,9 +8,10 @@ use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\DepositService;
+use App\Services\VendorVerificationService;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -29,7 +30,7 @@ class UserController extends Controller
             ->when($request->query('status') === 'inactive', fn ($q) => $q->where('is_active', false))
             ->when($request->query('validation') === 'pending', fn ($q) => $q->where(function ($w) {
                 $w->whereHas('vendorProfile', fn ($p) => $p->where('is_validated', false))
-                  ->orWhereHas('driverProfile', fn ($p) => $p->where('is_validated', false));
+                    ->orWhereHas('driverProfile', fn ($p) => $p->where('is_validated', false));
             }))
             ->when($request->query('search'), fn ($q, $s) => $q->where(function ($w) use ($s) {
                 $w->where('name', 'like', "%{$s}%")->orWhere('email', 'like', "%{$s}%");
@@ -71,17 +72,25 @@ class UserController extends Controller
                     && $user->email_verified_at === null) {
                     throw ValidationException::withMessages(['is_validated' => ["L'adresse email n'est pas vérifiée."]]);
                 }
+
+                // Vérification des boutiques : position de l'échoppe confirmée (palier « Vendeur Approuvé »)
+                if ($user->role === UserRole::Vendeur) {
+                    app(VendorVerificationService::class)->assertReadyForValidation($user);
+                }
             }
 
             $profile = match ($user->role) {
                 UserRole::Vendeur => $user->vendorProfile,
                 UserRole::Livreur => $user->driverProfile,
-                default           => null,
+                default => null,
             };
 
             abort_unless($profile, 422, "Ce compte n'a pas de profil à valider.");
 
             $profile->forceFill(['is_validated' => $data['is_validated']])->save();
+            if ($user->role === UserRole::Vendeur) {
+                app(VendorVerificationService::class)->syncTier($profile);
+            }
         }
 
         if (array_key_exists('is_active', $data)) {
@@ -107,5 +116,4 @@ class UserController extends Controller
 
         return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, no-store']);
     }
-
 }

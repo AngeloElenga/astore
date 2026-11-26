@@ -16,12 +16,12 @@ class FcmPushGateway implements PushGateway
             ->timeout(5)
             ->post("https://fcm.googleapis.com/v1/projects/{$credentials['project_id']}/messages:send", [
                 'message' => [
-                    'token'        => $token,
+                    'token' => $token,
                     'notification' => ['title' => $title, 'body' => $body],
-                    'data'         => array_map('strval', $data),    // Firebase n'accepte que du texte
-                    'android'      => ['priority' => 'high'],
+                    'data' => array_map('strval', $data),    // Firebase n'accepte que du texte
+                    'android' => ['priority' => 'high'],
                     // Navigateur / application installée : affichée par notre service worker, même onglet fermé
-                    'webpush'      => ['headers' => ['Urgency' => 'high', 'TTL' => '86400']],
+                    'webpush' => ['headers' => ['Urgency' => 'high', 'TTL' => '86400']],
                 ],
             ]);
 
@@ -56,17 +56,17 @@ class FcmPushGateway implements PushGateway
             $now = time();
 
             $assertion = JWT::encode([
-                'iss'   => $credentials['client_email'],
+                'iss' => $credentials['client_email'],
                 'scope' => 'https://www.googleapis.com/auth/firebase.messaging',
-                'aud'   => 'https://oauth2.googleapis.com/token',
-                'iat'   => $now,
-                'exp'   => $now + 3600,
+                'aud' => 'https://oauth2.googleapis.com/token',
+                'iat' => $now,
+                'exp' => $now + 3600,
             ], $credentials['private_key'], 'RS256');
 
             return Http::asForm()->timeout(10)
                 ->post('https://oauth2.googleapis.com/token', [
                     'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-                    'assertion'  => $assertion,
+                    'assertion' => $assertion,
                 ])
                 ->throw()
                 ->json('access_token');

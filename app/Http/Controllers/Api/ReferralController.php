@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\LoyaltyService;
 use App\Services\ReferralService;
 use Illuminate\Http\Request;
 
@@ -16,6 +17,9 @@ class ReferralController extends Controller
     /** Bons personnels à proposer au moment de payer. */
     public function vouchers(Request $request, ReferralService $referrals)
     {
-        return response()->json(['data' => $referrals->enabled() ? $referrals->vouchers($request->user()) : []]);
+        // Bons personnels : parrainage et fidélité
+        $on = $referrals->enabled() || app(LoyaltyService::class)->enabled();
+
+        return response()->json(['data' => $on ? $referrals->vouchers($request->user()) : []]);
     }
 }

@@ -10,15 +10,35 @@ Ce guide suppose un serveur **Ubuntu 24.04** (VPS 2 vCPU / 4 Go minimum), avec d
 
 ## 1. Comptes à ouvrir (dans cet ordre)
 
-| Service | Pourquoi | Ce qu'on met dans `.env` |
+**Indispensables pour ouvrir**
+
+| # | Service | Pourquoi | Ce qu'on met dans `.env` | Documents |
+|---|---|---|---|---|
+| 1 | **Entreprise** (RCCM, ID nat., compte bancaire) | exigé par pawaPay et pour encaisser | — | statuts, RCCM, ID nat., pièce du gérant |
+| 2 | **Nom de domaine** (ex. `astore.cd`) + **serveur VPS** (Ubuntu, 2 vCPU / 4 Go) | héberger le site et l'API en HTTPS | `APP_URL`, `NEXT_PUBLIC_SITE_URL` | carte bancaire |
+| 3 | **pawaPay** (pawapay.io) | paiements et retraits M-Pesa, Airtel, Orange (USD et CDF) | `PAYMENT_GATEWAY=pawapay`, `PAWAPAY_TOKEN`, `PAWAPAY_SANDBOX` | documents de l'entreprise |
+| 4 | **Meta Business + WhatsApp Cloud API** | codes de connexion et messages | `WHATSAPP_DRIVER=cloud`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | numéro dédié ; vérification de l'entreprise pour monter en volume |
+| 5 | **Firebase** (compte Google, gratuit) | notifications push | `PUSH_DRIVER=fcm`, `FIREBASE_CREDENTIALS` (fichier JSON du compte de service) ; site : `NEXT_PUBLIC_FIREBASE_*`, `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | aucun |
+| 6 | **Google Cloud** (même compte Google) | cartes (Maps JavaScript), trafic (Routes API), connexion Google | site : `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_GOOGLE_MAP_ID`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` ; API : `GOOGLE_ROUTES_KEY`, `GOOGLE_CLIENT_IDS` | carte bancaire (crédit gratuit chaque mois) ; limiter chaque clé à votre domaine |
+| 7 | **E-mail** (Brevo, Mailgun…) | reçus, vérification d'e-mail, rapports | `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | domaine vérifié (DNS) |
+| 8 | **Stockage externe** (Backblaze, Wasabi, S3) | copie des sauvegardes hors du serveur | `BACKUP_DISK=s3`, `AWS_*` | carte bancaire |
+
+**Fortement conseillés**
+
+| Service | Pourquoi | `.env` |
 |---|---|---|
-| **pawaPay** (pawapay.io) | Paiements M-Pesa, Airtel Money, Orange Money (USD et CDF) | `PAYMENT_GATEWAY=pawapay`, `PAWAPAY_TOKEN`, `PAWAPAY_SANDBOX` |
-| **WhatsApp Cloud API** (Meta) | Codes de connexion et messages | `WHATSAPP_DRIVER=cloud` + clés existantes |
 | **Twilio** | SMS de secours quand WhatsApp échoue | `SMS_DRIVER=twilio`, `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM` |
-| **Firebase** | Notifications push | `PUSH_DRIVER=fcm`, `FIREBASE_CREDENTIALS` |
-| **E-mail** (Brevo, Mailgun…) | Reçus, vérification e-mail | `MAIL_MAILER=smtp` + accès SMTP |
-| **Sentry** (gratuit au départ) | Être prévenu des erreurs | `SENTRY_LARAVEL_DSN` |
-| **Stockage externe** (S3, Backblaze, Wasabi) | Copie des sauvegardes hors du serveur | `BACKUP_DISK=s3` + `AWS_*` |
+| **Sentry** (gratuit au départ) | être prévenu des erreurs | `SENTRY_LARAVEL_DSN` |
+| **Google AI Studio (Gemini)** et/ou **Groq** (gratuits au départ) | IA : fiches produit, boutique, recherche, modération | `AI_PROVIDER`, `AI_FALLBACK`, `GEMINI_API_KEY`, `GROQ_API_KEY` |
+
+**Plus tard (facultatifs)**
+
+| Service | Pourquoi | `.env` |
+|---|---|---|
+| **Google Play Console** (25 $ une fois) | publier l'application Android | site : `ANDROID_PACKAGE_NAME`, `ANDROID_CERT_SHA256` |
+| **Apple Developer** (99 $ par an) | connexion Apple, application iPhone | `APPLE_CLIENT_IDS` ; site : `NEXT_PUBLIC_APPLE_CLIENT_ID`, `NEXT_PUBLIC_APPLE_REDIRECT_URI` |
+
+Sans pawaPay, le site fonctionne en mode simulé (`PAYMENT_GATEWAY=fake`) : utile pour les tests, jamais en public.
 
 Les clés se collent **uniquement** dans les fichiers `.env` du serveur, jamais dans le code ni sur GitHub.
 

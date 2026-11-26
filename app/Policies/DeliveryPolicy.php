@@ -22,4 +22,4 @@ class DeliveryPolicy
     {
         return (int) $delivery->driver_id === (int) $user->id;
     }
-}   
+}

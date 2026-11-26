@@ -11,7 +11,6 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class PasswordController extends Controller
 {
-
     public function __construct(
         private EmailNotifier $emails,
     ) {}
@@ -19,8 +18,8 @@ class PasswordController extends Controller
     public function forgot(Request $request, PasswordResetService $service)
     {
         $data = $request->validate([
-            'phone'   => ['required_without:email', 'nullable', 'string', 'max:20'],
-            'email'   => ['required_without:phone', 'nullable', 'email', 'max:255'],
+            'phone' => ['required_without:email', 'nullable', 'string', 'max:20'],
+            'email' => ['required_without:phone', 'nullable', 'email', 'max:255'],
             'channel' => ['nullable', Rule::in(['whatsapp', 'sms'])],
         ]);
 
@@ -32,9 +31,9 @@ class PasswordController extends Controller
     public function reset(Request $request, PasswordResetService $service)
     {
         $data = $request->validate([
-            'phone'    => ['required_without:email', 'nullable', 'string', 'max:20'],
-            'email'    => ['required_without:phone', 'nullable', 'email', 'max:255'],
-            'code'     => ['required', 'digits:6'],
+            'phone' => ['required_without:email', 'nullable', 'string', 'max:20'],
+            'email' => ['required_without:phone', 'nullable', 'email', 'max:255'],
+            'code' => ['required', 'digits:6'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
@@ -47,18 +46,18 @@ class PasswordController extends Controller
     public function change(Request $request)
     {
         $user = $request->user();
-        $own  = ! $user->passwordless;
+        $own = ! $user->passwordless;
 
         $data = $request->validate([
             'current_password' => [Rule::requiredIf($own), 'nullable', 'current_password:sanctum'],
-            'password'         => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
         $user->forceFill(['password' => $data['password'], 'passwordless' => false])->save();
 
         // Les autres appareils sont déconnectés ; celui-ci reste connecté
         $token = $user->currentAccessToken();
-        $keep  = $token instanceof PersonalAccessToken ? $token->id : null;
+        $keep = $token instanceof PersonalAccessToken ? $token->id : null;
 
         $user->tokens()->when($keep, fn ($q) => $q->where('id', '!=', $keep))->delete();
 

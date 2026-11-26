@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ExchangeRate;
 use App\Services\ExchangeRateService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Validation\ValidationException;
 
 class ExchangeRateController extends Controller
@@ -20,7 +21,7 @@ class ExchangeRateController extends Controller
     public function store(Request $request, ExchangeRateService $fx)
     {
         $data = $request->validate([
-            'rate'    => ['required', 'numeric', 'min:1', 'max:100000'],
+            'rate' => ['required', 'numeric', 'min:1', 'max:100000'],
             'confirm' => ['sometimes', 'boolean'],
         ]);
 
@@ -45,10 +46,10 @@ class ExchangeRateController extends Controller
     {
         $before = $fx->current()?->id;
 
-        \Illuminate\Support\Facades\Artisan::call('fx:refresh', ['--force' => true]);
+        Artisan::call('fx:refresh', ['--force' => true]);
 
         $current = $fx->current();
-        abort_if(! $current || $current->id === $before, 422, trim(\Illuminate\Support\Facades\Artisan::output()) ?: 'Le taux du marché n’a pas pu être appliqué.');
+        abort_if(! $current || $current->id === $before, 422, trim(Artisan::output()) ?: 'Le taux du marché n’a pas pu être appliqué.');
 
         return response()->json($this->format($current->load('setter:id,name')), 201);
     }
@@ -56,10 +57,10 @@ class ExchangeRateController extends Controller
     private function format(ExchangeRate $rate): array
     {
         return [
-            'id'        => $rate->id,
-            'usdToCdf'  => (float) $rate->rate,
-            'setBy'     => $rate->source === 'auto' ? 'Automatique' : $rate->setter?->name,
-            'source'    => $rate->source,
+            'id' => $rate->id,
+            'usdToCdf' => (float) $rate->rate,
+            'setBy' => $rate->source === 'auto' ? 'Automatique' : $rate->setter?->name,
+            'source' => $rate->source,
             'createdAt' => $rate->created_at->toIso8601String(),
         ];
     }

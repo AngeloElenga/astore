@@ -20,11 +20,11 @@ class ReportController extends Controller
     {
         $data = $request->validate([
             'from' => ['required', 'date'],
-            'to'   => ['required', 'date', 'after_or_equal:from'],
+            'to' => ['required', 'date', 'after_or_equal:from'],
         ]);
 
         $from = Carbon::parse($data['from'])->startOfDay();
-        $to   = Carbon::parse($data['to'])->endOfDay();
+        $to = Carbon::parse($data['to'])->endOfDay();
 
         abort_if($from->diffInDays($to) > 366, 422, 'La période ne peut pas dépasser un an.');
 
@@ -52,7 +52,7 @@ class ReportController extends Controller
                         $order->created_at->format('d/m/Y H:i'),
                         $order->order_number,
                         self::STATUS[$order->status->value] ?? $order->status->value,
-                        $order->items->map(fn ($i) => "{$i->quantity} x {$i->product_name}" . ($i->variant_label ? " ({$i->variant_label})" : ''))->implode(', '),
+                        $order->items->map(fn ($i) => "{$i->quantity} x {$i->product_name}".($i->variant_label ? " ({$i->variant_label})" : ''))->implode(', '),
                         $order->currency->value,
                         $money($order->subtotal),
                         $money($delivered ? $order->commission_amount : 0),

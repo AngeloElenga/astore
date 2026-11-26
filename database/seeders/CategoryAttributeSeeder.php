@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Category;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 /**
  * Caractéristiques de départ par catégorie. Sans risque : n'ajoute que ce qui manque.
@@ -13,9 +14,9 @@ class CategoryAttributeSeeder extends Seeder
 {
     public function run(): void
     {
-        $sizes   = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
-        $shoes   = array_map('strval', range(35, 46));
-        $colors  = ['Noir', 'Blanc', 'Gris', 'Rouge', 'Bleu', 'Vert', 'Jaune', 'Orange', 'Rose', 'Violet', 'Marron', 'Beige', 'Doré', 'Argenté', 'Multicolore'];
+        $sizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
+        $shoes = array_map('strval', range(35, 46));
+        $colors = ['Noir', 'Blanc', 'Gris', 'Rouge', 'Bleu', 'Vert', 'Jaune', 'Orange', 'Rose', 'Violet', 'Marron', 'Beige', 'Doré', 'Argenté', 'Multicolore'];
 
         $presets = [
             'mode' => ['Mode', [
@@ -79,7 +80,7 @@ class CategoryAttributeSeeder extends Seeder
             $category = Category::firstOrCreate(['slug' => $slug], ['name' => $name, 'is_active' => true, 'position' => 0]);
 
             foreach ($fields as $position => [$label, $type, $options, $unit, $required, $variant]) {
-                $key = \Illuminate\Support\Str::slug($label, '_');
+                $key = Str::slug($label, '_');
                 $category->attributeDefinitions()->firstOrCreate(['key' => $key], [
                     'name' => $label, 'type' => $type, 'options' => $options, 'unit' => $unit,
                     'is_required' => $required, 'is_variant' => $variant, 'position' => $position,

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PlatformSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,9 +24,9 @@ class VendorStaff extends Model
 
     /** Espaces de la boutique : orders (commandes), catalog (produits, promos), shop (boutique, stats, réclamations) */
     public const ROLES = [
-        'manager'  => ['label' => 'Gérant', 'areas' => ['orders', 'catalog', 'shop'], 'description' => 'Tout sauf l’argent et les employés'],
+        'manager' => ['label' => 'Gérant', 'areas' => ['orders', 'catalog', 'shop'], 'description' => 'Tout sauf l’argent et les employés'],
         'preparer' => ['label' => 'Préparateur', 'areas' => ['orders'], 'description' => 'Accepter, préparer et remettre les commandes'],
-        'catalog'  => ['label' => 'Catalogue', 'areas' => ['catalog'], 'description' => 'Produits, stock, photos, promotions'],
+        'catalog' => ['label' => 'Catalogue', 'areas' => ['catalog'], 'description' => 'Produits, stock, photos, promotions'],
     ];
 
     public function vendor(): BelongsTo
@@ -55,7 +56,7 @@ class VendorStaff extends Model
 
     public static function enabled(): bool
     {
-        return (bool) (app(\App\Services\PlatformSettings::class)->all()['features']['vendor_staff'] ?? false);
+        return (bool) (app(PlatformSettings::class)->all()['features']['vendor_staff'] ?? false);
     }
 
     /** L'emploi actif de cette personne (si l'interrupteur est allumé et la boutique active). */
@@ -73,15 +74,15 @@ class VendorStaff extends Model
     public function toApi(): array
     {
         return [
-            'id'          => $this->id,
-            'role'        => $this->role,
-            'roleLabel'   => self::ROLES[$this->role]['label'] ?? $this->role,
-            'areas'       => $this->areas(),
-            'isActive'    => $this->is_active,
-            'user'        => $this->relationLoaded('user') && $this->user ? [
+            'id' => $this->id,
+            'role' => $this->role,
+            'roleLabel' => self::ROLES[$this->role]['label'] ?? $this->role,
+            'areas' => $this->areas(),
+            'isActive' => $this->is_active,
+            'user' => $this->relationLoaded('user') && $this->user ? [
                 'id' => $this->user->id, 'name' => $this->user->name, 'phone' => $this->user->phone, 'email' => $this->user->email,
             ] : null,
-            'createdAt'   => $this->created_at?->toIso8601String(),
+            'createdAt' => $this->created_at?->toIso8601String(),
         ];
     }
 }

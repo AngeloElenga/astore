@@ -12,29 +12,50 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Product extends Model
 {
     use SoftDeletes;
+
     /** 'vendor_id' absent : il vient toujours de l'utilisateur connecté, jamais de la requête. */
     protected $fillable = [
         'category_id', 'name', 'description',
         'price', 'currency', 'stock', 'is_active',
         'sale_price', 'sale_starts_at', 'sale_ends_at', 'specs', 'search_keywords',
-        'negotiable', 'auto_accept_price',
+        'negotiable', 'auto_accept_price', 'low_stock_alert',
+        'group_price', 'group_size', 'group_hours',
+        'size_class', 'deposit_percent',
     ];
 
     protected function casts(): array
     {
         return [
-            'price'     => 'decimal:2',
-            'currency'  => Currency::class,
-            'stock'     => 'integer',
+            'price' => 'decimal:2',
+            'currency' => Currency::class,
+            'stock' => 'integer',
             'is_active' => 'boolean',
             'negotiable' => 'boolean',
             'auto_accept_price' => 'decimal:2',
+            'group_price' => 'decimal:2',
+            'group_size' => 'integer',
+            'group_hours' => 'integer',
             'blocked_at' => 'datetime',
-            'specs'          => 'array',
-            'sale_price'     => 'decimal:2',
+            'specs' => 'array',
+            'sale_price' => 'decimal:2',
             'sale_starts_at' => 'datetime',
-            'sale_ends_at'   => 'datetime',
+            'sale_ends_at' => 'datetime',
         ];
+    }
+
+    public const DEFAULT_LOW_STOCK = 5;
+
+    /** Achat groupé proposé : un prix de groupe plus bas que le prix normal et une taille de groupe. */
+    public function offersGroupBuy(): bool
+    {
+        return $this->group_price !== null && (int) $this->group_size >= 2
+            && (float) $this->group_price > 0 && (float) $this->group_price < (float) $this->price;
+    }
+
+    /** Seuil d'alerte de stock bas choisi par la boutique (0 = pas d'alerte). */
+    public function lowStockThreshold(): int
+    {
+        return $this->low_stock_alert ?? self::DEFAULT_LOW_STOCK;
     }
 
     /** La promotion est-elle en cours en ce moment ? */

@@ -15,17 +15,18 @@ class AddressResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'         => $this->id,
-            'label'      => $this->label,
-            'street'     => $this->street,
-            'district'   => $this->district,
-            'city'       => $this->city,
+            'id' => $this->id,
+            'label' => $this->label,
+            'street' => $this->street,
+            'district' => $this->district,
+            'commune' => $this->commune,
+            'city' => $this->city,
             'postalCode' => $this->postal_code,
-            'country'    => $this->country,
-            'location'   => ($this->latitude !== null && $this->longitude !== null)
+            'country' => $this->country,
+            'location' => ($this->latitude !== null && $this->longitude !== null)
                 ? ['latitude' => $this->latitude, 'longitude' => $this->longitude]
                 : null,
-            'isDefault'  => $this->is_default,
+            'isDefault' => $this->is_default,
         ];
     }
 }

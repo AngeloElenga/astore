@@ -18,11 +18,11 @@ use Tests\TestCase;
 
 class PaymentTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function placeOrder(int $stock = 10): array
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor, 35, Currency::Usd, $stock);
         [$client, $address] = $this->makeClient();
 
@@ -90,7 +90,7 @@ class PaymentTest extends TestCase
 
     public function test_un_numero_refuse_fait_echouer_le_paiement_puis_on_peut_relancer(): void
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client, $address] = $this->makeClient();
 
@@ -114,7 +114,7 @@ class PaymentTest extends TestCase
         $this->placeOrder();
         $payment = Payment::firstOrFail();
 
-        $body   = json_encode(['reference' => $payment->id, 'status' => 'succeeded', 'amount' => (float) $payment->amount, 'currency' => 'USD']);
+        $body = json_encode(['reference' => $payment->id, 'status' => 'succeeded', 'amount' => (float) $payment->amount, 'currency' => 'USD']);
         $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'];
 
         $this->call('POST', '/api/webhooks/payments', [], [], [], $server + ['HTTP_X_SIGNATURE' => 'faux'], $body)

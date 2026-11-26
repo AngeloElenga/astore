@@ -19,7 +19,7 @@ class EnsureAdminPermission
         }
 
         return response()->json([
-            'code'    => 'permission_denied',
+            'code' => 'permission_denied',
             'message' => 'Votre rôle dans l’équipe ne permet pas cette action. Demandez au Super Admin.',
         ], 403);
     }

@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class OrderDocumentTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_le_client_et_le_vendeur_telechargent_le_recu(): void
     {
@@ -82,7 +82,7 @@ class OrderDocumentTest extends TestCase
         ], ['Accept' => 'application/json'])->assertOk();
 
         $delivery = Delivery::findOrFail($deliveryId);
-        $path     = $delivery->proof_photo_path;
+        $path = $delivery->proof_photo_path;
         $delivery->update(['proof_uploaded_at' => now()->subDays(100)]);
 
         $this->artisan('astore:prune')->assertSuccessful();

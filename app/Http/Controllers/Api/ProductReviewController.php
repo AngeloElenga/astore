@@ -17,7 +17,7 @@ class ProductReviewController extends Controller
     public function index(Product $product, PlatformSettings $settings)
     {
         $features = $settings->all()['features'];
-        $shop     = $product->vendor?->vendorProfile?->business_name ?? 'La boutique';
+        $shop = $product->vendor?->vendorProfile?->business_name ?? 'La boutique';
 
         $reviews = ProductReview::with('user:id,name')
             ->where('product_id', $product->id)
@@ -26,13 +26,13 @@ class ProductReviewController extends Controller
             ->paginate(10);
 
         return response()->json($reviews->through(fn (ProductReview $r) => [
-            'id'        => $r->id,
-            'score'     => $r->score,
-            'comment'   => $r->comment,
-            'author'    => Str::before($r->user->name, ' '),   // prénom seulement
+            'id' => $r->id,
+            'score' => $r->score,
+            'comment' => $r->comment,
+            'author' => Str::before($r->user->name, ' '),   // prénom seulement
             'createdAt' => $r->created_at->toIso8601String(),
-            'photos'    => ($features['review_photos'] ?? true) ? $r->photoUrls() : [],
-            'reply'     => ($features['review_replies'] ?? true) && $r->vendor_reply
+            'photos' => ($features['review_photos'] ?? true) ? $r->photoUrls() : [],
+            'reply' => ($features['review_replies'] ?? true) && $r->vendor_reply
                 ? ['text' => $r->vendor_reply, 'shop' => $shop, 'at' => $r->vendor_replied_at?->toIso8601String()]
                 : null,
         ]));
@@ -44,7 +44,7 @@ class ProductReviewController extends Controller
         abort_unless((int) $order->client_id === (int) $request->user()->id, 403);
 
         $request->validate([
-            'photos'   => ['required', 'array', 'min:1', 'max:3'],
+            'photos' => ['required', 'array', 'min:1', 'max:3'],
             'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:6144'],
         ]);
 

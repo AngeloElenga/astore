@@ -25,7 +25,7 @@ class StockAlertController extends Controller
 
         $alerts = DB::table('stock_alerts')->where('user_id', $request->user()->id);
 
-        abort_if($alerts->count() >= self::MAX, 422, 'Vous suivez déjà ' . self::MAX . ' produits.');
+        abort_if($alerts->count() >= self::MAX, 422, 'Vous suivez déjà '.self::MAX.' produits.');
 
         DB::table('stock_alerts')->insertOrIgnore(['user_id' => $request->user()->id, 'product_id' => $product->id]);
 

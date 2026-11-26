@@ -15,9 +15,9 @@ class LedgerEntry extends Model
     protected function casts(): array
     {
         return [
-            'account'      => LedgerAccount::class,
-            'currency'     => Currency::class,
-            'amount'       => 'decimal:2',
+            'account' => LedgerAccount::class,
+            'currency' => Currency::class,
+            'amount' => 'decimal:2',
             'available_at' => 'datetime',
         ];
     }

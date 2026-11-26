@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Services\PlatformSettings;
+use App\Support\Translate;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -38,22 +41,38 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password'          => 'hashed',
-            'role'              => UserRole::class,
-            'is_active'         => 'boolean',
+            'password' => 'hashed',
+            'role' => UserRole::class,
+            'is_active' => 'boolean',
             'whatsapp_opt_in_at' => 'datetime',
             'phone_verified_at' => 'datetime',
             'rating_alert_at' => 'datetime',
             'anonymized' => 'datetime',
             'push_enabled' => 'boolean',
-            'two_factor_secret'         => 'encrypted',
+            'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
-            'two_factor_confirmed_at'   => 'datetime',
-            'is_super_admin'            => 'boolean',
-            'admin_permissions'         => 'array',
-            'admin_refund_limit'        => 'decimal:2',
-            'passwordless'              => 'boolean',
+            'two_factor_confirmed_at' => 'datetime',
+            'is_super_admin' => 'boolean',
+            'admin_permissions' => 'array',
+            'admin_refund_limit' => 'decimal:2',
+            'passwordless' => 'boolean',
         ];
+    }
+
+    /** Langue des messages envoyés à ce compte : celle choisie sur le site au moment de l'inscription. */
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (blank($user->locale)) {
+                $user->locale = Translate::current();
+            }
+        });
+    }
+
+    /** fr, ln ou sw */
+    public function messageLocale(): string
+    {
+        return Translate::normalize($this->locale);
     }
 
     public function hasRole(UserRole ...$roles): bool
@@ -69,7 +88,7 @@ class User extends Authenticatable
     /** Rôles de l'équipe admin activés ? Sinon, tout admin a tous les droits (comme au début). */
     public static function adminRolesEnabled(): bool
     {
-        return (bool) (app(\App\Services\PlatformSettings::class)->all()['features']['admin_roles'] ?? false);
+        return (bool) (app(PlatformSettings::class)->all()['features']['admin_roles'] ?? false);
     }
 
     public function isSuperAdmin(): bool
@@ -97,10 +116,10 @@ class User extends Authenticatable
     /** A-t-il un mot de passe qu'il connaît ? (pas pour un compte Google/Apple ni un compte express) */
     public function hasOwnPassword(): bool
     {
-        return ! $this->passwordless && ! \App\Models\SocialAccount::where('user_id', $this->id)->exists();
+        return ! $this->passwordless && ! SocialAccount::where('user_id', $this->id)->exists();
     }
 
-    public static function adminsWho(string $permission): \Illuminate\Support\Collection
+    public static function adminsWho(string $permission): Collection
     {
         return self::where('role', UserRole::Admin->value)->where('is_active', true)->get()
             ->filter(fn (self $u) => $u->adminCan($permission))

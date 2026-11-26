@@ -5,14 +5,14 @@ namespace Tests\Feature;
 use App\Enums\Currency;
 use App\Enums\LedgerAccount;
 use App\Services\LedgerService;
+use App\Services\LegalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\BuildsScenarios;
 use Tests\TestCase;
-use App\Services\LegalService;
 
 class LegalAndAccountTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private string $text = "Conditions d'utilisation d'AStore. Texte d'exemple, à faire rédiger par un juriste avant l'ouverture.";
 
@@ -37,7 +37,7 @@ class LegalAndAccountTest extends TestCase
 
     public function test_une_nouvelle_version_bloque_jusqu_a_acceptation(): void
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client, $address] = $this->makeClient();
 

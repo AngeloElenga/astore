@@ -27,47 +27,61 @@ class SettlementService
         DB::transaction(function () use ($order) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if ($order->settled_at !== null || $order->driver_id === null) {
+            // Sans livreur AStore (retrait en boutique, livraison par la boutique) : rien à attendre d'un livreur
+            $withDriver = ($order->fulfillment ?? 'driver') === 'driver';
+            if ($order->settled_at !== null || ($withDriver && $order->driver_id === null)) {
                 return;
             }
 
-            $isCash    = $order->payment_status === OrderPaymentStatus::CashDue;
+            $isCash = $order->payment_status === OrderPaymentStatus::CashDue;
             $hasEscrow = $order->payment_status === OrderPaymentStatus::Paid && $order->charge_amount !== null;
 
             $from = $order->currency;
-            $pay  = $order->payment_currency ?? $order->currency;
+            $pay = $order->payment_currency ?? $order->currency;
             $rate = (float) ($order->fx_rate ?? 0);
 
-            $charge     = $this->cents($order->charge_amount ?? $order->total);
+            $charge = $this->cents($order->charge_amount ?? $order->total);
             $commission = $this->cents($order->commission_amount);
-            $convert    = fn (int $cents) => $this->fx->roundFor($this->fx->convertCents($cents, $from, $pay, $rate), $pay);
+            $convert = fn (int $cents) => $this->fx->roundFor($this->fx->convertCents($cents, $from, $pay, $rate), $pay);
 
             // Vendeur et livreur reçoivent leur valeur ; la plateforme garde exactement le reste
             $discount = $this->cents($order->discount_amount ?? 0);
             $byVendor = $order->discount_funded_by === 'vendor';
 
             // Vendeur et livreur reçoivent leur valeur ; la plateforme garde exactement le reste
-            $vendor      = $convert($this->cents($order->subtotal) - ($byVendor ? $discount : 0) - $commission);
+            $vendor = $convert($this->cents($order->subtotal) - ($byVendor ? $discount : 0) - $commission);
             $deliveryPay = $convert($this->cents($order->delivery_fee));
-            $deliveryCut = min($convert($this->cents($order->delivery_commission_amount)), $deliveryPay);
-            $driver      = $deliveryPay - $deliveryCut;
-            $platform    = $charge - $vendor - $driver;
+            $deliveryCut = $withDriver ? min($convert($this->cents($order->delivery_commission_amount)), $deliveryPay) : 0;
+            // Bonus heures de pointe / pluie : payé par AStore en plus de la part du livreur
+            $bonus = $withDriver ? $convert($this->cents($order->driver_bonus ?? 0)) : 0;
+            $driver = $withDriver ? $deliveryPay - $deliveryCut + $bonus : 0;
+            // La boutique qui livre elle-même garde ses frais de livraison
+            if (! $withDriver) {
+                $vendor += $deliveryPay;
+            }
+            $platform = $charge - $vendor - $driver;
 
             // Remise payée par AStore : elle est inscrite à part, comme une dépense de promotion
             $promoCost = (! $byVendor && $discount > 0) ? $convert($discount) : 0;
-            $gross     = $platform + $promoCost;
+            // Abonnement livraison du client : la remise sur la course est aussi payée par AStore
+            $passCost = $convert($this->cents($order->pass_discount_amount ?? 0));
+            $gross = $platform + $promoCost + $passCost + $bonus;
 
             if ($gross - $deliveryCut < 0) {
                 throw new \RuntimeException("Répartition incohérente pour la commande {$order->order_number}.");
             }
 
             $commissionPay = min($convert($commission), $gross - $deliveryCut);
-            $service       = $gross - $deliveryCut - $commissionPay;
+            $service = $gross - $deliveryCut - $commissionPay;
 
-            // L'argent devient retirable après le délai réglé par l'admin
+            // L'argent devient retirable après le délai réglé par l'admin (plus tôt pour les livreurs de haut niveau)
             $availableAt = now()->addHours((int) $this->settings->all()['payout']['hold_hours']);
+            $driverAvailableAt = $withDriver ? now()->addHours(app(DriverLevelService::class)->holdHours((int) $order->driver_id)) : null;
 
-            if ($isCash) {
+            if ($isCash && ! $withDriver) {
+                // Retrait payé en espèces : la boutique a tout encaissé ; la part d'AStore est déduite de ses prochains gains
+                $this->ledger->add(LedgerAccount::Vendor, $order->vendor_id, $pay, $vendor - $charge, 'pickup_cash_commission', $order);
+            } elseif ($isCash) {
                 // Le livreur garde sa part nette et reverse le reste (y compris la part de la plateforme sur la livraison)
                 $this->ledger->add(LedgerAccount::DriverCash, $order->driver_id, $pay, $charge - $driver, 'cash_owed', $order);
                 // Le vendeur n'est disponible qu'une fois l'argent reversé
@@ -77,7 +91,9 @@ class SettlementService
                     $this->ledger->add(LedgerAccount::Escrow, null, $pay, -$charge, 'order_release', $order);
                 }
                 $this->ledger->add(LedgerAccount::Vendor, $order->vendor_id, $pay, $vendor, 'order_sale', $order, availableAt: $availableAt);
-                $this->ledger->add(LedgerAccount::Driver, $order->driver_id, $pay, $driver, 'order_delivery', $order, availableAt: $availableAt);
+                if ($withDriver) {
+                    $this->ledger->add(LedgerAccount::Driver, $order->driver_id, $pay, $driver, 'order_delivery', $order, availableAt: $driverAvailableAt);
+                }
             }
 
             $this->ledger->add(LedgerAccount::Platform, null, $pay, $commissionPay, 'order_commission', $order);
@@ -87,15 +103,21 @@ class SettlementService
             if ($promoCost > 0) {
                 $this->ledger->add(LedgerAccount::Platform, null, $pay, -$promoCost, 'promo_cost', $order);
             }
+            if ($passCost > 0) {
+                $this->ledger->add(LedgerAccount::Platform, null, $pay, -$passCost, 'delivery_pass_cost', $order);
+            }
+            if ($bonus > 0) {
+                $this->ledger->add(LedgerAccount::Platform, null, $pay, -$bonus, 'driver_bonus', $order);
+            }
 
-            if ($isCash) {
+            if ($isCash && $withDriver) {
                 $this->notifier->checkDriverCash($order->driver_id, $pay);
             }
 
             $order->update(['settled_at' => now(), 'payment_status' => OrderPaymentStatus::Paid]);
 
-            if ($isCash) { 
-                $this->emails->receipt($order->refresh()); 
+            if ($isCash) {
+                $this->emails->receipt($order->refresh());
             }
         });
     }
@@ -110,7 +132,7 @@ class SettlementService
 
             if ($cents > $owed) {
                 throw ValidationException::withMessages([
-                    'amount' => ['Le montant dépasse ce que le livreur doit (' . number_format($owed / 100, 2, '.', '') . ' ' . $currency->value . ').'],
+                    'amount' => ['Le montant dépasse ce que le livreur doit ('.number_format($owed / 100, 2, '.', '').' '.$currency->value.').'],
                 ]);
             }
 
@@ -130,7 +152,7 @@ class SettlementService
             ->where('currency', $currency->value);
 
         $remitted = -$this->cents($base()->where('kind', 'cash_remitted')->sum('amount'));
-        $running  = 0;
+        $running = 0;
 
         foreach ($base()->where('kind', 'cash_owed')->orderBy('id')->get() as $owed) {
             $running += $this->cents($owed->amount);

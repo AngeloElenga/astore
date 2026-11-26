@@ -13,7 +13,7 @@ class PaymentSimulatorController extends Controller
     {
         $data = $request->validate([
             'outcome' => ['required', 'in:succeeded,failed'],
-            'amount'  => ['nullable', 'numeric'],   // pour tester un montant incorrect
+            'amount' => ['nullable', 'numeric'],   // pour tester un montant incorrect
         ]);
 
         $payments->applyResult(
@@ -27,8 +27,8 @@ class PaymentSimulatorController extends Controller
         $payment->refresh();
 
         return response()->json([
-            'id'            => $payment->id,
-            'status'        => $payment->status->value,
+            'id' => $payment->id,
+            'status' => $payment->status->value,
             'failureReason' => $payment->failure_reason,
         ]);
     }

@@ -9,20 +9,20 @@ use Tests\TestCase;
 
 class TwoFactorTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_l_admin_active_la_double_authentification_puis_se_connecte_avec_un_code(): void
     {
-        $google = new Google2FA();
+        $google = new Google2FA;
         config(['astore.security.admin_2fa_required' => true]);
-        $admin  = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $admin->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
 
         // Sans double authentification, l'administration est fermée
         $this->signIn($admin)->getJson('/api/admin/stats')->assertStatus(403)->assertJsonPath('code', 'two_factor_required');
 
         $secret = $this->postJson('/api/me/2fa/setup', ['current_password' => 'Password123'])->assertOk()->json('secret');
-        $codes  = $this->postJson('/api/me/2fa/confirm', ['code' => $google->getCurrentOtp($secret)])->assertOk()->json('recoveryCodes');
+        $codes = $this->postJson('/api/me/2fa/confirm', ['code' => $google->getCurrentOtp($secret)])->assertOk()->json('recoveryCodes');
         $this->assertCount(8, $codes);
 
         $this->getJson('/api/admin/stats')->assertOk();

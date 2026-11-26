@@ -23,5 +23,5 @@ class ProductImage extends Model
     public function getThumbUrlAttribute(): string
     {
         return Storage::disk('public')->url($this->thumb_path ?? $this->path);
-    }       
+    }
 }

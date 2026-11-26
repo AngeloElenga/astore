@@ -17,7 +17,7 @@ class SendVendorSalesReports extends Command
     public function handle(StatsService $stats, EmailNotifier $emails): int
     {
         $from = today()->subDays(max(1, (int) $this->option('days')));
-        $to   = now();
+        $to = now();
         $sent = 0;
 
         User::query()

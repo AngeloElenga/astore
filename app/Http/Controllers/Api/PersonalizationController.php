@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\Currency;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\UserEvent;
@@ -19,7 +20,7 @@ class PersonalizationController extends Controller
     public function updateCategories(Request $request)
     {
         $data = $request->validate([
-            'category_ids'   => ['required', 'array', 'min:3', 'max:8'],
+            'category_ids' => ['required', 'array', 'min:3', 'max:8'],
             'category_ids.*' => ['integer', 'distinct', Rule::exists('categories', 'id')->where('is_active', true)],
         ], [
             'category_ids.min' => 'Choisissez au moins 3 catégories.',
@@ -34,7 +35,7 @@ class PersonalizationController extends Controller
     /** Devise d'affichage des prix (null : la devise de chaque boutique). */
     public function updateCurrency(Request $request)
     {
-        $data = $request->validate(['currency' => ['nullable', Rule::enum(\App\Enums\Currency::class)]]);
+        $data = $request->validate(['currency' => ['nullable', Rule::enum(Currency::class)]]);
 
         $request->user()->forceFill(['display_currency' => $data['currency'] ?? null])->save();
 
@@ -45,7 +46,7 @@ class PersonalizationController extends Controller
     public function event(Request $request, EventRecorder $events)
     {
         $data = $request->validate([
-            'type'       => ['required', Rule::in(['cart_add'])],
+            'type' => ['required', Rule::in(['cart_add'])],
             'product_id' => ['required', 'integer'],
         ]);
 

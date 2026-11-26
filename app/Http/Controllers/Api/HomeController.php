@@ -19,12 +19,12 @@ class HomeController extends Controller
         $user = auth('sanctum')->user();
 
         return response()->json([
-            'forYou'           => $user ? ProductResource::collection($feed->forYou($user)) : [],
-            'nearYou'          => isset($data['lat'])
+            'forYou' => $user ? ProductResource::collection($feed->forYou($user)) : [],
+            'nearYou' => isset($data['lat'])
                 ? ProductResource::collection($feed->nearby((float) $data['lat'], (float) $data['lng']))
                 : [],
-            'popular'          => ProductResource::collection($feed->popular()),
-            'recentlyViewed'   => $user ? ProductResource::collection($feed->recentlyViewed($user)) : [],
+            'popular' => ProductResource::collection($feed->popular()),
+            'recentlyViewed' => $user ? ProductResource::collection($feed->recentlyViewed($user)) : [],
             'needsPreferences' => $user ? ! $user->preferredCategories()->exists() : false,
         ]);
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\Currency;
 use App\Enums\LedgerAccount;
+use App\Enums\MobileOperator;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PayoutRequest;
@@ -18,11 +19,11 @@ class WalletController extends Controller
 {
     public function show(Request $request, LedgerService $ledger)
     {
-        $user    = $request->user();
+        $user = $request->user();
         $account = $this->account($user);
 
         $balances = collect(Currency::cases())->mapWithKeys(function (Currency $c) use ($ledger, $user, $account) {
-            $total     = $ledger->balance($account, $user->id, $c);
+            $total = $ledger->balance($account, $user->id, $c);
             $available = $ledger->balance($account, $user->id, $c, availableOnly: true);
 
             $row = ['available' => $available / 100, 'pending' => ($total - $available) / 100];
@@ -40,13 +41,13 @@ class WalletController extends Controller
             ->limit(30)
             ->get()
             ->map(fn (LedgerEntry $e) => [
-                'id'          => $e->id,
-                'currency'    => $e->currency->value,
-                'amount'      => (float) $e->amount,
-                'kind'        => $e->kind,
-                'orderId'     => $e->order_id,
+                'id' => $e->id,
+                'currency' => $e->currency->value,
+                'amount' => (float) $e->amount,
+                'kind' => $e->kind,
+                'orderId' => $e->order_id,
                 'availableAt' => $e->available_at?->toIso8601String(),
-                'createdAt'   => $e->created_at->toIso8601String(),
+                'createdAt' => $e->created_at->toIso8601String(),
             ]);
 
         return response()->json(['balances' => $balances, 'entries' => $entries]);
@@ -65,7 +66,7 @@ class WalletController extends Controller
             $request->user(),
             Currency::from($request->validated('currency')),
             (int) round(((float) $request->validated('amount')) * 100),
-            \App\Enums\MobileOperator::from($request->validated('operator')),
+            MobileOperator::from($request->validated('operator')),
             $request->validated('phone'),
         );
 
@@ -75,15 +76,15 @@ class WalletController extends Controller
     public static function format(Payout $p): array
     {
         return [
-            'id'            => $p->id,
-            'type'          => $p->type->value,
-            'status'        => $p->status->value,
-            'currency'      => $p->currency->value,
-            'amount'        => (float) $p->amount,
-            'operator'      => $p->operator->value,
+            'id' => $p->id,
+            'type' => $p->type->value,
+            'status' => $p->status->value,
+            'currency' => $p->currency->value,
+            'amount' => (float) $p->amount,
+            'operator' => $p->operator->value,
             'failureReason' => $p->failure_reason,
-            'createdAt'     => $p->created_at->toIso8601String(),
-            'completedAt'   => $p->completed_at?->toIso8601String(),
+            'createdAt' => $p->created_at->toIso8601String(),
+            'completedAt' => $p->completed_at?->toIso8601String(),
         ];
     }
 

@@ -16,18 +16,18 @@ class ProductAssistant
 
     public function draft(?string $name, ?int $categoryId, ?string $notes, ?array $image, array $categories): array
     {
-        $category   = $categoryId ? Category::find($categoryId) : null;
+        $category = $categoryId ? Category::find($categoryId) : null;
         $attributes = $category
             ? CategoryAttribute::where('category_id', $category->id)->where('is_variant', false)->orderBy('position')->get()
             : collect();
 
-        $attrLines = $attributes->map(fn ($a) => "- {$a->key} ({$a->name}" . ($a->unit ? ", en {$a->unit}" : '') . ', ' . match ($a->type) {
-            'select' => 'une valeur parmi : ' . implode(' | ', $a->options ?? []),
+        $attrLines = $attributes->map(fn ($a) => "- {$a->key} ({$a->name}".($a->unit ? ", en {$a->unit}" : '').', '.match ($a->type) {
+            'select' => 'une valeur parmi : '.implode(' | ', $a->options ?? []),
             'number' => 'un nombre',
-            default  => 'texte court',
-        } . ')')->implode("\n");
+            default => 'texte court',
+        }.')')->implode("\n");
 
-        $system = <<<TXT
+        $system = <<<'TXT'
 Tu aides des commerçants de Kinshasa (RDC) à présenter leurs produits sur AStore, une place de marché en ligne.
 Écris en français simple, clair et chaleureux, compréhensible par tous. Pas d'emojis, pas de majuscules criardes.
 Sois honnête : n'invente jamais une caractéristique (marque, garantie, origine, composition) qui n'est ni visible sur la photo
@@ -36,17 +36,17 @@ Ne mentionne aucun prix, aucun numéro de téléphone, aucun lien.
 TXT;
 
         $prompt = "Produit à présenter.\n"
-            . 'Nom donné par le vendeur : ' . ($name ?: '(aucun)') . "\n"
-            . 'Notes du vendeur : ' . ($notes ?: '(aucune)') . "\n"
-            . ($category ? "Catégorie : {$category->name}\n" : "Catégories possibles (choisis la plus juste) : " . implode(', ', $categories) . "\n")
-            . ($image ? "Si une photo du produit est jointe, décris ce que tu vois réellement ; sinon, base-toi seulement sur le texte.\n" : '')
-            . ($attrLines ? "\nCaractéristiques à remplir quand c'est possible :\n{$attrLines}\n" : '')
-            . "\nRéponds en JSON avec exactement ces clés :\n"
-            . "{\"name\": \"nom clair et précis, 80 caractères max\", "
-            . "\"description\": \"3 à 5 phrases : ce que c'est, à quoi ça sert, ses points forts réels, conseils d'utilisation ou d'entretien\", "
-            . "\"category\": \"nom exact d'une catégorie de la liste, ou null\", "
-            . "\"specs\": {\"clé\": \"valeur\"}, "
-            . "\"keywords\": [\"5 à 8 mots que les clients taperaient pour le trouver, y compris en lingala ou en orthographe courante\"]}";
+            .'Nom donné par le vendeur : '.($name ?: '(aucun)')."\n"
+            .'Notes du vendeur : '.($notes ?: '(aucune)')."\n"
+            .($category ? "Catégorie : {$category->name}\n" : 'Catégories possibles (choisis la plus juste) : '.implode(', ', $categories)."\n")
+            .($image ? "Si une photo du produit est jointe, décris ce que tu vois réellement ; sinon, base-toi seulement sur le texte.\n" : '')
+            .($attrLines ? "\nCaractéristiques à remplir quand c'est possible :\n{$attrLines}\n" : '')
+            ."\nRéponds en JSON avec exactement ces clés :\n"
+            .'{"name": "nom clair et précis, 80 caractères max", '
+            ."\"description\": \"3 à 5 phrases : ce que c'est, à quoi ça sert, ses points forts réels, conseils d'utilisation ou d'entretien\", "
+            ."\"category\": \"nom exact d'une catégorie de la liste, ou null\", "
+            .'"specs": {"clé": "valeur"}, '
+            .'"keywords": ["5 à 8 mots que les clients taperaient pour le trouver, y compris en lingala ou en orthographe courante"]}';
 
         $data = $this->ai->json($system, $prompt, $image ? [$image] : []);
 
@@ -72,11 +72,11 @@ TXT;
         }
 
         return [
-            'name'        => mb_substr(trim((string) ($data['name'] ?? $name ?? '')), 0, 120),
+            'name' => mb_substr(trim((string) ($data['name'] ?? $name ?? '')), 0, 120),
             'description' => mb_substr(trim((string) ($data['description'] ?? '')), 0, 2000),
-            'category'    => is_string($data['category'] ?? null) ? $data['category'] : null,
-            'specs'       => $specs,
-            'keywords'    => array_values(array_slice(array_filter(array_map(fn ($k) => is_string($k) ? mb_substr(trim($k), 0, 40) : null, (array) ($data['keywords'] ?? []))), 0, 8)),
+            'category' => is_string($data['category'] ?? null) ? $data['category'] : null,
+            'specs' => $specs,
+            'keywords' => array_values(array_slice(array_filter(array_map(fn ($k) => is_string($k) ? mb_substr(trim($k), 0, 40) : null, (array) ($data['keywords'] ?? []))), 0, 8)),
         ];
     }
 }

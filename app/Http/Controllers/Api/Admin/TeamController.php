@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -17,10 +18,10 @@ class TeamController extends Controller
         $admins = User::where('role', UserRole::Admin->value)->orderByDesc('is_super_admin')->orderBy('name')->get();
 
         return response()->json([
-            'data'        => $admins->map(fn (User $u) => $this->format($u))->values(),
+            'data' => $admins->map(fn (User $u) => $this->format($u))->values(),
             'permissions' => config('admin_permissions.permissions'),
-            'profiles'    => config('admin_permissions.profiles'),
-            'enabled'     => User::adminRolesEnabled(),
+            'profiles' => config('admin_permissions.profiles'),
+            'enabled' => User::adminRolesEnabled(),
         ]);
     }
 
@@ -32,7 +33,7 @@ class TeamController extends Controller
         $login = trim($data['login']);
         $phone = preg_replace('/\D/', '', $login);
         if (str_starts_with($phone, '0')) {
-            $phone = '243' . substr($phone, 1);
+            $phone = '243'.substr($phone, 1);
         }
 
         $user = User::where('email', $login)->orWhere(fn ($q) => $phone !== '' ? $q->where('phone', $phone) : $q->whereRaw('1 = 0'))->first();
@@ -48,10 +49,10 @@ class TeamController extends Controller
         }
 
         $user->forceFill([
-            'role'               => UserRole::Admin,
-            'is_super_admin'     => (bool) ($data['is_super_admin'] ?? false),
-            'admin_title'        => $data['title'] ?? null,
-            'admin_permissions'  => $data['permissions'] ?? [],
+            'role' => UserRole::Admin,
+            'is_super_admin' => (bool) ($data['is_super_admin'] ?? false),
+            'admin_title' => $data['title'] ?? null,
+            'admin_permissions' => $data['permissions'] ?? [],
             'admin_refund_limit' => $data['refund_limit'] ?? null,
         ])->save();
 
@@ -75,13 +76,21 @@ class TeamController extends Controller
         $before = $this->format($user);
 
         $changes = [];
-        if (array_key_exists('is_super_admin', $data)) $changes['is_super_admin'] = (bool) $data['is_super_admin'];
-        if (array_key_exists('title', $data))          $changes['admin_title'] = $data['title'];
-        if (array_key_exists('permissions', $data))    $changes['admin_permissions'] = $data['permissions'];
-        if (array_key_exists('refund_limit', $data))   $changes['admin_refund_limit'] = $data['refund_limit'];
+        if (array_key_exists('is_super_admin', $data)) {
+            $changes['is_super_admin'] = (bool) $data['is_super_admin'];
+        }
+        if (array_key_exists('title', $data)) {
+            $changes['admin_title'] = $data['title'];
+        }
+        if (array_key_exists('permissions', $data)) {
+            $changes['admin_permissions'] = $data['permissions'];
+        }
+        if (array_key_exists('refund_limit', $data)) {
+            $changes['admin_refund_limit'] = $data['refund_limit'];
+        }
         $user->forceFill($changes)->save();
 
-        $request->attributes->set('audit_changes', \App\Support\Audit::diff($before, $this->format($user->fresh())));
+        $request->attributes->set('audit_changes', Audit::diff($before, $this->format($user->fresh())));
 
         return response()->json($this->format($user->fresh()));
     }
@@ -115,28 +124,28 @@ class TeamController extends Controller
     private function validated(Request $request, bool $creating): array
     {
         return $request->validate([
-            'login'          => [$creating ? 'required' : 'prohibited', 'string', 'max:150'],
+            'login' => [$creating ? 'required' : 'prohibited', 'string', 'max:150'],
             'is_super_admin' => ['sometimes', 'boolean'],
-            'title'          => ['sometimes', 'nullable', 'string', 'max:60'],
-            'permissions'    => ['sometimes', 'array'],
-            'permissions.*'  => [Rule::in(array_keys(config('admin_permissions.permissions')))],
-            'refund_limit'   => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
+            'title' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'permissions' => ['sometimes', 'array'],
+            'permissions.*' => [Rule::in(array_keys(config('admin_permissions.permissions')))],
+            'refund_limit' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
         ]);
     }
 
     private function format(User $u): array
     {
         return [
-            'id'            => $u->id,
-            'name'          => $u->name,
-            'email'         => $u->email,
-            'phone'         => $u->phone,
-            'isSuperAdmin'  => (bool) $u->is_super_admin,
-            'title'         => $u->admin_title,
-            'permissions'   => $u->admin_permissions ?? [],
-            'refundLimit'   => $u->admin_refund_limit !== null ? (float) $u->admin_refund_limit : null,
-            'twoFactor'     => $u->two_factor_confirmed_at !== null,
-            'isActive'      => (bool) $u->is_active,
+            'id' => $u->id,
+            'name' => $u->name,
+            'email' => $u->email,
+            'phone' => $u->phone,
+            'isSuperAdmin' => (bool) $u->is_super_admin,
+            'title' => $u->admin_title,
+            'permissions' => $u->admin_permissions ?? [],
+            'refundLimit' => $u->admin_refund_limit !== null ? (float) $u->admin_refund_limit : null,
+            'twoFactor' => $u->two_factor_confirmed_at !== null,
+            'isActive' => (bool) $u->is_active,
         ];
     }
 }

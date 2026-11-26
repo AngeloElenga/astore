@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 class PublicPagesTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_les_informations_publiques_suivent_les_parametres(): void
     {
@@ -22,7 +22,7 @@ class PublicPagesTest extends TestCase
 
         $admin = $this->makeAdmin();
         $this->signIn($admin)->putJson('/api/admin/settings', [
-            'company'  => ['phone' => '+243 999 000 111', 'stats_min' => 1],
+            'company' => ['phone' => '+243 999 000 111', 'stats_min' => 1],
             'features' => ['public_stats' => true],
         ])->assertOk();
 

@@ -33,6 +33,8 @@
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AddressController;
 use App\Http\Controllers\Api\Admin\AdjustmentController;
+use App\Http\Controllers\Api\Admin\AuditController;
+use App\Http\Controllers\Api\Admin\CategoryAttributeController;
 use App\Http\Controllers\Api\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\Admin\ExchangeRateController as AdminExchangeRateController;
 use App\Http\Controllers\Api\Admin\FinanceController;
@@ -40,47 +42,75 @@ use App\Http\Controllers\Api\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Api\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Api\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Api\Admin\SettingsController;
-use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Api\Admin\SystemHealthController;
+use App\Http\Controllers\Api\Admin\TeamController;
 use App\Http\Controllers\Api\Admin\UserController;
+use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\ClaimController;
+use App\Http\Controllers\Api\ClientErrorController;
+use App\Http\Controllers\Api\ContactMessageController;
+use App\Http\Controllers\Api\DeliveryPassController;
 use App\Http\Controllers\Api\Dev\PaymentSimulatorController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\Driver\AvailabilityController;
 use App\Http\Controllers\Api\Driver\DeliveryController as DriverDeliveryController;
+use App\Http\Controllers\Api\Driver\MoneyController;
 use App\Http\Controllers\Api\Driver\OrderController as DriverOrderController;
 use App\Http\Controllers\Api\Driver\ProfileController as DriverProfileController;
+use App\Http\Controllers\Api\Driver\WorkSettingsController;
 use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\ExchangeRateController;
+use App\Http\Controllers\Api\ExpressCheckoutController;
 use App\Http\Controllers\Api\FavoriteController;
+use App\Http\Controllers\Api\GroupBuyController;
 use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\Api\LegalController;
+use App\Http\Controllers\Api\LoyaltyController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\OrderDocumentController;
 use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\PersonalizationController;
 use App\Http\Controllers\Api\PhoneVerificationController;
+use App\Http\Controllers\Api\PriceOfferController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductReviewController;
 use App\Http\Controllers\Api\PromoCodeController;
+use App\Http\Controllers\Api\PublicInfoController;
 use App\Http\Controllers\Api\RatingController;
+use App\Http\Controllers\Api\ReferralController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\StockAlertController;
+use App\Http\Controllers\Api\TeamAlertController;
 use App\Http\Controllers\Api\TwoFactorController;
 use App\Http\Controllers\Api\Vendor\OrderController as VendorOrderController;
 use App\Http\Controllers\Api\Vendor\ProductController as VendorProductController;
 use App\Http\Controllers\Api\Vendor\ProductImageController;
+use App\Http\Controllers\Api\Vendor\ProductImportController;
 use App\Http\Controllers\Api\Vendor\ProfileController;
 use App\Http\Controllers\Api\Vendor\ReportController;
+use App\Http\Controllers\Api\Vendor\ReviewController;
+use App\Http\Controllers\Api\Vendor\StaffController;
+use App\Http\Controllers\Api\Vendor\SubscriptionController;
+use App\Http\Controllers\Api\Vendor\VerificationController;
 use App\Http\Controllers\Api\VendorPublicController;
 use App\Http\Controllers\Api\WalletController;
+use App\Http\Controllers\Api\Webhooks\PawaPayWebhookController;
 use App\Http\Controllers\Api\Webhooks\PaymentWebhookController;
 use App\Http\Controllers\Api\Webhooks\WhatsAppWebhookController;
+use App\Http\Controllers\Api\WishlistController;
+use App\Services\DriverLevelService;
 use App\Services\PlatformSettings;
+use App\Services\SubscriptionService;
+use App\Services\SurgeService;
+use App\Support\Communes;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -103,14 +133,14 @@ Route::post('/auth/2fa', [TwoFactorController::class, 'challenge'])->middleware(
 
 // Commander sans compte (numéro confirmé par code)
 Route::middleware('feature:guest_checkout')->group(function () {
-    Route::post('/auth/express/request', [\App\Http\Controllers\Api\ExpressCheckoutController::class, 'request'])->middleware('throttle:5,1,express-request');
-    Route::post('/auth/express/confirm', [\App\Http\Controllers\Api\ExpressCheckoutController::class, 'confirm'])->middleware('throttle:10,1,express-confirm');
+    Route::post('/auth/express/request', [ExpressCheckoutController::class, 'request'])->middleware('throttle:5,1,express-request');
+    Route::post('/auth/express/confirm', [ExpressCheckoutController::class, 'confirm'])->middleware('throttle:10,1,express-confirm');
 });
 
 // --- 1.2 Catalogue (lecture seule) ---
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/categories/{category}', [CategoryController::class, 'show']);
-Route::get('/categories/{category}/attributes', [\App\Http\Controllers\Api\Admin\CategoryAttributeController::class, 'index']);
+Route::get('/categories/{category}/attributes', [CategoryAttributeController::class, 'index']);
 Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{product}', [ProductController::class, 'show']);
 Route::get('/products/{product}/share.jpg', [ProductController::class, 'shareImage'])->middleware('throttle:120,1,share-image');
@@ -119,10 +149,21 @@ Route::get('/vendors/{user}', [VendorPublicController::class, 'show']);
 Route::get('/vendors', [VendorPublicController::class, 'index']);   // toutes les boutiques
 
 Route::get('/features', fn (PlatformSettings $s) => response()->json($s->all()['features'] ?? []));
+Route::get('/communes', fn () => response()->json(['data' => Communes::KINSHASA]));
+// Formules d'abonnement des boutiques (page « Vendre sur AStore »)
+Route::get('/subscription-plans', fn (SubscriptionService $s) => response()->json([
+    'enabled' => $s->enabled(),
+    'data' => $s->enabled() ? $s->plans()->where('is_active', true)->values()->map->toApi()->all() : [],
+]));
+// Liste d'envies : page du lien partagé (visible sans compte)
+Route::get('/promotions/featured', [\App\Http\Controllers\Api\PromotionController::class, 'featured'])->middleware(['feature:promo_popup', 'throttle:60,1,promotions']);
+Route::get('/wishlists/{code}', [WishlistController::class, 'show'])->middleware(['feature:wishlists', 'throttle:120,1,wishlist-show']);
+// Achat groupé : page du lien partagé (visible sans compte)
+Route::get('/group-buys/{code}', [GroupBuyController::class, 'show'])->middleware(['feature:group_buy', 'throttle:120,1,group-buy-show']);
 
 // Pages publiques : coordonnées, règles réelles et chiffres publiés
-Route::get('/public/info', \App\Http\Controllers\Api\PublicInfoController::class);
-Route::post('/contact', [\App\Http\Controllers\Api\ContactMessageController::class, 'store'])
+Route::get('/public/info', PublicInfoController::class);
+Route::post('/contact', [ContactMessageController::class, 'store'])
     ->middleware(['feature:contact_form', 'throttle:5,60,contact']);
 
 // --- 1.3 Accueil personnalisé public ---
@@ -138,8 +179,8 @@ Route::get('/exchange-rate', [ExchangeRateController::class, 'current']);
 // --- 1.6 Webhooks (appelés par des services externes, pas par le frontend) ---
 Route::post('/webhooks/payments', [PaymentWebhookController::class, 'handle'])
     ->middleware('throttle:120,1,webhook-pay');
-Route::post('/client-errors', [\App\Http\Controllers\Api\ClientErrorController::class, 'store'])->middleware('throttle:20,1,client-errors');
-Route::post('/webhooks/pawapay/{kind}', [\App\Http\Controllers\Api\Webhooks\PawaPayWebhookController::class, 'handle'])
+Route::post('/client-errors', [ClientErrorController::class, 'store'])->middleware('throttle:20,1,client-errors');
+Route::post('/webhooks/pawapay/{kind}', [PawaPayWebhookController::class, 'handle'])
     ->whereIn('kind', ['deposits', 'payouts', 'refunds'])
     ->middleware('throttle:240,1,webhook-pawapay');
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);
@@ -209,12 +250,19 @@ Route::middleware('auth:sanctum')->group(function () {
     // Le client note vendeur/livreur après livraison ; le contrôleur vérifie l'appartenance.
     Route::get('/orders/{order}/ratings', [RatingController::class, 'show']);
     Route::post('/orders/{order}/ratings', [RatingController::class, 'store']);
-    Route::get('/me/referral', [\App\Http\Controllers\Api\ReferralController::class, 'show'])->middleware('feature:referral');
-    Route::get('/me/vouchers', [\App\Http\Controllers\Api\ReferralController::class, 'vouchers']);
+    Route::get('/me/referral', [ReferralController::class, 'show'])->middleware('feature:referral');
+    Route::get('/me/vouchers', [ReferralController::class, 'vouchers']);
+
+    // --- 2.11 Alerter l'équipe (urgence, SOS du livreur) ---
+    Route::middleware('feature:team_alerts')->group(function () {
+        Route::post('/alerts', [TeamAlertController::class, 'store'])->middleware('throttle:6,10,team-alert');
+        Route::post('/alerts/{alert}/position', [TeamAlertController::class, 'position'])->middleware('throttle:30,1,alert-position');
+        Route::get('/me/alerts', [TeamAlertController::class, 'mine']);
+    });
 
     // --- 2.10 Discussions (client ↔ boutique, équipe admin, équipe de la boutique) ---
     Route::prefix('chat')->group(function () {
-        $c = \App\Http\Controllers\Api\ChatController::class;
+        $c = ChatController::class;
         Route::get('/conversations', [$c, 'index']);
         Route::get('/unread', [$c, 'unread']);
         Route::get('/teammates', [$c, 'teammates']);
@@ -234,7 +282,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders/{order}/proof-photo', [OrderDocumentController::class, 'proofPhoto']);
 
     // Directement dans auth:sanctum (client, boutique et admin)
-    Route::get('/claims/{claim}/photos/{index}', [\App\Http\Controllers\Api\ClaimController::class, 'photo'])->whereNumber('index');
+    Route::get('/claims/{claim}/photos/{index}', [ClaimController::class, 'photo'])->whereNumber('index');
 
     /*
     |======================================================================
@@ -251,82 +299,106 @@ Route::middleware('auth:sanctum')->group(function () {
         ->scopeBindings()
         ->group(function () {
 
-        // --- 3.1 Produits ---
-        Route::get('/products', [VendorProductController::class, 'index']);
-        Route::middleware('feature:product_import')->group(function () {
-            Route::get('/products/import/template', [\App\Http\Controllers\Api\Vendor\ProductImportController::class, 'template']);
-            Route::get('/products/export', [\App\Http\Controllers\Api\Vendor\ProductImportController::class, 'export'])->middleware('throttle:10,1,products-export');
-            Route::post('/products/import', [\App\Http\Controllers\Api\Vendor\ProductImportController::class, 'import'])->middleware('throttle:20,10,products-import');
+            // --- 3.1 Produits ---
+            Route::get('/products', [VendorProductController::class, 'index']);
+            Route::middleware(['feature:product_import', 'plan:product_import'])->group(function () {
+                Route::get('/products/import/template', [ProductImportController::class, 'template']);
+                Route::get('/products/export', [ProductImportController::class, 'export'])->middleware('throttle:10,1,products-export');
+                Route::post('/products/import', [ProductImportController::class, 'import'])->middleware('throttle:20,10,products-import');
+            });
+            Route::post('/products', [VendorProductController::class, 'store']);
+            Route::get('/products/{product}', [VendorProductController::class, 'show']);
+            Route::put('/products/{product}', [VendorProductController::class, 'update']);
+            Route::delete('/products/{product}', [VendorProductController::class, 'destroy']);
+            Route::post('/products/{product}/images', [ProductImageController::class, 'store']);
+            Route::post('/ai/product-draft', [AiController::class, 'productDraft'])
+                ->middleware(['feature:ai_product_assistant', 'plan:ai_assistant', 'throttle:20,60,ai-draft']);
+            Route::delete('/products/{product}/images/{image}', [ProductImageController::class, 'destroy']);
+
+            // --- 3.2 Commandes reçues ---
+            Route::get('/orders', [VendorOrderController::class, 'index']);
+            Route::get('/orders/{order}', [VendorOrderController::class, 'show']);
+            Route::post('/orders/{order}/accept', [VendorOrderController::class, 'accept']);
+            Route::post('/orders/{order}/prepare', [VendorOrderController::class, 'prepare']);
+            Route::post('/orders/{order}/ready', [VendorOrderController::class, 'ready']);
+            Route::post('/orders/{order}/cancel', [VendorOrderController::class, 'cancel']);
+            Route::post('/orders/{order}/return-received', [VendorOrderController::class, 'returnReceived']);
+            // Retrait en boutique / livraison par la boutique
+            Route::post('/orders/{order}/ship', [VendorOrderController::class, 'ship']);
+            Route::post('/orders/{order}/handover', [VendorOrderController::class, 'handover'])->middleware('throttle:20,10,handover');
+
+            // --- 3.3 Profil et stats ---
+            Route::get('/profile', [ProfileController::class, 'show']);
+            Route::put('/profile', [ProfileController::class, 'update']);
+            Route::post('/ai/shop-draft', [AiController::class, 'shopDraft'])
+                ->middleware(['feature:ai_product_assistant', 'throttle:10,60,ai-shop']);
+            Route::post('/profile/logo', [ProfileController::class, 'uploadLogo'])->middleware('throttle:20,1,shop-images');
+            Route::post('/profile/banners', [ProfileController::class, 'uploadBanners'])->middleware('throttle:20,1,shop-images');
+            Route::delete('/profile/banners/{index}', [ProfileController::class, 'deleteBanner'])->whereNumber('index');
+            Route::get('/stats', [StatsController::class, 'vendor']);
+            Route::get('/stats/sales', [StatsController::class, 'vendorSales'])->middleware(['feature:sales_charts', 'plan:sales_charts']);
+
+            // --- 3.3 bis Avis des clients et réponses de la boutique ---
+            Route::get('/reviews', [ReviewController::class, 'index']);
+            Route::get('/group-buys', [GroupBuyController::class, 'vendorIndex'])->middleware('feature:group_buy');
+            Route::middleware('feature:price_offers')->group(function () {
+                Route::get('/offers', [PriceOfferController::class, 'vendorIndex']);
+                Route::post('/offers/{offer}/respond', [PriceOfferController::class, 'vendorRespond'])->middleware('throttle:60,1,offers-vendor');
+            });
+            Route::post('/reviews/{review}/reply', [ReviewController::class, 'reply'])
+                ->middleware(['feature:review_replies', 'throttle:30,1,review-reply']);
+
+            // Bon de préparation (à imprimer et glisser dans le colis)
+            Route::get('/orders/{order}/picking-slip', [VendorOrderController::class, 'pickingSlip'])->middleware(['feature:picking_slip', 'plan:picking_slip']);
+
+            // --- 3.4 Portefeuille et retraits ---
+            // Exige en plus : compte validé + téléphone vérifié + CGU
+            Route::middleware(['validated', 'phone', 'terms'])->group(function () {
+                Route::get('/wallet', [WalletController::class, 'show']);
+                Route::get('/payouts', [WalletController::class, 'payouts']);
+                Route::post('/payouts', [WalletController::class, 'requestPayout'])
+                    ->middleware('throttle:10,1,payouts');
+            });
+
+            Route::get('/reports/sales', [ReportController::class, 'sales'])
+                ->middleware('throttle:10,1,sales-report');
+
+            Route::get('claims', [ClaimController::class, 'vendorIndex']);
+            Route::post('claims/{claim}/respond', [ClaimController::class, 'vendorRespond']);
+
+            // Dans le groupe vendeur (préfixe vendor déjà présent)
+            Route::get('/promo-codes', [PromoCodeController::class, 'index']);
+            Route::post('/promo-codes', [PromoCodeController::class, 'store'])->middleware(['plan:promo_codes', 'throttle:20,1,promo-create']);
+            Route::patch('/promo-codes/{promoCode}', [PromoCodeController::class, 'update'])->middleware('plan:promo_codes');
+            Route::delete('/promo-codes/{promoCode}', [PromoCodeController::class, 'destroy']);
+
+            // --- 3.4 bis Abonnement de la boutique (propriétaire seulement) ---
+            Route::middleware('feature:subscriptions')->prefix('subscription')->group(function () {
+                $sc = SubscriptionController::class;
+                Route::get('/', [$sc, 'show']);
+                Route::post('/plans/{plan}/trial', [$sc, 'trial'])->middleware('throttle:5,10,sub-trial');
+                Route::post('/plans/{plan}/subscribe', [$sc, 'subscribe'])->middleware('throttle:10,10,sub-pay');
+                Route::get('/periods/{subscription}', [$sc, 'status']);
+                Route::patch('/auto-renew', [$sc, 'autoRenew']);
+            });
+
+            // --- 3.4 ter Vérification de la boutique (propriétaire seulement) ---
+            Route::middleware('feature:vendor_kyb')->prefix('verification')->group(function () {
+                $vc = VerificationController::class;
+                Route::get('/', [$vc, 'show']);
+                Route::post('/', [$vc, 'submit'])->middleware('throttle:10,60,kyb-submit');
+                Route::post('/location', [$vc, 'confirmLocation'])->middleware('throttle:10,10,kyb-location');
+            });
+
+            // --- 3.5 Employés de la boutique (propriétaire seulement) ---
+            Route::middleware('feature:vendor_staff')->group(function () {
+                Route::get('/staff', [StaffController::class, 'index']);
+                Route::get('/staff/activity', [StaffController::class, 'activity']);
+                Route::post('/staff', [StaffController::class, 'store'])->middleware('throttle:20,1,staff-add');
+                Route::patch('/staff/{staff}', [StaffController::class, 'update']);
+                Route::delete('/staff/{staff}', [StaffController::class, 'destroy']);
+            });
         });
-        Route::post('/products', [VendorProductController::class, 'store']);
-        Route::get('/products/{product}', [VendorProductController::class, 'show']);
-        Route::put('/products/{product}', [VendorProductController::class, 'update']);
-        Route::delete('/products/{product}', [VendorProductController::class, 'destroy']);
-        Route::post('/products/{product}/images', [ProductImageController::class, 'store']);
-        Route::post('/ai/product-draft', [\App\Http\Controllers\Api\AiController::class, 'productDraft'])
-            ->middleware(['feature:ai_product_assistant', 'throttle:20,60,ai-draft']);
-        Route::delete('/products/{product}/images/{image}', [ProductImageController::class, 'destroy']);
-
-        // --- 3.2 Commandes reçues ---
-        Route::get('/orders', [VendorOrderController::class, 'index']);
-        Route::get('/orders/{order}', [VendorOrderController::class, 'show']);
-        Route::post('/orders/{order}/accept', [VendorOrderController::class, 'accept']);
-        Route::post('/orders/{order}/prepare', [VendorOrderController::class, 'prepare']);
-        Route::post('/orders/{order}/ready', [VendorOrderController::class, 'ready']);
-        Route::post('/orders/{order}/cancel', [VendorOrderController::class, 'cancel']);
-        Route::post('/orders/{order}/return-received', [VendorOrderController::class, 'returnReceived']);
-
-        // --- 3.3 Profil et stats ---
-        Route::get('/profile', [ProfileController::class, 'show']);
-        Route::put('/profile', [ProfileController::class, 'update']);
-        Route::post('/profile/logo', [ProfileController::class, 'uploadLogo'])->middleware('throttle:20,1,shop-images');
-        Route::post('/profile/banners', [ProfileController::class, 'uploadBanners'])->middleware('throttle:20,1,shop-images');
-        Route::delete('/profile/banners/{index}', [ProfileController::class, 'deleteBanner'])->whereNumber('index');
-        Route::get('/stats', [StatsController::class, 'vendor']);
-        Route::get('/stats/sales', [StatsController::class, 'vendorSales'])->middleware('feature:sales_charts');
-
-        // --- 3.3 bis Avis des clients et réponses de la boutique ---
-        Route::get('/reviews', [\App\Http\Controllers\Api\Vendor\ReviewController::class, 'index']);
-        Route::middleware('feature:price_offers')->group(function () {
-            Route::get('/offers', [\App\Http\Controllers\Api\PriceOfferController::class, 'vendorIndex']);
-            Route::post('/offers/{offer}/respond', [\App\Http\Controllers\Api\PriceOfferController::class, 'vendorRespond'])->middleware('throttle:60,1,offers-vendor');
-        });
-        Route::post('/reviews/{review}/reply', [\App\Http\Controllers\Api\Vendor\ReviewController::class, 'reply'])
-            ->middleware(['feature:review_replies', 'throttle:30,1,review-reply']);
-
-        // Bon de préparation (à imprimer et glisser dans le colis)
-        Route::get('/orders/{order}/picking-slip', [VendorOrderController::class, 'pickingSlip'])->middleware('feature:picking_slip');
-
-        // --- 3.4 Portefeuille et retraits ---
-        // Exige en plus : compte validé + téléphone vérifié + CGU
-        Route::middleware(['validated', 'phone', 'terms'])->group(function () {
-            Route::get('/wallet', [WalletController::class, 'show']);
-            Route::get('/payouts', [WalletController::class, 'payouts']);
-            Route::post('/payouts', [WalletController::class, 'requestPayout'])
-                ->middleware('throttle:10,1,payouts');
-        });
-
-        Route::get('/reports/sales', [ReportController::class, 'sales'])
-            ->middleware('throttle:10,1,sales-report');
-
-        Route::get('claims', [ClaimController::class, 'vendorIndex']);
-        Route::post('claims/{claim}/respond', [ClaimController::class, 'vendorRespond']);
-
-        // Dans le groupe vendeur (préfixe vendor déjà présent)
-        Route::get('/promo-codes', [PromoCodeController::class, 'index']);
-        Route::post('/promo-codes', [PromoCodeController::class, 'store'])->middleware('throttle:20,1,promo-create');
-        Route::patch('/promo-codes/{promoCode}', [PromoCodeController::class, 'update']);
-        Route::delete('/promo-codes/{promoCode}', [PromoCodeController::class, 'destroy']);
-
-        // --- 3.5 Employés de la boutique (propriétaire seulement) ---
-        Route::middleware('feature:vendor_staff')->group(function () {
-            Route::get('/staff', [\App\Http\Controllers\Api\Vendor\StaffController::class, 'index']);
-            Route::get('/staff/activity', [\App\Http\Controllers\Api\Vendor\StaffController::class, 'activity']);
-            Route::post('/staff', [\App\Http\Controllers\Api\Vendor\StaffController::class, 'store'])->middleware('throttle:20,1,staff-add');
-            Route::patch('/staff/{staff}', [\App\Http\Controllers\Api\Vendor\StaffController::class, 'update']);
-            Route::delete('/staff/{staff}', [\App\Http\Controllers\Api\Vendor\StaffController::class, 'destroy']);
-        });
-    });
 
     /*
     |======================================================================
@@ -338,11 +410,34 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // --- 4.0 Négociation du prix ---
         Route::middleware('feature:price_offers')->group(function () {
-            $o = \App\Http\Controllers\Api\PriceOfferController::class;
+            $o = PriceOfferController::class;
             Route::post('/products/{product}/offers', [$o, 'store'])->middleware(['phone', 'throttle:10,10,offers-new']);
             Route::get('/products/{product}/my-offer', [$o, 'forProduct']);
             Route::get('/me/offers', [$o, 'mine']);
             Route::post('/offers/{offer}/respond', [$o, 'clientRespond'])->middleware('throttle:30,1,offers-respond');
+        });
+
+        Route::get('/me/group-buys', [GroupBuyController::class, 'mine'])->middleware('feature:group_buy');
+
+        // --- 4.0 ter Fidélité, abonnement livraison, listes d'envies ---
+        Route::middleware('feature:loyalty')->group(function () {
+            Route::get('/me/loyalty', [LoyaltyController::class, 'show']);
+            Route::post('/me/loyalty/redeem', [LoyaltyController::class, 'redeem'])->middleware('throttle:10,10,loyalty-redeem');
+        });
+        Route::middleware('feature:delivery_pass')->group(function () {
+            Route::get('/me/delivery-pass', [DeliveryPassController::class, 'show']);
+            Route::post('/me/delivery-pass', [DeliveryPassController::class, 'store'])->middleware(['phone', 'throttle:10,10,pass-buy']);
+            Route::get('/me/delivery-pass/{pass}', [DeliveryPassController::class, 'status']);
+        });
+        Route::middleware('feature:wishlists')->prefix('me/wishlists')->group(function () {
+            $w = WishlistController::class;
+            Route::get('/', [$w, 'mine']);
+            Route::post('/', [$w, 'store'])->middleware('throttle:20,60,wishlist-new');
+            Route::put('/{wishlist}', [$w, 'update']);
+            Route::delete('/{wishlist}', [$w, 'destroy']);
+            Route::post('/{wishlist}/items', [$w, 'addItem'])->middleware('throttle:120,10,wishlist-items');
+            Route::patch('/{wishlist}/items/{item}', [$w, 'updateItem']);
+            Route::delete('/{wishlist}/items/{item}', [$w, 'removeItem']);
         });
 
         // --- 4.1 Adresses ---
@@ -351,6 +446,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // --- 4.2 Commandes et paiement ---
         // 'phone' + 'terms' obligatoires pour créer un checkout
         Route::get('/orders', [OrderController::class, 'index']);
+        Route::get('/checkouts/options', [CheckoutController::class, 'options']);
         Route::post('/checkouts/quote', [CheckoutController::class, 'quote'])
             ->middleware(['phone', 'terms', 'throttle:10,1,quote']);
         Route::post('/checkouts', [CheckoutController::class, 'store'])->middleware(['phone', 'terms']);
@@ -369,8 +465,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/products/{product}/stock-alert', [StockAlertController::class, 'store']);
         Route::delete('/products/{productId}/stock-alert', [StockAlertController::class, 'destroy'])->whereNumber('productId');
 
-        Route::get('/orders/{order}/claim', [\App\Http\Controllers\Api\ClaimController::class, 'show']);
-        Route::post('/orders/{order}/claims', [\App\Http\Controllers\Api\ClaimController::class, 'store'])
+        Route::get('/orders/{order}/claim', [ClaimController::class, 'show']);
+        Route::post('/orders/{order}/claims', [ClaimController::class, 'store'])
             ->middleware(['feature:claims', 'throttle:5,1,claims']);
     });
 
@@ -387,11 +483,39 @@ Route::middleware('auth:sanctum')->group(function () {
         // --- 5.1 Paramètres, documents légaux, IA ---
         Route::middleware('perm:settings.manage')->group(function () {
             Route::get('/settings', [SettingsController::class, 'show']);
-            Route::get('/system/health', \App\Http\Controllers\Api\Admin\SystemHealthController::class);
+            Route::get('/system/health', SystemHealthController::class);
             Route::put('/settings', [SettingsController::class, 'update']);
             Route::post('/legal', [LegalController::class, 'publish']);
-            Route::get('/ai/status', [\App\Http\Controllers\Api\AiController::class, 'status']);
+            Route::get('/ai/status', [AiController::class, 'status']);
+            Route::get('/subscription-plans', [App\Http\Controllers\Api\Admin\SubscriptionController::class, 'plans']);
+            Route::put('/subscription-plans/{plan}', [App\Http\Controllers\Api\Admin\SubscriptionController::class, 'updatePlan']);
         });
+        // Vérification des boutiques (KYB)
+        Route::middleware('perm:users.view,users.manage')->group(function () {
+            $kc = App\Http\Controllers\Api\Admin\VerificationController::class;
+            Route::get('/verifications', [$kc, 'index']);
+            Route::get('/verifications/{user}', [$kc, 'show']);
+            // Lien signé de 10 minutes, ouvert dans un nouvel onglet
+            Route::get('/kyb/files/{user}/{key}', [$kc, 'file'])->middleware('signed:relative')->name('admin.kyb.file');
+        });
+        Route::middleware('perm:users.manage')->group(function () {
+            $kc = App\Http\Controllers\Api\Admin\VerificationController::class;
+            Route::post('/verifications/{user}/approve', [$kc, 'approve']);
+            Route::post('/verifications/{user}/reject', [$kc, 'reject']);
+            Route::post('/verifications/{user}/location', [$kc, 'confirmLocation']);
+        });
+        // Bonus livreurs : état du jour et bouton « Pluie »
+        Route::middleware('perm:settings.manage,orders.manage')->group(function () {
+            Route::get('/surge', fn (SurgeService $s) => response()->json($s->status()));
+            Route::post('/surge/rain', function (Request $r, SurgeService $s) {
+                $data = $r->validate(['hours' => ['required', 'integer', 'min:0', 'max:24']]);
+                $s->setRain($data['hours'] ?: null);
+
+                return response()->json($s->status());
+            });
+        });
+        Route::middleware('perm:finance.view,finance.manage')->get('/subscriptions', [App\Http\Controllers\Api\Admin\SubscriptionController::class, 'index']);
+        Route::middleware('perm:finance.manage')->post('/subscriptions/grant', [App\Http\Controllers\Api\Admin\SubscriptionController::class, 'grant']);
 
         // --- 5.2 Utilisateurs ---
         Route::middleware('perm:users.view,users.manage')->group(function () {
@@ -410,6 +534,9 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/orders/{order}', [AdminOrderController::class, 'show']);
         });
         Route::middleware('perm:orders.manage')->group(function () {
+            Route::get('/alerts', [TeamAlertController::class, 'index']);
+            Route::post('/alerts/{alert}/acknowledge', [TeamAlertController::class, 'acknowledge']);
+            Route::post('/alerts/{alert}/resolve', [TeamAlertController::class, 'resolve']);
             Route::post('/orders/{order}/cancel', [AdminOrderController::class, 'cancel']);
             Route::post('/orders/{order}/unassign-driver', [AdminOrderController::class, 'unassignDriver']);
             Route::post('/orders/{order}/return-received', [AdminOrderController::class, 'returnReceived']);
@@ -455,9 +582,9 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/categories', [AdminCategoryController::class, 'store']);
             Route::patch('/categories/{category}', [AdminCategoryController::class, 'update']);
             Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy']);
-            Route::post('/categories/{category}/attributes', [\App\Http\Controllers\Api\Admin\CategoryAttributeController::class, 'store']);
-            Route::patch('/category-attributes/{attribute}', [\App\Http\Controllers\Api\Admin\CategoryAttributeController::class, 'update']);
-            Route::delete('/category-attributes/{attribute}', [\App\Http\Controllers\Api\Admin\CategoryAttributeController::class, 'destroy']);
+            Route::post('/categories/{category}/attributes', [CategoryAttributeController::class, 'store']);
+            Route::patch('/category-attributes/{attribute}', [CategoryAttributeController::class, 'update']);
+            Route::delete('/category-attributes/{attribute}', [CategoryAttributeController::class, 'destroy']);
 
             Route::get('/products', [AdminProductController::class, 'index']);
             Route::post('/products/{product}/block', [AdminProductController::class, 'block']);
@@ -468,10 +595,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // --- 5.11 Messages, réclamations, codes promo ---
         Route::middleware('perm:messages.manage')->group(function () {
-            Route::get('/chat/reported', [\App\Http\Controllers\Api\ChatController::class, 'reported']);
-            Route::post('/chat/conversations/{conversation}/resolve', [\App\Http\Controllers\Api\ChatController::class, 'resolve']);
-            Route::get('contact-messages', [\App\Http\Controllers\Api\ContactMessageController::class, 'index']);
-            Route::patch('contact-messages/{message}', [\App\Http\Controllers\Api\ContactMessageController::class, 'update']);
+            Route::get('/chat/reported', [ChatController::class, 'reported']);
+            Route::post('/chat/conversations/{conversation}/resolve', [ChatController::class, 'resolve']);
+            Route::get('contact-messages', [ContactMessageController::class, 'index']);
+            Route::patch('contact-messages/{message}', [ContactMessageController::class, 'update']);
         });
         Route::middleware('perm:claims.manage')->group(function () {
             Route::get('claims', [ClaimController::class, 'adminIndex']);
@@ -485,12 +612,12 @@ Route::middleware('auth:sanctum')->group(function () {
         });
 
         // --- 5.12 Équipe admin et journal d'audit ---
-        Route::get('/audit', [\App\Http\Controllers\Api\Admin\AuditController::class, 'index'])->middleware('perm:audit.view');
+        Route::get('/audit', [AuditController::class, 'index'])->middleware('perm:audit.view');
         Route::middleware('perm:team.manage')->group(function () {
-            Route::get('/team', [\App\Http\Controllers\Api\Admin\TeamController::class, 'index']);
-            Route::post('/team', [\App\Http\Controllers\Api\Admin\TeamController::class, 'store']);
-            Route::patch('/team/{user}', [\App\Http\Controllers\Api\Admin\TeamController::class, 'update']);
-            Route::delete('/team/{user}', [\App\Http\Controllers\Api\Admin\TeamController::class, 'destroy']);
+            Route::get('/team', [TeamController::class, 'index']);
+            Route::post('/team', [TeamController::class, 'store']);
+            Route::patch('/team/{user}', [TeamController::class, 'update']);
+            Route::delete('/team/{user}', [TeamController::class, 'destroy']);
         });
     });
 
@@ -506,9 +633,13 @@ Route::middleware('auth:sanctum')->group(function () {
         // --- 6.1 Profil et stats (accessibles dès la connexion) ---
         Route::get('/profile', [DriverProfileController::class, 'show']);
         Route::put('/profile', [DriverProfileController::class, 'update']);
+        Route::get('/work', [WorkSettingsController::class, 'show']);
+        Route::get('/level', fn (Request $r, DriverLevelService $levels) => response()->json($levels->summary($r->user())))
+            ->middleware('feature:driver_levels');
+        Route::put('/work', [WorkSettingsController::class, 'update'])->middleware('feature:work_zones');
         Route::get('/stats', [StatsController::class, 'driver']);
         // Caution, espèces à reverser, niveau, notes : visible même avant la validation
-        Route::get('/money', [\App\Http\Controllers\Api\Driver\MoneyController::class, 'show']);
+        Route::get('/money', [MoneyController::class, 'show']);
 
         // --- 6.2 Actions opérationnelles ---
         // Exige : compte validé + téléphone vérifié + CGU

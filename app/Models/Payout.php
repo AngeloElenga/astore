@@ -19,11 +19,11 @@ class Payout extends Model
     protected function casts(): array
     {
         return [
-            'type'         => PayoutType::class,
-            'status'       => PayoutStatus::class,
-            'operator'     => MobileOperator::class,
-            'currency'     => Currency::class,
-            'amount'       => 'decimal:2',
+            'type' => PayoutType::class,
+            'status' => PayoutStatus::class,
+            'operator' => MobileOperator::class,
+            'currency' => Currency::class,
+            'amount' => 'decimal:2',
             'completed_at' => 'datetime',
         ];
     }

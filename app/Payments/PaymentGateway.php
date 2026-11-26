@@ -17,7 +17,8 @@ interface PaymentGateway
 
     /**
      * Demande au fournisseur où en est un paiement (source de vérité, utilisée par les rappels et le rapprochement).
-     * @return array{status: 'succeeded'|'failed'|'pending', amount: ?string, currency: ?string, reason: ?string, payload: array}|null  null = inconnu / non pris en charge
+     *
+     * @return array{status: 'succeeded'|'failed'|'pending', amount: ?string, currency: ?string, reason: ?string, payload: array}|null null = inconnu / non pris en charge
      */
     public function checkPayment(Payment $payment): ?array;
 

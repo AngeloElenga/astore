@@ -13,9 +13,9 @@ use Tests\TestCase;
 
 class SocialAuthTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
-        /** @return array{0: string, 1: array} clé privée et clé publique (format JWKS) */
+    /** @return array{0: string, 1: array} clé privée et clé publique (format JWKS) */
     private function makeKeys(): array
     {
         $config = [
@@ -25,7 +25,7 @@ class SocialAuthTest extends TestCase
 
         // Sous Windows (WampServer), on crée un fichier openssl.cnf minimal dans temp pour garantir le fonctionnement
         if (PHP_OS_FAMILY === 'Windows') {
-            $tempCnf = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'php_test_openssl.cnf';
+            $tempCnf = sys_get_temp_dir().DIRECTORY_SEPARATOR.'php_test_openssl.cnf';
 
             if (! file_exists($tempCnf)) {
                 file_put_contents($tempCnf, "[ req ]\ndistinguished_name = req_distinguished_name\n[ req_distinguished_name ]\n");
@@ -37,18 +37,17 @@ class SocialAuthTest extends TestCase
         $key = @openssl_pkey_new($config);
 
         if (! $key || ! @openssl_pkey_export($key, $privatePem, null, $config)) {
-            $this->markTestSkipped('OpenSSL ne peut pas générer de clé sur cette machine (' . openssl_error_string() . ').');
+            $this->markTestSkipped('OpenSSL ne peut pas générer de clé sur cette machine ('.openssl_error_string().').');
         }
 
         $details = openssl_pkey_get_details($key);
-        $b64     = fn (string $bin) => rtrim(strtr(base64_encode($bin), '+/', '-_'), '=');
+        $b64 = fn (string $bin) => rtrim(strtr(base64_encode($bin), '+/', '-_'), '=');
 
         return [$privatePem, [
             'kty' => 'RSA', 'kid' => 'test-kid', 'use' => 'sig', 'alg' => 'RS256',
             'n' => $b64($details['rsa']['n']), 'e' => $b64($details['rsa']['e']),
         ]];
     }
-
 
     private function setUpProvider(string $provider): string
     {
@@ -99,7 +98,7 @@ class SocialAuthTest extends TestCase
     {
         $this->fakeWhatsApp();
         $private = $this->setUpProvider('apple');
-        $token   = JWT::encode([
+        $token = JWT::encode([
             'iss' => 'https://appleid.apple.com', 'aud' => 'test-client', 'sub' => 'apple-456',
             'email' => 'marie@example.com', 'email_verified' => 'true', 'iat' => time(), 'exp' => time() + 3600,
         ], $private, 'RS256', 'test-kid');
@@ -114,7 +113,7 @@ class SocialAuthTest extends TestCase
     public function test_un_email_deja_utilise_n_est_jamais_fusionne(): void
     {
         $existing = $this->makeUser(UserRole::Client);
-        $token    = $this->token($this->setUpProvider('google'), 'google', ['email' => $existing->email]);
+        $token = $this->token($this->setUpProvider('google'), 'google', ['email' => $existing->email]);
 
         $this->postJson('/api/auth/social', ['provider' => 'google', 'id_token' => $token, 'phone' => '243812345678'])
             ->assertStatus(409)
@@ -142,7 +141,7 @@ class SocialAuthTest extends TestCase
 
     public function test_un_utilisateur_connecte_peut_lier_son_compte_google(): void
     {
-        $user  = $this->makeUser(UserRole::Client);
+        $user = $this->makeUser(UserRole::Client);
         $token = $this->token($this->setUpProvider('google'), 'google');
 
         $this->signIn($user)->postJson('/api/me/social', ['provider' => 'google', 'id_token' => $token])

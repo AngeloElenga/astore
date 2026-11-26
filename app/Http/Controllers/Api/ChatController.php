@@ -33,14 +33,14 @@ class ChatController extends Controller
     public function openShop(Request $request)
     {
         $data = $request->validate([
-            'vendor_id'  => ['nullable', 'integer', 'required_without:order_id'],
-            'order_id'   => ['nullable', 'integer'],
+            'vendor_id' => ['nullable', 'integer', 'required_without:order_id'],
+            'order_id' => ['nullable', 'integer'],
         ]);
         $user = $request->user();
 
         if (! empty($data['order_id'])) {
             $order = Order::findOrFail($data['order_id']);
-            $shop  = $this->chat->shopOf($user);
+            $shop = $this->chat->shopOf($user);
             if ($shop === (int) $order->vendor_id) {
                 $c = $this->chat->openShop($order->client, $order->vendor);
                 abort_unless($this->chat->canWrite($user, $c), 403);
@@ -67,8 +67,8 @@ class ChatController extends Controller
     public function teammates(Request $request)
     {
         return response()->json(['data' => $this->chat->teammates($request->user())->map(fn (User $u) => [
-            'id'    => $u->id,
-            'name'  => $u->name,
+            'id' => $u->id,
+            'name' => $u->name,
             'title' => $u->isAdmin() ? ($u->admin_title ?: 'Administrateur') : ($u->role->value === 'vendeur' ? 'Propriétaire' : 'Employé'),
         ])->values()]);
     }
@@ -79,7 +79,7 @@ class ChatController extends Controller
         $user = $request->user();
         abort_unless($this->chat->canAccess($user, $conversation), 404);
 
-        $after  = (int) $request->query('after', 0);
+        $after = (int) $request->query('after', 0);
         $before = (int) $request->query('before', 0);
 
         $messages = $conversation->messages()->with(['user', 'product.images', 'order:id,order_number'])
@@ -96,18 +96,18 @@ class ChatController extends Controller
 
         return response()->json([
             'conversation' => $this->chat->format($conversation, $user),
-            'data'         => $messages->map(fn (ChatMessage $m) => $this->chat->formatMessage($m, $conversation, $user))->all(),
-            'hasMore'      => ! $after && $messages->count() === 50,
+            'data' => $messages->map(fn (ChatMessage $m) => $this->chat->formatMessage($m, $conversation, $user))->all(),
+            'hasMore' => ! $after && $messages->count() === 50,
         ]);
     }
 
     public function send(Request $request, Conversation $conversation)
     {
         $data = $request->validate([
-            'body'       => ['nullable', 'string', 'max:2000'],
-            'image'      => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:6144'],
+            'body' => ['nullable', 'string', 'max:2000'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:6144'],
             'product_id' => ['nullable', 'integer'],
-            'order_id'   => ['nullable', 'integer'],
+            'order_id' => ['nullable', 'integer'],
         ]);
 
         $message = $this->chat->send(
@@ -138,7 +138,7 @@ class ChatController extends Controller
 
         foreach (User::adminsWho('messages.manage') as $admin) {
             $notifier->notify($admin, 'chat.reported', 'Discussion signalée',
-                ($conversation->vendor?->vendorProfile?->business_name ?? 'Boutique') . ' ↔ ' . ($conversation->client?->name ?? 'client') . ' : ' . $data['reason'],
+                ($conversation->vendor?->vendorProfile?->business_name ?? 'Boutique').' ↔ '.($conversation->client?->name ?? 'client').' : '.$data['reason'],
                 ['conversationId' => $conversation->id]);
         }
 
@@ -162,10 +162,10 @@ class ChatController extends Controller
         return response()->json(['data' => Conversation::with(['vendor.vendorProfile', 'client', 'lastMessage'])
             ->where('type', Conversation::SHOP)->whereNotNull('reported_at')->latest('reported_at')->limit(50)->get()
             ->map(fn (Conversation $c) => $this->chat->format($c, $user) + [
-                'shop'         => $c->vendor?->vendorProfile?->business_name,
-                'client'       => $c->client?->name,
+                'shop' => $c->vendor?->vendorProfile?->business_name,
+                'client' => $c->client?->name,
                 'reportReason' => $c->report_reason,
-                'reportedAt'   => $c->reported_at?->toIso8601String(),
+                'reportedAt' => $c->reported_at?->toIso8601String(),
             ])->values()]);
     }
 

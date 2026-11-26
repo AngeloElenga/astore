@@ -7,6 +7,7 @@ use App\Enums\OrderPaymentStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\PayoutStatus;
 use App\Enums\PayoutType;
+use App\Models\DeliveryPass;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Payout;
@@ -38,14 +39,14 @@ class RefundService
         );
 
         Payout::create([
-            'user_id'  => $order->client_id,
-            'type'     => PayoutType::Refund,
+            'user_id' => $order->client_id,
+            'type' => PayoutType::Refund,
             'order_id' => $order->id,
             'operator' => $payment->operator,
-            'phone'    => $payment->phone,
+            'phone' => $payment->phone,
             'currency' => $order->payment_currency,
-            'amount'   => $order->charge_amount,
-            'status'   => PayoutStatus::Pending,
+            'amount' => $order->charge_amount,
+            'status' => PayoutStatus::Pending,
         ]);
 
         $order->update(['payment_status' => OrderPaymentStatus::Refunded]);
@@ -57,18 +58,20 @@ class RefundService
         return DB::transaction(function () use ($payment) {
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
-            abort_unless($payment->status === PaymentStatus::Review, 409, "Seul un paiement « à examiner » peut être remboursé ainsi.");
+            abort_unless($payment->status === PaymentStatus::Review, 409, 'Seul un paiement « à examiner » peut être remboursé ainsi.');
 
             $payment->update(['status' => PaymentStatus::Refunded]);
 
             return Payout::create([
-                'user_id'  => $payment->checkout->client_id,
-                'type'     => PayoutType::Refund,
+                // Paiement d'un panier : le client ; paiement d'un abonnement : la boutique
+                'user_id' => $payment->checkout?->client_id ?? $payment->subscription?->vendor_id
+                    ?? DeliveryPass::whereKey($payment->delivery_pass_id)->value('user_id'),
+                'type' => PayoutType::Refund,
                 'operator' => $payment->operator,
-                'phone'    => $payment->phone,
+                'phone' => $payment->phone,
                 'currency' => $payment->currency,
-                'amount'   => $payment->amount,
-                'status'   => PayoutStatus::Pending,
+                'amount' => $payment->amount,
+                'status' => PayoutStatus::Pending,
             ]);
         });
     }

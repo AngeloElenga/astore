@@ -3,6 +3,7 @@
 namespace App\Services\Ai;
 
 use App\Services\PlatformSettings;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -45,12 +46,12 @@ class AiClient
             try {
                 $text = match ($provider) {
                     'gemini' => $this->gemini($system, $prompt, $images, $maxTokens),
-                    'groq'   => $this->openAiCompatible('https://api.groq.com/openai/v1', config('services.ai.groq.key'),
+                    'groq' => $this->openAiCompatible('https://api.groq.com/openai/v1', config('services.ai.groq.key'),
                         $images && config('services.ai.groq.vision_model') ? config('services.ai.groq.vision_model') : config('services.ai.groq.model'),
                         $system, $prompt, config('services.ai.groq.vision_model') ? $images : [], $maxTokens),
                     'openai' => $this->openAiCompatible(config('services.ai.openai.base_url'), config('services.ai.openai.key'),
                         config('services.ai.openai.model'), $system, $prompt, $images, $maxTokens),
-                    default  => throw new AiException("Fournisseur inconnu : {$provider}"),
+                    default => throw new AiException("Fournisseur inconnu : {$provider}"),
                 };
 
                 Cache::increment($this->quotaKey());
@@ -69,15 +70,15 @@ class AiClient
     {
         return match ($provider) {
             'gemini' => filled(config('services.ai.gemini.key')),
-            'groq'   => filled(config('services.ai.groq.key')),
+            'groq' => filled(config('services.ai.groq.key')),
             'openai' => filled(config('services.ai.openai.key')) && filled(config('services.ai.openai.model')),
-            default  => false,
+            default => false,
         };
     }
 
     private function quotaKey(): string
     {
-        return 'ai_calls_' . now()->format('Y-m-d');
+        return 'ai_calls_'.now()->format('Y-m-d');
     }
 
     /** Plafond quotidien (Paramètres → IA) : au-delà, l'IA se met en pause jusqu'au lendemain. */
@@ -103,23 +104,23 @@ class AiClient
             $parts[] = ['inline_data' => ['mime_type' => $img['mime'], 'data' => base64_encode($img['data'])]];
         }
 
-        $model    = config('services.ai.gemini.model');
+        $model = config('services.ai.gemini.model');
         // Délais courts : si Google est lent ou saturé (503), on passe vite au fournisseur de secours
         $response = Http::connectTimeout(8)->timeout(25)
-            ->retry(2, 1500, fn ($e) => $e instanceof \Illuminate\Http\Client\RequestException && in_array($e->response->status(), [429, 503], true), throw: false)
+            ->retry(2, 1500, fn ($e) => $e instanceof RequestException && in_array($e->response->status(), [429, 503], true), throw: false)
             ->withHeaders(['x-goog-api-key' => config('services.ai.gemini.key')])
             ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
                 'systemInstruction' => ['parts' => [['text' => $system]]],
-                'contents'          => [['role' => 'user', 'parts' => $parts]],
-                'generationConfig'  => [
+                'contents' => [['role' => 'user', 'parts' => $parts]],
+                'generationConfig' => [
                     'responseMimeType' => 'application/json',
-                    'temperature'      => 0.4,
-                    'maxOutputTokens'  => $maxTokens,
+                    'temperature' => 0.4,
+                    'maxOutputTokens' => $maxTokens,
                 ],
             ]);
 
         if (! $response->successful()) {
-            throw new AiException('Gemini ' . $response->status() . ' : ' . mb_substr($response->body(), 0, 200));
+            throw new AiException('Gemini '.$response->status().' : '.mb_substr($response->body(), 0, 200));
         }
 
         return (string) collect($response->json('candidates.0.content.parts', []))->pluck('text')->implode('');
@@ -129,26 +130,26 @@ class AiClient
     {
         $content = [['type' => 'text', 'text' => $prompt]];
         foreach ($images as $img) {
-            $content[] = ['type' => 'image_url', 'image_url' => ['url' => "data:{$img['mime']};base64," . base64_encode($img['data'])]];
+            $content[] = ['type' => 'image_url', 'image_url' => ['url' => "data:{$img['mime']};base64,".base64_encode($img['data'])]];
         }
 
         // Les modèles « qui réfléchissent » (gpt-oss) : réflexion courte, et de la place pour la réponse
         $reasoning = str_contains((string) $model, 'gpt-oss');
 
-        $response = Http::connectTimeout(8)->timeout(30)->withToken((string) $key)->post(rtrim($baseUrl, '/') . '/chat/completions', array_filter([
-            'model'           => $model,
-            'temperature'     => 0.4,
-            'max_tokens'      => $reasoning ? $maxTokens + 1500 : $maxTokens,
+        $response = Http::connectTimeout(8)->timeout(30)->withToken((string) $key)->post(rtrim($baseUrl, '/').'/chat/completions', array_filter([
+            'model' => $model,
+            'temperature' => 0.4,
+            'max_tokens' => $reasoning ? $maxTokens + 1500 : $maxTokens,
             'reasoning_effort' => $reasoning ? 'low' : null,
             'response_format' => ['type' => 'json_object'],
-            'messages'        => [
-                ['role' => 'system', 'content' => $system . "\nRéponds uniquement avec un objet JSON valide."],
+            'messages' => [
+                ['role' => 'system', 'content' => $system."\nRéponds uniquement avec un objet JSON valide."],
                 ['role' => 'user', 'content' => $images ? $content : $prompt],
             ],
         ], fn ($v) => $v !== null));
 
         if (! $response->successful()) {
-            throw new AiException("{$baseUrl} " . $response->status() . ' : ' . mb_substr($response->body(), 0, 200));
+            throw new AiException("{$baseUrl} ".$response->status().' : '.mb_substr($response->body(), 0, 200));
         }
 
         return (string) $response->json('choices.0.message.content', '');

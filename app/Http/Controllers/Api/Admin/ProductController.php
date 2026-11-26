@@ -17,7 +17,7 @@ class ProductController extends Controller
 
         $products = Product::query()
             ->with(['category', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images'])
-            ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', '%' . addcslashes($s, '%_\\') . '%'))
+            ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', '%'.addcslashes($s, '%_\\').'%'))
             ->when($request->query('vendor_id'), fn ($q, $v) => $q->where('vendor_id', $v))
             ->when($request->query('category_id'), fn ($q, $v) => $q->where('category_id', $v))
             ->when($request->query('status') === 'blocked', fn ($q) => $q->whereNotNull('blocked_at'))

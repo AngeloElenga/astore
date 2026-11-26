@@ -14,7 +14,7 @@ class ReviewController extends Controller
     public function index(Request $request)
     {
         $vendorId = $request->user()->id;
-        $filter   = $request->query('filter');   // unanswered | low | null
+        $filter = $request->query('filter');   // unanswered | low | null
 
         $query = ProductReview::query()
             ->with(['user:id,name', 'product:id,name,vendor_id', 'product.images'])
@@ -28,19 +28,19 @@ class ReviewController extends Controller
 
         return response()->json([
             'summary' => [
-                'total'      => (clone $base)->count(),
+                'total' => (clone $base)->count(),
                 'unanswered' => (clone $base)->whereNull('vendor_reply')->count(),
-                'average'    => round((float) (clone $base)->avg('score'), 1),
+                'average' => round((float) (clone $base)->avg('score'), 1),
             ],
         ] + $query->paginate(15)->through(fn (ProductReview $r) => [
-            'id'        => $r->id,
-            'score'     => $r->score,
-            'comment'   => $r->comment,
-            'author'    => Str::before((string) $r->user?->name, ' '),
+            'id' => $r->id,
+            'score' => $r->score,
+            'comment' => $r->comment,
+            'author' => Str::before((string) $r->user?->name, ' '),
             'createdAt' => $r->created_at->toIso8601String(),
-            'photos'    => $r->photoUrls(),
-            'product'   => ['id' => $r->product_id, 'name' => $r->product?->name, 'image' => $r->product?->images->first()?->thumb_url],
-            'reply'     => $r->vendor_reply,
+            'photos' => $r->photoUrls(),
+            'product' => ['id' => $r->product_id, 'name' => $r->product?->name, 'image' => $r->product?->images->first()?->thumb_url],
+            'reply' => $r->vendor_reply,
             'repliedAt' => $r->vendor_replied_at?->toIso8601String(),
         ])->toArray());
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\OrderPaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\PlatformSettings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -18,7 +19,7 @@ class OrderDocumentController extends Controller
 
         abort_unless(
             $user->isAdmin() || (int) $user->id === (int) $order->client_id
-                || ((int) $user->id === (int) $order->vendor_id && $order->payment_status !== OrderPaymentStatus::Unpaid),
+                || ((int) $user->id === (int) $order->vendor_id && $order->visibleToVendor()),
             403
         );
         abort_if($order->payment_status === OrderPaymentStatus::Unpaid, 409, "La commande n'est pas encore payée.");
@@ -26,8 +27,8 @@ class OrderDocumentController extends Controller
         $order->load(['items', 'client:id,name,phone', 'vendor.vendorProfile', 'checkout', 'driver:id,name', 'promoCode', 'statusHistory']);
 
         return Pdf::loadView('pdf.receipt', [
-            'order'   => $order,
-            'company' => app(\App\Services\PlatformSettings::class)->all()['company'],
+            'order' => $order,
+            'company' => app(PlatformSettings::class)->all()['company'],
         ])->download("recu-{$order->order_number}.pdf");
     }
 

@@ -19,7 +19,8 @@ class OrderPolicy
         }
 
         // Vendeur et livreur ne voient une commande qu'une fois le paiement réglé
-        return $order->payment_status !== OrderPaymentStatus::Unpaid
+        // … et, pour un achat groupé, une fois le groupe complet
+        return $order->visibleToVendor()
             && ((int) $order->vendor_id === (int) $user->id || (int) $order->driver_id === (int) $user->id);
     }
 
@@ -44,7 +45,7 @@ class OrderPolicy
         if ($user->isAdmin()) {
             return ! in_array($order->status, [OrderStatus::Livree, OrderStatus::Annulee], true);
         }
-        
+
         if ($this->isClientOf($user, $order)) {
             // Tant que le paiement est en cours, le client attend son résultat (ou l'expiration)
             return $order->status === OrderStatus::EnAttente
@@ -52,6 +53,14 @@ class OrderPolicy
         }
 
         if ($this->isVendorOf($user, $order)) {
+            // Retrait en boutique : le client n'est pas venu dans le délai annoncé
+            if ($order->fulfillment === 'pickup' && $order->status === OrderStatus::Prete) {
+                $hold = (int) (app(\App\Services\PlatformSettings::class)->all()['delivery']['pickup_hold_hours'] ?? 72);
+
+                // (au moins 24 h après « prête », et 3 jours pour une réservation avec acompte)
+                return $order->ready_at !== null && $order->ready_at->lte(now()->subHours($order->is_deposit ? 72 : min(24, $hold)));
+            }
+
             return in_array($order->status, [
                 OrderStatus::EnAttente,
                 OrderStatus::Acceptee,

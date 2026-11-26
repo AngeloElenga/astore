@@ -8,8 +8,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Services\EventRecorder;
+use App\Services\ExchangeRateService;
+use App\Services\SearchCorrector;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
 
 class ProductController extends Controller
 {
@@ -22,29 +28,29 @@ class ProductController extends Controller
         }
 
         $f = $request->validate([
-            'search'     => ['nullable', 'string', 'max:100'],
-            'category'   => ['nullable', 'string', 'max:80'],
-            'vendor'     => ['nullable', 'integer'],
-            'currency'   => ['nullable', Rule::enum(Currency::class)],         // seulement les produits vendus dans cette devise
+            'search' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:80'],
+            'vendor' => ['nullable', 'integer'],
+            'currency' => ['nullable', Rule::enum(Currency::class)],         // seulement les produits vendus dans cette devise
             'price_currency' => ['nullable', Rule::enum(Currency::class)],     // devise des prix min / max saisis
-            'min_price'  => ['nullable', 'numeric', 'min:0'],
-            'max_price'  => array_values(array_filter(['nullable', 'numeric', 'min:0', $request->filled('min_price') ? 'gte:min_price' : null])),
-            'in_stock'   => ['nullable', 'boolean'],
-            'on_sale'    => ['nullable', 'boolean'],
+            'min_price' => ['nullable', 'numeric', 'min:0'],
+            'max_price' => array_values(array_filter(['nullable', 'numeric', 'min:0', $request->filled('min_price') ? 'gte:min_price' : null])),
+            'in_stock' => ['nullable', 'boolean'],
+            'on_sale' => ['nullable', 'boolean'],
             'min_rating' => ['nullable', 'numeric', 'between:1,5'],
-            'lat'        => ['nullable', 'required_with:lng', 'required_if:sort,nearest', 'numeric', 'between:-90,90'],
-            'lng'        => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
-            'radius_km'  => ['nullable', 'numeric', 'min:1', 'max:50'],
-            'sort'       => ['nullable', Rule::in(['newest', 'price_asc', 'price_desc', 'rating', 'popular', 'nearest'])],
+            'lat' => ['nullable', 'required_with:lng', 'required_if:sort,nearest', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
+            'radius_km' => ['nullable', 'numeric', 'min:1', 'max:50'],
+            'sort' => ['nullable', Rule::in(['newest', 'price_asc', 'price_desc', 'rating', 'popular', 'nearest'])],
         ]);
 
         // Prix comparables entre boutiques en dollars et en francs : tout est ramené en dollars au taux du jour
-        $rate = (float) (app(\App\Services\ExchangeRateService::class)->current()?->rate ?? 0);
-        $now  = now()->toDateTimeString();
+        $rate = (float) (app(ExchangeRateService::class)->current()?->rate ?? 0);
+        $now = now()->toDateTimeString();
         $effective = '(CASE WHEN products.sale_price IS NOT NULL AND products.sale_price < products.price'
-            . ' AND (products.sale_starts_at IS NULL OR products.sale_starts_at <= ?)'
-            . ' AND (products.sale_ends_at IS NULL OR products.sale_ends_at > ?)'
-            . ' THEN products.sale_price ELSE products.price END)';
+            .' AND (products.sale_starts_at IS NULL OR products.sale_starts_at <= ?)'
+            .' AND (products.sale_ends_at IS NULL OR products.sale_ends_at > ?)'
+            .' THEN products.sale_price ELSE products.price END)';
         $usd = $rate > 0 ? "(CASE WHEN products.currency = 'CDF' THEN {$effective} / CAST(? AS DECIMAL(18,6)) ELSE {$effective} END)" : null;
         $usdBindings = [$now, $now, $rate, $now, $now];
         $unit = $f['price_currency'] ?? $f['currency'] ?? 'USD';
@@ -82,7 +88,7 @@ class ProductController extends Controller
             $cos = cos(deg2rad($lat));
 
             $distance = '((vendor_profiles.latitude - ?) * (vendor_profiles.latitude - ?)'
-                    . ' + ((vendor_profiles.longitude - ?) * ?) * ((vendor_profiles.longitude - ?) * ?))';
+                    .' + ((vendor_profiles.longitude - ?) * ?) * ((vendor_profiles.longitude - ?) * ?))';
             $bindings = [$lat, $lat, $lng, $cos, $lng, $cos];
 
             $query->join('vendor_profiles', 'vendor_profiles.user_id', '=', 'products.vendor_id')
@@ -95,19 +101,19 @@ class ProductController extends Controller
         }
 
         match ($f['sort'] ?? 'newest') {
-            'price_asc'  => $usd ? $query->orderByRaw("{$usd} asc", $usdBindings) : $query->orderBy('products.currency')->orderBy('products.price'),
+            'price_asc' => $usd ? $query->orderByRaw("{$usd} asc", $usdBindings) : $query->orderBy('products.currency')->orderBy('products.price'),
             'price_desc' => $usd ? $query->orderByRaw("{$usd} desc", $usdBindings) : $query->orderBy('products.currency')->orderByDesc('products.price'),
-            'rating'     => $query->orderByRaw('products.rating_average IS NULL')
-                                ->orderByDesc('products.rating_average')
-                                ->orderByDesc('products.reviews_count'),
-            'popular'    => $query->withSum(['orderItems as sold' => fn ($q) => $q->whereHas(
-                                    'order', fn ($o) => $o->where('status', OrderStatus::Livree->value)
-                                )], 'quantity')
-                                ->orderByDesc('sold'),
-            'nearest'    => $query->orderBy('distance_sq'),
-            default      => $query->orderByDesc('products.created_at')->orderByDesc('products.id'),
+            'rating' => $query->orderByRaw('products.rating_average IS NULL')
+                ->orderByDesc('products.rating_average')
+                ->orderByDesc('products.reviews_count'),
+            'popular' => $query->withSum(['orderItems as sold' => fn ($q) => $q->whereHas(
+                'order', fn ($o) => $o->where('status', OrderStatus::Livree->value)
+            )], 'quantity')
+                ->orderByDesc('sold'),
+            'nearest' => $query->orderBy('distance_sq'),
+            default => $query->orderByDesc('products.created_at')->orderByDesc('products.id'),
         };
-        
+
         if (! empty($f['search']) && ($user = auth('sanctum')->user())) {
             app(EventRecorder::class)->record($user, 'search', null, $f['search']);
         }
@@ -123,10 +129,10 @@ class ProductController extends Controller
         // Aucun résultat : on corrige l'orthographe, puis (si activée) on demande à l'IA ce que la personne cherche
         $correction = null;
         if ($page->total() === 0 && (int) $request->query('page', 1) <= 1) {
-            foreach (app(\App\Services\SearchCorrector::class)->alternatives($f['search']) as [$words, $any, $source, $label]) {
+            foreach (app(SearchCorrector::class)->alternatives($f['search']) as [$words, $any, $source, $label]) {
                 $retry = $this->applySearch(clone $base, $words, $any)->paginate(12)->withQueryString();
                 if ($retry->total() > 0) {
-                    $page       = $retry;
+                    $page = $retry;
                     $correction = ['original' => $f['search'], 'used' => $label, 'source' => $source];
                     break;
                 }
@@ -142,7 +148,7 @@ class ProductController extends Controller
         $words = array_slice(array_filter(array_map('trim', $words)), 0, $any ? 8 : 5);
 
         $match = function ($q, string $word) {
-            $like = '%' . addcslashes($word, '%_\\') . '%';
+            $like = '%'.addcslashes($word, '%_\\').'%';
             $q->where(fn ($w) => $w
                 ->where('products.name', 'like', $like)
                 ->orWhere('products.description', 'like', $like)
@@ -176,8 +182,8 @@ class ProductController extends Controller
 
         // Vues : une par personne (compte ou adresse IP) toutes les 6 h ; le vendeur et l'équipe ne comptent pas
         if (! $user || ((int) $user->id !== (int) $product->vendor_id && ! $user->isAdmin())) {
-            $viewer = $user ? "u{$user->id}" : 'ip' . md5((string) request()->ip() . '|' . substr((string) request()->userAgent(), 0, 60));
-            if (\Illuminate\Support\Facades\Cache::add("pv:{$product->id}:{$viewer}", 1, now()->addHours(6))) {
+            $viewer = $user ? "u{$user->id}" : 'ip'.md5((string) request()->ip().'|'.substr((string) request()->userAgent(), 0, 60));
+            if (Cache::add("pv:{$product->id}:{$viewer}", 1, now()->addHours(6))) {
                 Product::whereKey($product->id)->increment('views_count');
                 $product->views_count = (int) $product->views_count + 1;
             }
@@ -199,18 +205,18 @@ class ProductController extends Controller
         $image = $product->images()->first();
         abort_unless($image, 404);
 
-        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $disk = Storage::disk('public');
         $path = "share/products/{$product->id}-{$image->id}.jpg";
 
         if (! $disk->exists($path)) {
-            $source = (new \Intervention\Image\ImageManager(new \Intervention\Image\Drivers\Gd\Driver()))
+            $source = (new ImageManager(new Driver))
                 ->read($disk->path($image->path))
                 ->cover(800, 800);
             $disk->put($path, (string) $source->toJpeg(82));
         }
 
         return response()->file($disk->path($path), [
-            'Content-Type'  => 'image/jpeg',
+            'Content-Type' => 'image/jpeg',
             'Cache-Control' => 'public, max-age=86400',
         ]);
     }

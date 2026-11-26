@@ -16,7 +16,7 @@ class CheckRoute extends Command
     public function handle(RoutingService $routing, GoogleRoutesProvider $google, PlatformSettings $settings): int
     {
         $from = array_map('floatval', explode(',', (string) $this->option('from')));
-        $to   = array_map('floatval', explode(',', (string) $this->option('to')));
+        $to = array_map('floatval', explode(',', (string) $this->option('to')));
 
         if (count($from) !== 2 || count($to) !== 2) {
             $this->error('Exemple : php artisan routing:check --from=-4.3217,15.3069 --to=-4.3667,15.35');
@@ -25,7 +25,7 @@ class CheckRoute extends Command
         }
 
         $simple = $routing->fallback($from[0], $from[1], $to[0], $to[1]);
-        $real   = $google->route($from[0], $from[1], $to[0], $to[1], $settings->all()['routing']);
+        $real = $google->route($from[0], $from[1], $to[0], $to[1], $settings->all()['routing']);
 
         $this->table(['Source', 'Distance (km)', 'Durée (min)', 'Trafic'], [
             ['Estimation simple', $simple->distanceKm, $simple->minutes, '-'],

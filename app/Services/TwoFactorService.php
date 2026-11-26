@@ -13,7 +13,7 @@ class TwoFactorService
 
     public function __construct()
     {
-        $this->google2fa = new Google2FA();
+        $this->google2fa = new Google2FA;
     }
 
     /** Étape 1 : nouveau secret, à scanner. Pas encore actif. */
@@ -22,14 +22,14 @@ class TwoFactorService
         $secret = $this->google2fa->generateSecretKey(32);
 
         $user->forceFill([
-            'two_factor_secret'         => $secret,
-            'two_factor_confirmed_at'   => null,
+            'two_factor_secret' => $secret,
+            'two_factor_confirmed_at' => null,
             'two_factor_recovery_codes' => null,
-            'two_factor_last_ts'        => null,
+            'two_factor_last_ts' => null,
         ])->save();
 
         return [
-            'secret'     => $secret,
+            'secret' => $secret,
             'otpauthUrl' => $this->google2fa->getQRCodeUrl(config('app.name'), $user->email, $secret),
         ];
     }
@@ -40,10 +40,10 @@ class TwoFactorService
         abort_unless($user->two_factor_secret, 409, "Commencez par l'étape de configuration.");
         abort_unless($this->check($user, $code, allowRecovery: false), 422, 'Code incorrect. Vérifiez l’heure de votre téléphone.');
 
-        $codes = collect(range(1, 8))->map(fn () => Str::upper(Str::random(5) . '-' . Str::random(5)));
+        $codes = collect(range(1, 8))->map(fn () => Str::upper(Str::random(5).'-'.Str::random(5)));
 
         $user->forceFill([
-            'two_factor_confirmed_at'   => now(),
+            'two_factor_confirmed_at' => now(),
             'two_factor_recovery_codes' => $codes->map(fn ($c) => Hash::make($c))->all(),
         ])->save();
 

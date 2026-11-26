@@ -22,10 +22,11 @@ class WhatsAppService
         }
 
         $message = WhatsAppMessage::create([
-            'user_id'       => $user->id,
-            'to'            => Phone::normalize($user->phone),
+            'user_id' => $user->id,
+            'to' => Phone::normalize($user->phone),
             'template_name' => config("whatsapp.templates.{$templateKey}"),
-            'variables'     => array_values($variables),
+            'language' => self::language($user->messageLocale()),
+            'variables' => array_values($variables),
         ]);
 
         // Envoi presque immédiat, une fois la transaction en cours validée ; le planificateur reprend en cas d'échec
@@ -38,6 +39,12 @@ class WhatsAppService
         });
 
         return $message;
+    }
+
+    /** Le modèle dans la langue du client s'il est approuvé chez Meta, sinon en français. */
+    public static function language(string $locale): string
+    {
+        return $locale !== 'fr' && in_array($locale, (array) config('whatsapp.languages'), true) ? $locale : 'fr';
     }
 
     public function send(string $id): void
@@ -59,7 +66,7 @@ class WhatsAppService
         }
 
         try {
-            $result = $this->gateway->sendTemplate($message->to, $message->template_name, $message->variables);
+            $result = $this->gateway->sendTemplate($message->to, $message->template_name, $message->variables, $message->language ?: 'fr');
         } catch (\Throwable $e) {
             report($e);
             $result = ['id' => null, 'status' => 'failed', 'error' => 'gateway_error'];
@@ -67,10 +74,10 @@ class WhatsAppService
 
         if ($result['status'] === 'sent') {
             $message->update([
-                'status'              => 'sent',
+                'status' => 'sent',
                 'provider_message_id' => $result['id'],
-                'sent_at'             => now(),
-                'error'               => null,
+                'sent_at' => now(),
+                'error' => null,
             ]);
 
             return;
@@ -78,7 +85,7 @@ class WhatsAppService
 
         $message->update([
             'status' => $message->attempts >= self::MAX_ATTEMPTS ? 'failed' : 'pending',
-            'error'  => $result['error'],
+            'error' => $result['error'],
         ]);
     }
 

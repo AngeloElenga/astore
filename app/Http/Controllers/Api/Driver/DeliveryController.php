@@ -9,9 +9,11 @@ use App\Http\Requests\Driver\PickupRequest;
 use App\Http\Resources\DeliveryResource;
 use App\Models\Delivery;
 use App\Services\DeliveryService;
+use App\Services\FailedDeliveryService;
 use App\Services\ImageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class DeliveryController extends Controller
 {
@@ -27,7 +29,7 @@ class DeliveryController extends Controller
         $deliveries = $request->user()->driverDeliveries()
             ->with(self::RELATIONS)
             // « En cours » comprend aussi les colis à rapporter à la boutique après une livraison ratée
-            ->when($request->boolean('active'), fn ($q) => $q->where(fn ($w) => $w->active()->orWhere('status', \App\Enums\DeliveryStatus::Retour->value)))
+            ->when($request->boolean('active'), fn ($q) => $q->where(fn ($w) => $w->active()->orWhere('status', DeliveryStatus::Retour->value)))
             ->latest()
             ->paginate(10);
 
@@ -66,14 +68,14 @@ class DeliveryController extends Controller
     }
 
     /** Livraison impossible (client absent, refus, mauvaise adresse) : le colis retourne à la boutique. */
-    public function fail(Request $request, Delivery $delivery, \App\Services\FailedDeliveryService $failures)
+    public function fail(Request $request, Delivery $delivery, FailedDeliveryService $failures)
     {
         $this->authorize('update', $delivery);
 
         $data = $request->validate([
-            'reason'    => ['required', \Illuminate\Validation\Rule::in(array_keys(\App\Services\FailedDeliveryService::REASONS))],
-            'note'      => ['nullable', 'string', 'max:300'],
-            'latitude'  => ['nullable', 'numeric', 'between:-90,90'],
+            'reason' => ['required', Rule::in(array_keys(FailedDeliveryService::REASONS))],
+            'note' => ['nullable', 'string', 'max:300'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
@@ -101,14 +103,14 @@ class DeliveryController extends Controller
         $allowed = in_array($delivery->status, [DeliveryStatus::EnCours, DeliveryStatus::Arrivee], true)
             || ($delivery->status === DeliveryStatus::Confirmee && $delivery->completed_at?->gt(now()->subHour()));
 
-        abort_unless($allowed, 409, "On ne peut plus ajouter de photo à cette livraison.");
+        abort_unless($allowed, 409, 'On ne peut plus ajouter de photo à cette livraison.');
 
         if ($delivery->proof_photo_path) {
             Storage::disk('local')->delete($delivery->proof_photo_path);
         }
 
         $delivery->update([
-            'proof_photo_path'  => $images->storePrivate($request->file('photo'), "proofs/{$delivery->id}"),
+            'proof_photo_path' => $images->storePrivate($request->file('photo'), "proofs/{$delivery->id}"),
             'proof_uploaded_at' => now(),
         ]);
 

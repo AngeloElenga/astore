@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Enums\Currency;
-use App\Enums\OrderStatus;
 use App\Enums\OrderPaymentStatus;
+use App\Enums\OrderStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Builder;
 
 class Order extends Model
 {
@@ -22,31 +23,41 @@ class Order extends Model
     protected function casts(): array
     {
         return [
-            'status'                => OrderStatus::class,
-            'currency'              => Currency::class,
-            'subtotal'              => 'decimal:2',
-            'delivery_fee'          => 'decimal:2',
-            'service_fee'           => 'decimal:2',
-            'total'                 => 'decimal:2',
-            'delivery_latitude'     => 'float',
-            'delivery_longitude'    => 'float',
+            'is_deposit' => 'boolean',
+            'balance_due' => 'decimal:2',
+            'handed_over_at' => 'datetime',
+            'status' => OrderStatus::class,
+            'currency' => Currency::class,
+            'subtotal' => 'decimal:2',
+            'delivery_fee' => 'decimal:2',
+            'service_fee' => 'decimal:2',
+            'total' => 'decimal:2',
+            'delivery_latitude' => 'float',
+            'delivery_longitude' => 'float',
             'estimated_delivery_at' => 'datetime',
-            'distance_km'      => 'float',
-            'pickup_latitude'  => 'float',
+            'distance_km' => 'float',
+            'pickup_latitude' => 'float',
             'pickup_longitude' => 'float',
-            'payment_status'    => OrderPaymentStatus::class,
-            'payment_currency'  => Currency::class,
-            'fx_rate'           => 'decimal:4',
-            'charge_amount'     => 'decimal:2',
+            'payment_status' => OrderPaymentStatus::class,
+            'payment_currency' => Currency::class,
+            'fx_rate' => 'decimal:4',
+            'charge_amount' => 'decimal:2',
             'commission_amount' => 'decimal:2',
             'settled_at' => 'datetime',
             'cash_remitted_at' => 'datetime',
-            'delivery_commission_amount' => 'decimal:2', 
+            'delivery_commission_amount' => 'decimal:2',
             'refunded_amount' => 'decimal:2',
             'traffic_alert_sent_at' => 'datetime',
             'promo_code_id' => 'integer',
             'discount_amount' => 'decimal:2',
             'discount_funded_by' => 'string',
+            'group_released_at' => 'datetime',
+            'group_hold' => 'boolean',
+            'group_buy_id' => 'integer',
+            'ready_at' => 'datetime',
+            'driver_bonus' => 'decimal:2',
+            'pass_discount_amount' => 'decimal:2',
+            'gift_for_user_id' => 'integer',
         ];
     }
 
@@ -58,19 +69,70 @@ class Order extends Model
     /** Le vendeur peut-il traiter cette commande ? (payée, ou à payer en espèces) */
     public function canBeFulfilled(): bool
     {
-        return in_array($this->payment_status, [OrderPaymentStatus::Paid, OrderPaymentStatus::CashDue], true);
+        return ! $this->group_hold && in_array($this->payment_status, [OrderPaymentStatus::Paid, OrderPaymentStatus::CashDue], true);
+    }
+
+    /** Visible du vendeur : payée (ou en espèces) et pas en attente d'un achat groupé. */
+    public function visibleToVendor(): bool
+    {
+        return ! $this->group_hold && $this->payment_status !== OrderPaymentStatus::Unpaid;
+    }
+
+    public function groupBuy(): BelongsTo
+    {
+        return $this->belongsTo(GroupBuy::class);
+    }
+
+    /**
+     * Ce qu'un livreur peut prendre en une seule course : la commande seule, ou, en livraison groupée, toutes
+     * les commandes prêtes du groupe — une fois que plus aucune boutique n'est en train de préparer
+     * (ou que l'attente maximale est dépassée). null : rien à proposer pour l'instant.
+     */
+    public function readyForPickupGroup(): ?Collection
+    {
+        $isReady = fn (Order $o) => $o->status === OrderStatus::Prete && $o->driver_id === null;
+
+        if (! $this->delivery_group) {
+            return $isReady($this) ? new Collection([$this]) : null;
+        }
+
+        $siblings = $this->deliverySiblings();
+        $ready = $siblings->filter($isReady)->values();
+        $waiting = $siblings->filter(fn (Order $o) => $o->driver_id === null && ! $o->group_hold
+            && in_array($o->status, [OrderStatus::EnAttente, OrderStatus::Acceptee, OrderStatus::EnPreparation], true));
+
+        if ($ready->isEmpty()) {
+            return null;
+        }
+        if ($waiting->isNotEmpty() && $siblings->every(fn (Order $o) => $o->group_released_at === null)) {
+            return null;
+        }
+
+        return $ready;
+    }
+
+    /** Commandes du même panier livrées ensemble (elle comprise), hors annulées. */
+    public function deliverySiblings(): Collection
+    {
+        if (! $this->delivery_group) {
+            return new Collection([$this]);
+        }
+
+        return self::where('delivery_group', $this->delivery_group)
+            ->where('status', '!=', OrderStatus::Annulee->value)
+            ->orderBy('id')->get();
     }
 
     /** Commandes visibles du vendeur et dans les statistiques : tout sauf « non payée ». */
     public function scopeSettled(Builder $query): Builder
     {
-        return $query->whereIn('payment_status', [
+        return $query->where('group_hold', false)->whereIn('payment_status', [
             OrderPaymentStatus::Paid->value,
             OrderPaymentStatus::CashDue->value,
             OrderPaymentStatus::Refunded->value,
         ]);
     }
-    
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(User::class, 'client_id');
@@ -111,4 +173,3 @@ class Order extends Model
         return $this->belongsTo(PromoCode::class)->withTrashed();   // reste lisible même archivé
     }
 }
-

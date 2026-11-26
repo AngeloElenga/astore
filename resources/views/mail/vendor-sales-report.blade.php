@@ -1,14 +1,14 @@
 <x-mail::message>
-# Votre rapport de ventes
+# @t('Votre rapport de ventes')
 
-Bonjour {{ $vendor->name }}, voici l'activité de **{{ $shop }}** du {{ $from }} au {{ $to }}.
+@t('Bonjour ' . $vendor->name . ', voici l\'activité de ' . $shop . ' du ' . $periodFrom . ' au ' . $periodTo . '.')
 
-- Commandes reçues : **{{ $stats['orders']['total'] }}**
-- Commandes livrées : **{{ $stats['orders']['completed'] }}**
-- Commandes annulées : **{{ $stats['orders']['cancelled'] }}**
+- @t('Commandes reçues :') **{{ $stats['orders']['total'] }}**
+- @t('Commandes livrées :') **{{ $stats['orders']['completed'] }}**
+- @t('Commandes annulées :') **{{ $stats['orders']['cancelled'] }}**
 
 <x-mail::table>
-| Devise | Ventes livrées | Commission | Net pour vous |
+| @t('Devise') | @t('Ventes livrées') | @t('Commission') | @t('Net pour vous') |
 |:--|--:|--:|--:|
 @foreach ($stats['revenue'] as $currency => $row)
 | {{ $currency }} | {{ \App\Support\Money::format($row['sales'], $currency) }} | {{ \App\Support\Money::format($row['commissions'], $currency) }} | {{ \App\Support\Money::format($row['net'], $currency) }} |
@@ -16,15 +16,15 @@ Bonjour {{ $vendor->name }}, voici l'activité de **{{ $shop }}** du {{ $from }}
 </x-mail::table>
 
 @if (count($stats['topProducts']) > 0)
-**Vos meilleures ventes**
+**@t('Vos meilleures ventes')**
 
 @foreach ($stats['topProducts'] as $product)
-- {{ $product['name'] }} : {{ $product['quantity'] }} vendu(s)
+- {{ $product['name'] }} : {{ $product['quantity'] }} @t('vendu(s)')
 @endforeach
 @endif
 
-Le détail est disponible dans votre espace vendeur.
+@t('Le détail est disponible dans votre espace vendeur.')
 
-Merci,<br>
-L'équipe {{ config('app.name') }}
+@t('Merci,')<br>
+@t("L'équipe AStore")
 </x-mail::message>

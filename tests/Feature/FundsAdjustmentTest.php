@@ -4,23 +4,24 @@ namespace Tests\Feature;
 
 use App\Enums\Currency;
 use App\Enums\LedgerAccount;
+use App\Models\Order;
 use App\Models\Payout;
+use App\Models\User;
 use App\Services\LedgerService;
-use App\Services\PlatformSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\BuildsScenarios;
 use Tests\TestCase;
 
 class FundsAdjustmentTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function cents(string|float $amount): int
     {
         return (int) round(((float) $amount) * 100);
     }
 
-    /** @return array{0: \App\Models\Order, 1: \App\Models\User, 2: \App\Models\User} */
+    /** @return array{0: Order, 1: User, 2: User} */
     private function deliver(): array
     {
         [$order, $vendor] = $this->readyOrder();
@@ -36,7 +37,7 @@ class FundsAdjustmentTest extends TestCase
         $ledger = app(LedgerService::class);
 
         $delivery = $this->cents($order->delivery_fee);
-        $cut      = $this->cents($order->delivery_commission_amount);
+        $cut = $this->cents($order->delivery_commission_amount);
 
         $this->assertSame((int) round($delivery * 0.05), $cut);   // 5 % par défaut
         $this->assertGreaterThan(0, $cut);
@@ -48,7 +49,7 @@ class FundsAdjustmentTest extends TestCase
     {
         // Active un délai de blocage de 6 heures uniquement pour ce test
         config(['astore.payout.hold_hours' => 6]);
-        
+
         [, $vendor] = $this->deliver();
         $ledger = app(LedgerService::class);
 
@@ -71,10 +72,10 @@ class FundsAdjustmentTest extends TestCase
     public function test_remboursement_apres_livraison_reparti_entre_vendeur_livreur_et_plateforme(): void
     {
         [$order, $vendor, $driver] = $this->deliver();
-        $admin  = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $ledger = app(LedgerService::class);
 
-        $driverBefore   = $ledger->balance(LedgerAccount::Driver, $driver->id, Currency::Usd);
+        $driverBefore = $ledger->balance(LedgerAccount::Driver, $driver->id, Currency::Usd);
         $platformBefore = $ledger->total(LedgerAccount::Platform, Currency::Usd);
 
         $this->signIn($admin)->postJson("/api/admin/orders/{$order->id}/refund-after-delivery", [
@@ -119,7 +120,7 @@ class FundsAdjustmentTest extends TestCase
         $this->confirmDelivery($this->claimAndPickup($this->makeDriver(), $order), $order);
 
         $this->signIn($this->makeAdmin());
-        $url  = "/api/admin/orders/{$order->id}/refund-after-delivery";
+        $url = "/api/admin/orders/{$order->id}/refund-after-delivery";
         $base = ['vendor_amount' => 5, 'driver_amount' => 0, 'platform_amount' => 0, 'reason' => 'Produit abîmé'];
 
         $this->postJson($url, array_merge($base, ['driver_amount' => 2]))->assertStatus(422);   // le livreur : caution
@@ -131,7 +132,7 @@ class FundsAdjustmentTest extends TestCase
     {
         [, $vendor] = $this->deliver();
         [$client] = $this->makeClient();
-        $admin  = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $ledger = app(LedgerService::class);
 
         $this->signIn($admin);

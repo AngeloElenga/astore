@@ -10,11 +10,11 @@ use Tests\TestCase;
 
 class ClientAccountTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_un_client_gere_ses_favoris(): void
     {
-        $product  = $this->makeProduct($this->makeVendor());
+        $product = $this->makeProduct($this->makeVendor());
         [$client] = $this->makeClient();
 
         $this->signIn($client);
@@ -30,7 +30,7 @@ class ClientAccountTest extends TestCase
 
     public function test_un_favori_qui_n_est_plus_en_vente_est_masque(): void
     {
-        $product  = $this->makeProduct($this->makeVendor());
+        $product = $this->makeProduct($this->makeVendor());
         [$client] = $this->makeClient();
 
         $this->signIn($client)->putJson("/api/me/favorites/{$product->id}")->assertNoContent();
@@ -42,7 +42,7 @@ class ClientAccountTest extends TestCase
 
     public function test_les_favoris_sont_reserves_aux_clients(): void
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
 
         $this->signIn($vendor)->putJson("/api/me/favorites/{$product->id}")->assertForbidden();

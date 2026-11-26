@@ -13,6 +13,6 @@ class Phone
             $digits = substr($digits, 3);
         }
 
-        return '243' . ltrim($digits, '0');
+        return '243'.ltrim($digits, '0');
     }
 }

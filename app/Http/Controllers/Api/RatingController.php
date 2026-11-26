@@ -20,8 +20,8 @@ class RatingController extends Controller
         abort_if($role === null, 403);
 
         return response()->json([
-            'role'    => $role,
-            'given'   => Rating::where('order_id', $order->id)->where('rater_id', $user->id)->get()
+            'role' => $role,
+            'given' => Rating::where('order_id', $order->id)->where('rater_id', $user->id)->get()
                 ->map(fn (Rating $r) => ['target' => $r->ratee_role, 'score' => $r->score, 'comment' => $r->comment]),
             'pending' => $ratings->pending($user, $order),
         ]);

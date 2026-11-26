@@ -12,10 +12,10 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\PaymentService;
+use App\Sms\SmsGateway;
 use App\Whatsapp\WhatsAppGateway;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
-use App\Sms\SmsGateway;
 
 trait BuildsScenarios
 {
@@ -26,14 +26,14 @@ trait BuildsScenarios
         $this->userCounter++;
 
         $user = new User([
-            'name'     => $name,
-            'email'    => "user{$this->userCounter}@test.local",
-            'phone'    => '243812345678',
+            'name' => $name,
+            'email' => "user{$this->userCounter}@test.local",
+            'phone' => '243812345678',
             'password' => 'Password123',
         ]);
-        $user->role               = $role;
-        $user->is_active          = true;
-        $user->phone_verified_at  = $verified ? now() : null;
+        $user->role = $role;
+        $user->is_active = true;
+        $user->phone_verified_at = $verified ? now() : null;
         $user->whatsapp_opt_in_at = $optIn ? now() : null;
         $user->email_verified_at = $verified ? now() : null;
         $user->save();
@@ -46,10 +46,10 @@ trait BuildsScenarios
     {
         $admin = $this->makeUser(UserRole::Admin, 'Admin', $optIn);
         $admin->forceFill([
-            'two_factor_secret'       => 'TEST',
+            'two_factor_secret' => 'TEST',
             'two_factor_confirmed_at' => now(),
-            'is_super_admin'          => $super,
-            'admin_permissions'       => $permissions,
+            'is_super_admin' => $super,
+            'admin_permissions' => $permissions,
         ])->save();
 
         return $admin;
@@ -58,7 +58,7 @@ trait BuildsScenarios
     /** @return array{0: User, 1: Address} */
     protected function makeClient(bool $optIn = false, bool $verified = true): array
     {
-        $client  = $this->makeUser(UserRole::Client, 'Client', $optIn, $verified);
+        $client = $this->makeUser(UserRole::Client, 'Client', $optIn, $verified);
         $address = $client->addresses()->create([
             'label' => 'Domicile', 'street' => 'Avenue Test 1', 'city' => 'Kinshasa',
             'latitude' => -4.3667, 'longitude' => 15.35, 'is_default' => true,
@@ -69,7 +69,7 @@ trait BuildsScenarios
 
     protected function makeVendor(bool $validated = true, bool $optIn = false): User
     {
-        $vendor  = $this->makeUser(UserRole::Vendeur, 'Vendeur', $optIn);
+        $vendor = $this->makeUser(UserRole::Vendeur, 'Vendeur', $optIn);
         $profile = $vendor->vendorProfile()->create([
             'business_name' => 'Boutique Test', 'street' => 'Avenue Test', 'city' => 'Kinshasa',
             'latitude' => -4.3217, 'longitude' => 15.3069,
@@ -81,7 +81,7 @@ trait BuildsScenarios
 
     protected function makeDriver(bool $validated = true, bool $optIn = false): User
     {
-        $driver  = $this->makeUser(UserRole::Livreur, 'Livreur', $optIn);
+        $driver = $this->makeUser(UserRole::Livreur, 'Livreur', $optIn);
         $profile = $driver->driverProfile()->create(['vehicle_type' => 'moto']);
         $profile->forceFill([
             'is_validated' => $validated, 'is_available' => true,
@@ -96,7 +96,7 @@ trait BuildsScenarios
         $category = Category::firstOrCreate(['slug' => 'general'], ['name' => 'Général']);
 
         return $vendor->products()->create([
-            'category_id' => $category->id, 'name' => 'Produit ' . uniqid(), 'description' => 'Description',
+            'category_id' => $category->id, 'name' => 'Produit '.uniqid(), 'description' => 'Description',
             'price' => $price, 'currency' => $currency, 'stock' => $stock, 'is_active' => true,
         ]);
     }
@@ -115,7 +115,7 @@ trait BuildsScenarios
 
     protected function fakeWhatsApp(): RecordingWhatsAppGateway
     {
-        $gateway = new RecordingWhatsAppGateway();
+        $gateway = new RecordingWhatsAppGateway;
         $this->app->instance(WhatsAppGateway::class, $gateway);
 
         return $gateway;
@@ -132,12 +132,12 @@ trait BuildsScenarios
         Sanctum::actingAs($client);
 
         return $this->postJson('/api/checkouts', array_merge([
-            'address_id'       => $address->id,
-            'items'            => $items,
-            'payment_method'   => 'mobile_money',
+            'address_id' => $address->id,
+            'items' => $items,
+            'payment_method' => 'mobile_money',
             'payment_currency' => 'USD',
-            'operator'         => 'orange_money',
-            'phone'            => '+243 81 234 5678',
+            'operator' => 'orange_money',
+            'phone' => '+243 81 234 5678',
         ], $overrides));
     }
 
@@ -166,7 +166,7 @@ trait BuildsScenarios
         bool $clientOptIn = false,
         bool $vendorOptIn = false,
     ): array {
-        $vendor  = $this->makeVendor(optIn: $vendorOptIn);
+        $vendor = $this->makeVendor(optIn: $vendorOptIn);
         $product = $this->makeProduct($vendor, $price);
         [$client, $address] = $this->makeClient(optIn: $clientOptIn);
 
@@ -202,7 +202,7 @@ trait BuildsScenarios
 
     protected function fakeSms(): RecordingSmsGateway
     {
-        $gateway = new RecordingSmsGateway();
+        $gateway = new RecordingSmsGateway;
         $this->app->instance(SmsGateway::class, $gateway);
 
         return $gateway;

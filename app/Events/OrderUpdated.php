@@ -13,7 +13,7 @@ class OrderUpdated implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('orders.' . $this->order->id)];
+        return [new PrivateChannel('orders.'.$this->order->id)];
     }
 
     public function broadcastAs(): string
@@ -24,8 +24,8 @@ class OrderUpdated implements ShouldBroadcastNow
     public function broadcastWith(): array
     {
         return [
-            'id'            => $this->order->id,
-            'status'        => $this->order->status->value,
+            'id' => $this->order->id,
+            'status' => $this->order->status->value,
             'paymentStatus' => $this->order->payment_status->value,
         ];
     }

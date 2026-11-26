@@ -71,7 +71,7 @@ class TwoFactorController extends Controller
         }
 
         return response()->json([
-            'user'  => new UserResource($user->load(['vendorProfile', 'driverProfile'])),
+            'user' => new UserResource($user->load(['vendorProfile', 'driverProfile'])),
             'token' => $user->createToken('auth_token')->plainTextToken,
         ]);
     }

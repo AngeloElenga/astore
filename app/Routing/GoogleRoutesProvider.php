@@ -20,13 +20,13 @@ class GoogleRoutesProvider
         try {
             $response = Http::timeout(8)
                 ->withHeaders([
-                    'X-Goog-Api-Key'   => $key,
+                    'X-Goog-Api-Key' => $key,
                     'X-Goog-FieldMask' => 'routes.duration,routes.staticDuration,routes.distanceMeters',
                 ])
                 ->post('https://routes.googleapis.com/directions/v2:computeRoutes', [
-                    'origin'            => $point($fromLat, $fromLng),
-                    'destination'       => $point($toLat, $toLng),
-                    'travelMode'        => 'DRIVE',
+                    'origin' => $point($fromLat, $fromLng),
+                    'destination' => $point($toLat, $toLng),
+                    'travelMode' => 'DRIVE',
                     'routingPreference' => 'TRAFFIC_AWARE',
                 ]);
         } catch (\Throwable $e) {
@@ -43,13 +43,13 @@ class GoogleRoutesProvider
 
         // Google renvoie les durées en texte, par exemple « 1234s »
         $seconds = (int) rtrim((string) $duration, 's');
-        $static  = (int) rtrim((string) $response->json('routes.0.staticDuration', $duration), 's');
-        $ratio   = $static > 0 ? $seconds / $static : 1.0;
+        $static = (int) rtrim((string) $response->json('routes.0.staticDuration', $duration), 's');
+        $ratio = $static > 0 ? $seconds / $static : 1.0;
 
         $level = match (true) {
-            $ratio >= (float) $rules['red_ratio']    => 'red',
+            $ratio >= (float) $rules['red_ratio'] => 'red',
             $ratio >= (float) $rules['yellow_ratio'] => 'yellow',
-            default                                  => 'green',
+            default => 'green',
         };
 
         return new RouteEstimate(

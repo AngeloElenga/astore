@@ -15,9 +15,9 @@ final class RouteEstimate
     {
         return [
             'distanceKm' => $this->distanceKm,
-            'minutes'    => $this->minutes,
-            'level'      => $this->level,
-            'source'     => $this->source,
+            'minutes' => $this->minutes,
+            'level' => $this->level,
+            'source' => $this->source,
         ];
     }
 

@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     private const INDEXES = [
-        'orders'   => [['status', 'created_at'], ['driver_id', 'status']],
+        'orders' => [['status', 'created_at'], ['driver_id', 'status']],
         'products' => [['vendor_id', 'is_active']],
         'payments' => [['status', 'created_at']],
-        'payouts'  => [['status', 'updated_at'], ['user_id', 'created_at']],
+        'payouts' => [['status', 'updated_at'], ['user_id', 'created_at']],
     ];
 
     public function up(): void
@@ -21,7 +21,7 @@ return new class extends Migration
                 continue;
             }
             foreach ($sets as $columns) {
-                $name = $table . '_' . implode('_', $columns) . '_perf';
+                $name = $table.'_'.implode('_', $columns).'_perf';
                 if (! Schema::hasIndex($table, $name)) {
                     Schema::table($table, fn (Blueprint $t) => $t->index($columns, $name));
                 }
@@ -33,7 +33,7 @@ return new class extends Migration
     {
         foreach (self::INDEXES as $table => $sets) {
             foreach ($sets as $columns) {
-                $name = $table . '_' . implode('_', $columns) . '_perf';
+                $name = $table.'_'.implode('_', $columns).'_perf';
                 if (Schema::hasTable($table) && Schema::hasIndex($table, $name)) {
                     Schema::table($table, fn (Blueprint $t) => $t->dropIndex($name));
                 }

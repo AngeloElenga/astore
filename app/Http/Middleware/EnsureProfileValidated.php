@@ -16,7 +16,7 @@ class EnsureProfileValidated
         $profile = match ($user?->role) {
             UserRole::Livreur => $user->driverProfile,
             UserRole::Vendeur => $user->vendorProfile,
-            default           => null,
+            default => null,
         };
 
         if (! $profile?->is_validated) {

@@ -12,9 +12,9 @@ class ProductVariant extends Model
     protected function casts(): array
     {
         return [
-            'options'   => 'array',
-            'price'     => 'decimal:2',
-            'stock'     => 'integer',
+            'options' => 'array',
+            'price' => 'decimal:2',
+            'stock' => 'integer',
             'is_active' => 'boolean',
         ];
     }
@@ -39,14 +39,14 @@ class ProductVariant extends Model
     public function toApi(): array
     {
         return [
-            'id'        => $this->id,
-            'options'   => (object) ($this->options ?? []),
-            'label'     => $this->label(),
-            'sku'       => $this->sku,
-            'price'     => $this->price !== null ? (float) $this->price : null,
-            'finalPrice'=> (float) $this->currentPrice(),
-            'stock'     => $this->stock,
-            'isActive'  => $this->is_active,
+            'id' => $this->id,
+            'options' => (object) ($this->options ?? []),
+            'label' => $this->label(),
+            'sku' => $this->sku,
+            'price' => $this->price !== null ? (float) $this->price : null,
+            'finalPrice' => (float) $this->currentPrice(),
+            'stock' => $this->stock,
+            'isActive' => $this->is_active,
         ];
     }
 }

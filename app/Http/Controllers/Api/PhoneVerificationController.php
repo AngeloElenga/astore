@@ -32,7 +32,7 @@ class PhoneVerificationController extends Controller
         $data = $request->validate(['phone' => ['required', 'regex:/^\+?[0-9\s\-]{7,20}$/']]);
 
         $request->user()->forceFill([
-            'phone'             => Phone::normalize($data['phone']),
+            'phone' => Phone::normalize($data['phone']),
             'phone_verified_at' => null,
         ])->save();
 

@@ -17,19 +17,20 @@ class ResolveVendorStaff
 {
     /** Espace de chaque adresse /vendor/... (owner : réservé au propriétaire) */
     private const AREAS = [
-        'products'    => 'catalog',
-        'ai'          => 'catalog',
+        'products' => 'catalog',
+        'ai' => 'catalog',
         'promo-codes' => 'catalog',
-        'orders'      => 'orders',
-        'profile'     => 'shop',
-        'stats'       => 'shop',
-        'reports'     => 'shop',
-        'claims'      => 'shop',
-        'reviews'     => 'shop',
-        'offers'      => 'orders',   // gérant et préparateur répondent aux offres de prix
-        'wallet'      => 'owner',
-        'payouts'     => 'owner',
-        'staff'       => 'owner',
+        'orders' => 'orders',
+        'profile' => 'shop',
+        'stats' => 'shop',
+        'reports' => 'shop',
+        'claims' => 'shop',
+        'reviews' => 'shop',
+        'offers' => 'orders',   // gérant et préparateur répondent aux offres de prix
+        'group-buys' => 'orders',   // achats groupés en cours sur les produits de la boutique
+        'wallet' => 'owner',
+        'payouts' => 'owner',
+        'staff' => 'owner',
     ];
 
     public function handle(Request $request, Closure $next)
@@ -46,11 +47,11 @@ class ResolveVendorStaff
         }
 
         $segment = explode('/', trim(preg_replace('#^api/vendor/?#', '', $request->path()), '/'))[0] ?? '';
-        $area    = self::AREAS[$segment] ?? 'owner';
+        $area = self::AREAS[$segment] ?? 'owner';
 
         if ($area === 'owner' || ! $staff->can($area)) {
             return response()->json([
-                'code'    => 'staff_forbidden',
+                'code' => 'staff_forbidden',
                 'message' => 'Votre rôle dans la boutique ne permet pas cette action.',
             ], 403);
         }

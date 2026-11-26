@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 class StockAlertTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function alertsFor(int $userId): int
     {
@@ -21,8 +21,8 @@ class StockAlertTest extends TestCase
 
     public function test_le_client_est_prevenu_quand_le_vendeur_remet_du_stock(): void
     {
-        $vendor   = $this->makeVendor();
-        $product  = $this->makeProduct($vendor, 35, Currency::Usd, 0);
+        $vendor = $this->makeVendor();
+        $product = $this->makeProduct($vendor, 35, Currency::Usd, 0);
         [$client] = $this->makeClient();
 
         $this->signIn($client)->putJson("/api/products/{$product->id}/stock-alert")->assertNoContent();
@@ -41,8 +41,8 @@ class StockAlertTest extends TestCase
 
     public function test_pas_d_alerte_sur_un_produit_en_stock_ni_pour_un_vendeur(): void
     {
-        $vendor   = $this->makeVendor();
-        $product  = $this->makeProduct($vendor, 35, Currency::Usd, 4);
+        $vendor = $this->makeVendor();
+        $product = $this->makeProduct($vendor, 35, Currency::Usd, 4);
         [$client] = $this->makeClient();
 
         $this->signIn($client)->putJson("/api/products/{$product->id}/stock-alert")->assertStatus(409);

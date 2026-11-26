@@ -20,14 +20,14 @@ class ReviewController extends Controller
             ->paginate(20);
 
         return response()->json($items->through(fn (Rating $r) => [
-            'id'        => $r->id,
-            'orderId'   => $r->order_id,
-            'rater'     => $r->rater?->name,
-            'ratee'     => $r->ratee?->name,
-            'role'      => $r->ratee_role,
-            'score'     => $r->score,
-            'comment'   => $r->comment,
-            'hidden'    => $r->is_hidden,
+            'id' => $r->id,
+            'orderId' => $r->order_id,
+            'rater' => $r->rater?->name,
+            'ratee' => $r->ratee?->name,
+            'role' => $r->ratee_role,
+            'score' => $r->score,
+            'comment' => $r->comment,
+            'hidden' => $r->is_hidden,
             'createdAt' => $r->created_at->toIso8601String(),
         ]));
     }

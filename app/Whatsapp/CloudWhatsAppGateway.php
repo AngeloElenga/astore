@@ -10,10 +10,10 @@ class CloudWhatsAppGateway implements WhatsAppGateway
     public function sendTemplate(string $to, string $template, array $variables, string $language = 'fr'): array
     {
         return $this->post($to, [
-            'name'       => $template,
-            'language'   => ['code' => $language],
+            'name' => $template,
+            'language' => ['code' => $language],
             'components' => [[
-                'type'       => 'body',
+                'type' => 'body',
                 'parameters' => array_map(
                     fn ($value) => ['type' => 'text', 'text' => (string) $value],
                     array_values($variables)
@@ -29,8 +29,8 @@ class CloudWhatsAppGateway implements WhatsAppGateway
     public function sendOtp(string $to, string $template, string $code, string $language = 'fr'): array
     {
         return $this->post($to, [
-            'name'       => $template,
-            'language'   => ['code' => $language],
+            'name' => $template,
+            'language' => ['code' => $language],
             'components' => [
                 ['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $code]]],
                 ['type' => 'button', 'sub_type' => 'url', 'index' => '0', 'parameters' => [['type' => 'text', 'text' => $code]]],
@@ -46,9 +46,9 @@ class CloudWhatsAppGateway implements WhatsAppGateway
             ->timeout(10)
             ->post("https://graph.facebook.com/{$config['api_version']}/{$config['phone_number_id']}/messages", [
                 'messaging_product' => 'whatsapp',
-                'to'                => $to,
-                'type'              => 'template',
-                'template'          => $template,
+                'to' => $to,
+                'type' => 'template',
+                'template' => $template,
             ]);
 
         if ($response->successful()) {
@@ -56,9 +56,9 @@ class CloudWhatsAppGateway implements WhatsAppGateway
         }
 
         return [
-            'id'     => null,
+            'id' => null,
             'status' => 'failed',
-            'error'  => (string) $response->json('error.message', 'http_' . $response->status()),
+            'error' => (string) $response->json('error.message', 'http_'.$response->status()),
         ];
     }
 }

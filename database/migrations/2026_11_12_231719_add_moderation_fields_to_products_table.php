@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('blocked_reason', 300)->nullable();
         });
     }
+
     public function down(): void
     {
         Schema::table('products', fn (Blueprint $table) => $table->dropColumn(['blocked_at', 'blocked_reason']));

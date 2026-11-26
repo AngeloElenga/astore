@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
-use App\Models\Category;
-use App\Models\UserNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -13,7 +11,7 @@ use Tests\TestCase;
 
 class AccessTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_un_utilisateur_change_son_nom(): void
     {
@@ -28,10 +26,10 @@ class AccessTest extends TestCase
 
     public function test_l_admin_voit_les_profils_et_seul_lui_voit_la_piece_d_identite(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('local');
-        $admin  = $this->makeAdmin();
+        Storage::fake('local');
+        $admin = $this->makeAdmin();
         $driver = $this->makeDriver();
-        $path   = \Illuminate\Http\UploadedFile::fake()->image('carte.jpg')->store('id-documents', 'local');
+        $path = UploadedFile::fake()->image('carte.jpg')->store('id-documents', 'local');
         $driver->driverProfile->forceFill(['id_document_photo' => $path])->save();
 
         $this->signIn($admin)->getJson("/api/admin/users/{$driver->id}")
@@ -46,8 +44,8 @@ class AccessTest extends TestCase
 
     public function test_l_admin_enregistre_la_caution_puis_valide_le_livreur(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('local');
-        $admin  = $this->makeAdmin();
+        Storage::fake('local');
+        $admin = $this->makeAdmin();
         $driver = $this->makeDriver(validated: false);
         $driver->driverProfile->forceFill([
             'id_document_type' => 'passeport', 'id_document_number' => 'P1',
@@ -72,4 +70,3 @@ class AccessTest extends TestCase
         $this->getJson('/api/features')->assertOk()->assertJsonPath('claims', true);
     }
 }
- 

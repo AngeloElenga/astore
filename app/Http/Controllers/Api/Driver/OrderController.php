@@ -31,7 +31,7 @@ class OrderController extends Controller
     public function route(Request $request, Order $order, RoutingService $routing)
     {
         $driver = $request->user();
-        $mine   = (int) $order->driver_id === (int) $driver->id;
+        $mine = (int) $order->driver_id === (int) $driver->id;
 
         abort_unless($mine || ($order->status === OrderStatus::Prete && $order->driver_id === null), 403);
 

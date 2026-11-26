@@ -33,8 +33,8 @@ class BackupDatabase extends Command
             }
         } catch (\Throwable $e) {
             report($e);
-            $this->error('Sauvegarde échouée : ' . $e->getMessage());
-            $this->alertAdmins('La sauvegarde automatique a échoué : ' . $e->getMessage());
+            $this->error('Sauvegarde échouée : '.$e->getMessage());
+            $this->alertAdmins('La sauvegarde automatique a échoué : '.$e->getMessage());
 
             return self::FAILURE;
         }
@@ -43,7 +43,7 @@ class BackupDatabase extends Command
         if ($disk = config('astore.backup.disk')) {
             foreach ($files as $file) {
                 $stream = fopen($file, 'r');
-                Storage::disk($disk)->put('astore-backups/' . basename($file), $stream);
+                Storage::disk($disk)->put('astore-backups/'.basename($file), $stream);
                 is_resource($stream) && fclose($stream);
             }
         }
@@ -57,14 +57,14 @@ class BackupDatabase extends Command
         }
 
         cache()->forever('backup:last_success', now()->toIso8601String());
-        $this->info('Sauvegarde terminée : ' . implode(', ', array_map('basename', $files)));
+        $this->info('Sauvegarde terminée : '.implode(', ', array_map('basename', $files)));
 
         return self::SUCCESS;
     }
 
     private function dumpDatabase(string $dir, string $stamp): string
     {
-        $name   = config('database.default');
+        $name = config('database.default');
         $config = config("database.connections.{$name}");
 
         if ($config['driver'] === 'sqlite') {
@@ -79,11 +79,11 @@ class BackupDatabase extends Command
         $sql = "{$dir}/db_{$stamp}.sql";
         $process = new Process([
             config('astore.backup.mysqldump', 'mysqldump'),
-            '--host=' . $config['host'],
-            '--port=' . $config['port'],
-            '--user=' . $config['username'],
+            '--host='.$config['host'],
+            '--port='.$config['port'],
+            '--user='.$config['username'],
             '--single-transaction', '--quick', '--routines', '--default-character-set=utf8mb4',
-            '--result-file=' . $sql,
+            '--result-file='.$sql,
             $config['database'],
         ], null, ['MYSQL_PWD' => (string) $config['password']], null, 900);   // le mot de passe ne passe pas en clair dans la commande
         $process->mustRun();
@@ -105,7 +105,7 @@ class BackupDatabase extends Command
     private function zipUploads(string $dir, string $stamp): string
     {
         $target = "{$dir}/fichiers_{$stamp}.zip";
-        $zip = new \ZipArchive();
+        $zip = new \ZipArchive;
         throw_unless($zip->open($target, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true, new \RuntimeException('Impossible de créer le zip'));
 
         $root = storage_path('app/public');

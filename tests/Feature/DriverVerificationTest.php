@@ -4,21 +4,21 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\BuildsScenarios;
 use Tests\TestCase;
-use Illuminate\Http\UploadedFile;
 
 class DriverVerificationTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_un_livreur_ne_peut_etre_valide_sans_dossier_caution_et_numero_verifie(): void
     {
         // S'assure que la vérification WhatsApp est active pendant le test
         config(['whatsapp.driver' => 'log']);
 
-        $admin  = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $driver = $this->makeDriver(validated: false);
 
         $this->signIn($admin);
@@ -29,11 +29,11 @@ class DriverVerificationTest extends TestCase
 
         // 2. Dossier d'identité complet, mais sans compte Mobile Money ni caution suffisante
         $driver->driverProfile->update([
-            'id_document_type'   => 'carte_electeur',
+            'id_document_type' => 'carte_electeur',
             'id_document_number' => '123456',
-            'id_document_photo'  => 'drivers/documents/carte_test.jpg',
-            'guarantor_name'     => 'Marie',
-            'guarantor_phone'    => '243811111111',
+            'id_document_photo' => 'drivers/documents/carte_test.jpg',
+            'guarantor_name' => 'Marie',
+            'guarantor_phone' => '243811111111',
         ]);
 
         $this->postJson("/api/admin/drivers/{$driver->id}/deposit", ['currency' => 'USD', 'amount' => 20])->assertOk();
@@ -46,7 +46,7 @@ class DriverVerificationTest extends TestCase
         // 4. Ajout du compte Mobile Money, mais numéro de téléphone non vérifié
         $driver->driverProfile->update([
             'mobile_money_provider' => 'mpesa',
-            'mobile_money_number'   => '243822222222',
+            'mobile_money_number' => '243822222222',
         ]);
 
         $driver->forceFill(['phone_verified_at' => null])->save();
@@ -63,7 +63,7 @@ class DriverVerificationTest extends TestCase
     {
         config(['whatsapp.driver' => 'log']);
 
-        $admin  = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $vendor = $this->makeVendor(validated: false);
 
         $this->signIn($admin);
@@ -81,7 +81,7 @@ class DriverVerificationTest extends TestCase
 
     public function test_la_caution_peut_etre_retenue_pour_couvrir_une_perte(): void
     {
-        $admin  = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $driver = $this->makeDriver();
 
         $this->signIn($admin);

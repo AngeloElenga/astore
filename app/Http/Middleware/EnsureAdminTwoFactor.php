@@ -14,7 +14,7 @@ class EnsureAdminTwoFactor
 
         if ($user?->isAdmin() && $user->two_factor_confirmed_at === null && config('astore.security.admin_2fa_required', true)) {
             return response()->json([
-                'code'    => 'two_factor_required',
+                'code' => 'two_factor_required',
                 'message' => 'Activez la double authentification pour accéder à l’administration.',
             ], 403);
         }

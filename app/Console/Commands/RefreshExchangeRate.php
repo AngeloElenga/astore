@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\UserRole;
 use App\Models\ExchangeRate;
 use App\Models\User;
 use App\Services\ExchangeRateService;
@@ -33,7 +32,7 @@ class RefreshExchangeRate extends Command
         }
 
         $current = $fx->current();
-        $stale   = ! $current || $current->created_at->lt(now()->subHours((int) $rules['max_age_hours']));
+        $stale = ! $current || $current->created_at->lt(now()->subHours((int) $rules['max_age_hours']));
 
         if ($stale && Cache::add('fx_stale_alert', true, now()->addHours(12))) {
             $this->admins($notifier, 'fx.stale', 'Taux de change à mettre à jour',
@@ -50,10 +49,11 @@ class RefreshExchangeRate extends Command
     {
         try {
             $response = Http::timeout(15)->acceptJson()->get($rules['auto_url']);
-            $rate     = (float) ($response->json('rates.CDF') ?? 0);
+            $rate = (float) ($response->json('rates.CDF') ?? 0);
         } catch (\Throwable $e) {
             Log::warning('Taux automatique indisponible', ['error' => $e->getMessage()]);
             $this->error('Service de taux injoignable.');
+
             return;
         }
 
@@ -61,18 +61,20 @@ class RefreshExchangeRate extends Command
         if ($rate < 500 || $rate > 20000) {
             Log::warning('Taux automatique invraisemblable', ['rate' => $rate]);
             $this->error("Taux reçu invraisemblable ({$rate}).");
+
             return;
         }
 
         $previous = $fx->current();
-        $change   = $previous ? abs($rate / (float) $previous->rate - 1) * 100 : 0;
+        $change = $previous ? abs($rate / (float) $previous->rate - 1) * 100 : 0;
 
         if ($previous && $change > (float) $rules['auto_max_change_percent']) {
             if (Cache::add('fx_jump_alert', true, now()->addHours(12))) {
                 $this->admins($notifier, 'fx.jump', 'Taux de change : forte variation',
-                    'Le taux du marché (1 USD = ' . number_format($rate, 0, ',', ' ') . " FC) s'écarte de " . round($change) . " % du taux actuel ({$previous->rate}). Il n'a pas été appliqué : vérifiez et saisissez-le vous-même si c'est correct.");
+                    'Le taux du marché (1 USD = '.number_format($rate, 0, ',', ' ')." FC) s'écarte de ".round($change)." % du taux actuel ({$previous->rate}). Il n'a pas été appliqué : vérifiez et saisissez-le vous-même si c'est correct.");
             }
             $this->warn('Variation trop forte : taux non appliqué.');
+
             return;
         }
 

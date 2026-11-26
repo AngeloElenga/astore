@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\Order;
 use App\Models\OrderStatusHistory;
+use App\Models\Product;
 use App\Models\Rating;
+use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\BuildsScenarios;
@@ -12,9 +15,9 @@ use Tests\TestCase;
 
 class RatingTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
-    /** @return array{0: \App\Models\Order, 1: \App\Models\User, 2: \App\Models\User, 3: \App\Models\User, 4: \App\Models\Product} */
+    /** @return array{0: Order, 1: User, 2: User, 3: User, 4: Product} */
     private function delivered(): array
     {
         [$order, $vendor, $client, $product] = $this->readyOrder();
@@ -29,7 +32,7 @@ class RatingTest extends TestCase
         [$order, $vendor, $client, $driver, $product] = $this->delivered();
 
         $this->signIn($client)->postJson("/api/orders/{$order->id}/ratings", [
-            'ratings'  => [
+            'ratings' => [
                 ['target' => 'vendeur', 'score' => 5, 'comment' => 'Très bien emballé'],
                 ['target' => 'livreur', 'score' => 4],
             ],

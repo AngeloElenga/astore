@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 class ReferralExpressTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function express(string $phone, string $name, ?string $referral = null)
     {
@@ -34,7 +34,7 @@ class ReferralExpressTest extends TestCase
         $this->assertTrue($user->passwordless);
 
         // Il peut commander tout de suite (numéro vérifié + conditions acceptées)
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         $address = $user->addresses()->create(['label' => 'Maison', 'street' => 'Av. 1', 'city' => 'Kinshasa', 'latitude' => -4.33, 'longitude' => 15.31, 'is_default' => true]);
         $this->checkout($user, $address, [['product_id' => $product->id, 'quantity' => 1]])->assertCreated();
@@ -70,7 +70,7 @@ class ReferralExpressTest extends TestCase
         $this->signIn($parrain)->getJson('/api/me/vouchers')->assertJsonCount(0, 'data');
 
         // Le filleul commande avec son bon, la commande est livrée
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor, 30);
         $address = $filleul->addresses()->create(['label' => 'Maison', 'street' => 'Av. 2', 'city' => 'Kinshasa', 'latitude' => -4.40, 'longitude' => 15.28, 'is_default' => true]);
         $checkoutId = $this->checkout($filleul, $address, [['product_id' => $product->id, 'quantity' => 1]], ['promo_code' => $bienvenue])

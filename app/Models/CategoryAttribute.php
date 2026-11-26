@@ -14,10 +14,10 @@ class CategoryAttribute extends Model
     protected function casts(): array
     {
         return [
-            'options'     => 'array',
+            'options' => 'array',
             'is_required' => 'boolean',
-            'is_variant'  => 'boolean',
-            'position'    => 'integer',
+            'is_variant' => 'boolean',
+            'position' => 'integer',
         ];
     }
 
@@ -29,15 +29,15 @@ class CategoryAttribute extends Model
     public function toApi(): array
     {
         return [
-            'id'         => $this->id,
-            'name'       => $this->name,
-            'key'        => $this->key,
-            'type'       => $this->type,
-            'options'    => $this->options ?? [],
-            'unit'       => $this->unit,
+            'id' => $this->id,
+            'name' => $this->name,
+            'key' => $this->key,
+            'type' => $this->type,
+            'options' => $this->options ?? [],
+            'unit' => $this->unit,
             'isRequired' => $this->is_required,
-            'isVariant'  => $this->is_variant,
-            'position'   => $this->position,
+            'isVariant' => $this->is_variant,
+            'position' => $this->position,
         ];
     }
 }

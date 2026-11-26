@@ -7,10 +7,12 @@ use App\Http\Requests\Vendor\StoreProductRequest;
 use App\Http\Requests\Vendor\UpdateProductRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Services\Ai\ProductModerator;
 use App\Services\ProductDetailsService;
 use App\Services\StockAlertService;
-use Illuminate\Support\Facades\DB;
+use App\Services\SubscriptionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ProductController extends Controller
 {
@@ -20,11 +22,11 @@ class ProductController extends Controller
 
         $products = $request->user()->products()
             ->with(['category', 'images', 'variants'])
-            ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', '%' . addcslashes($s, '%_\\') . '%'))
+            ->when($request->query('search'), fn ($q, $s) => $q->where('name', 'like', '%'.addcslashes($s, '%_\\').'%'))
             ->when($status === 'active', fn ($q) => $q->where('is_active', true)->whereNull('blocked_at'))
             ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
             ->when($status === 'blocked', fn ($q) => $q->whereNotNull('blocked_at'))
-            ->when($status === 'low_stock', fn ($q) => $q->where('stock', '<=', 5))
+            ->when($status === 'low_stock', fn ($q) => $q->whereRaw('stock <= COALESCE(low_stock_alert, ?)', [Product::DEFAULT_LOW_STOCK])->where(fn ($w) => $w->whereNull('low_stock_alert')->orWhere('low_stock_alert', '>', 0)))
             ->latest()
             ->paginate(12);
 
@@ -33,8 +35,9 @@ class ProductController extends Controller
 
     public function store(StoreProductRequest $request, ProductDetailsService $details)
     {
-        $data     = $request->safe()->except(['specs', 'variants']);
+        $data = $request->safe()->except(['specs', 'variants']);
         $variants = $request->validated('variants') ?? [];
+        $this->assertPlan($request->user()->id, $data, null);
 
         $product = DB::transaction(function () use ($request, $data, $variants, $details) {
             $data['specs'] = $details->cleanSpecs((int) $data['category_id'], $request->validated('specs'), $variants !== []);
@@ -58,10 +61,14 @@ class ProductController extends Controller
         return new ProductResource($product->load(['category.attributeDefinitions', 'images', 'variants']));
     }
 
-   public function update(UpdateProductRequest $request, Product $product, StockAlertService $alerts, ProductDetailsService $details)
+    public function update(UpdateProductRequest $request, Product $product, StockAlertService $alerts, ProductDetailsService $details)
     {
         $previous = $product->stock;
-        $data     = $request->safe()->except(['specs', 'variants']);
+        $data = $request->safe()->except(['specs', 'variants']);
+        $this->assertPlan($request->user()->id, $data, $product);
+        if (($data['is_active'] ?? false) && $product->plan_hidden_at) {
+            $product->forceFill(['plan_hidden_at' => null]);   // remis en vente à la main
+        }
 
         DB::transaction(function () use ($request, $product, $data, $details) {
             $categoryId = (int) ($data['category_id'] ?? $product->category_id);
@@ -80,7 +87,7 @@ class ProductController extends Controller
         $alerts->restocked($product->refresh(), $previous);
 
         if (isset($data['name']) || isset($data['description'])) {
-            \App\Services\Ai\ProductModerator::queue($product);   // texte modifié : relu par l'IA (si activée)
+            ProductModerator::queue($product);   // texte modifié : relu par l'IA (si activée)
         }
 
         return new ProductResource($product->load(['category.attributeDefinitions', 'images', 'variants']));
@@ -93,5 +100,22 @@ class ProductController extends Controller
         $product->delete();
 
         return response()->noContent();
+    }
+
+    /** Limites de la formule d'abonnement : nombre de produits en vente, négociation, achat groupé. */
+    private function assertPlan(int $vendorId, array $data, ?Product $product): void
+    {
+        $plans = app(SubscriptionService::class);
+
+        $activating = $product === null ? ($data['is_active'] ?? true) : (($data['is_active'] ?? false) && ! $product->is_active);
+        if ($activating) {
+            $plans->assertCanActivateProduct($vendorId, $product?->id);
+        }
+        if (! empty($data['negotiable']) && ! $product?->negotiable) {
+            $plans->assertAllows($vendorId, 'price_offers');
+        }
+        if (! empty($data['group_price']) && $product?->group_price === null) {
+            $plans->assertAllows($vendorId, 'group_buy');
+        }
     }
 }

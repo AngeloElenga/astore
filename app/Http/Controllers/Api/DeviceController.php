@@ -13,7 +13,7 @@ class DeviceController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'token'    => ['required', 'string', 'max:255'],
+            'token' => ['required', 'string', 'max:255'],
             'platform' => ['required', Rule::in(['android', 'ios', 'web'])],
         ]);
 

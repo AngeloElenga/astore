@@ -17,7 +17,7 @@ use Tests\TestCase;
 
 class NotificationTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function flush(): void
     {
@@ -94,7 +94,7 @@ class NotificationTest extends TestCase
     public function test_l_avertissement_de_plafond_d_especes_n_est_envoye_qu_une_fois(): void
     {
         $whatsapp = $this->fakeWhatsApp();
-        $driver   = $this->makeDriver(optIn: true);
+        $driver = $this->makeDriver(optIn: true);
 
         // 90 USD détenus pour un plafond de 100 USD : seuil de 80 % dépassé
         app(LedgerService::class)->add(LedgerAccount::DriverCash, $driver->id, Currency::Usd, 9000, 'cash_owed');
@@ -110,9 +110,9 @@ class NotificationTest extends TestCase
     public function test_une_anomalie_de_paiement_previent_l_admin(): void
     {
         $whatsapp = $this->fakeWhatsApp();
-        $admin    = $this->makeAdmin(optIn: true);
+        $admin = $this->makeAdmin(optIn: true);
 
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client, $address] = $this->makeClient();
         $this->checkout($client, $address, [['product_id' => $product->id, 'quantity' => 1]])->assertCreated();

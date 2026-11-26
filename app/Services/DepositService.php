@@ -54,11 +54,11 @@ class DepositService
     }
 
     /** Un livreur ne peut être validé qu'avec un dossier complet et une caution suffisante. */
-        /** Un livreur ne peut être validé qu'avec un dossier complet et une caution suffisante. */
+    /** Un livreur ne peut être validé qu'avec un dossier complet et une caution suffisante. */
     public function assertReadyForValidation(User $driver): void
     {
         $profile = $driver->driverProfile;
-        $errors  = [];
+        $errors = [];
 
         // 1. Vérification de l'identité (avec la photo) et du garant
         $kycFields = [
@@ -97,14 +97,13 @@ class DepositService
         }
     }
 
-
     private function assertEnough(User $driver, Currency $currency, int $cents): void
     {
         $balance = $this->balance($driver, $currency);
 
         if ($cents > $balance) {
             throw ValidationException::withMessages([
-                'amount' => ['Le montant dépasse la caution (' . number_format($balance / 100, 2, '.', '') . ' ' . $currency->value . ').'],
+                'amount' => ['Le montant dépasse la caution ('.number_format($balance / 100, 2, '.', '').' '.$currency->value.').'],
             ]);
         }
     }

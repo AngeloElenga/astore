@@ -12,6 +12,7 @@ use App\Services\ImageService;
 use App\Services\LegalService;
 use App\Services\LoginCodeService;
 use App\Services\PhoneVerificationService;
+use App\Services\ReferralService;
 use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,7 +42,7 @@ class AuthController extends Controller
         }
 
         if ($user->role === UserRole::Client) {
-            app(\App\Services\ReferralService::class)->attach($user, $request->input('referral_code'));
+            app(ReferralService::class)->attach($user, $request->input('referral_code'));
         }
 
         // Le code part tout de suite ; en cas d'échec, l'utilisateur pourra le redemander
@@ -58,7 +59,7 @@ class AuthController extends Controller
         }
 
         return response()->json([
-            'user'  => new UserResource($user),
+            'user' => new UserResource($user),
             'token' => $user->createToken('auth_token')->plainTextToken,
         ], 201);
     }
@@ -81,12 +82,12 @@ class AuthController extends Controller
         if ($user->two_factor_confirmed_at) {
             return response()->json([
                 'twoFactorRequired' => true,
-                'challenge'         => Crypt::encryptString(json_encode(['id' => $user->id, 'exp' => now()->addMinutes(5)->timestamp])),
+                'challenge' => Crypt::encryptString(json_encode(['id' => $user->id, 'exp' => now()->addMinutes(5)->timestamp])),
             ]);
         }
 
         return response()->json([
-            'user'  => new UserResource($user->load(['vendorProfile', 'driverProfile'])),
+            'user' => new UserResource($user->load(['vendorProfile', 'driverProfile'])),
             'token' => $user->createToken('auth_token')->plainTextToken,
         ]);
     }
@@ -115,7 +116,7 @@ class AuthController extends Controller
     public function requestLoginCode(Request $request, LoginCodeService $codes): JsonResponse
     {
         $data = $request->validate([
-            'phone'   => ['required', 'string', 'max:20'],
+            'phone' => ['required', 'string', 'max:20'],
             'channel' => ['nullable', Rule::in(['whatsapp', 'sms'])],
         ]);
 
@@ -128,13 +129,13 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'phone' => ['required', 'string', 'max:20'],
-            'code'  => ['required', 'digits:6'],
+            'code' => ['required', 'digits:6'],
         ]);
 
         $user = $codes->attempt($data['phone'], $data['code']);
 
         return response()->json([
-            'user'  => new UserResource($user->load(['vendorProfile', 'driverProfile'])),
+            'user' => new UserResource($user->load(['vendorProfile', 'driverProfile'])),
             'token' => $user->createToken('auth_token')->plainTextToken,
         ]);
     }
@@ -144,7 +145,7 @@ class AuthController extends Controller
         $request->validate(['avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']]);
 
         $user = $request->user();
-        $old  = $user->avatar;
+        $old = $user->avatar;
 
         $user->forceFill(['avatar' => $images->storeAvatar($request->file('avatar'), $user->id)])->save();
 

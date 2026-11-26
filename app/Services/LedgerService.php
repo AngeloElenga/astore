@@ -28,15 +28,15 @@ class LedgerService
         }
 
         return LedgerEntry::create([
-            'account'      => $account,
-            'user_id'      => $userId,
-            'currency'     => $currency,
-            'amount'       => number_format($cents / 100, 2, '.', ''),
-            'kind'         => $kind,
-            'order_id'     => $order?->id,
-            'payout_id'    => $payoutId,
+            'account' => $account,
+            'user_id' => $userId,
+            'currency' => $currency,
+            'amount' => number_format($cents / 100, 2, '.', ''),
+            'kind' => $kind,
+            'order_id' => $order?->id,
+            'payout_id' => $payoutId,
             'available_at' => $available ? ($availableAt ?? now()) : null,
-            'note'         => $note,
+            'note' => $note,
         ]);
     }
 

@@ -13,7 +13,7 @@ class ExpireOffers extends Command
 
     public function handle(PriceOfferService $offers): int
     {
-        $this->info('Négociations closes : ' . $offers->expire());
+        $this->info('Négociations closes : '.$offers->expire());
 
         return self::SUCCESS;
     }

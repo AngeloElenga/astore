@@ -1,7 +1,11 @@
 # API AStore : documentation
 
-Version du 13 novembre 2026. Ce document décrit l'API telle qu'elle a été écrite pendant la construction du backend.
-**En cas de doute, la vérité est `php artisan route:list`** : si une route a été placée autrement dans ton projet, c'est elle qui fait foi.
+Version du 26 novembre 2026. Ce document décrit l'API Laravel (`astore-api`) utilisée par le site Next.js (`astore-web`).
+**En cas de doute, la vérité est `php artisan route:list`** : si une route diffère de ce document, c'est le code qui fait foi.
+
+Sommaire : 1. Conventions · 2. Listes de valeurs · 3. Objets principaux · 4. Parcours · 5. Routes publiques ·
+6. Toute personne connectée · 7. Client · 8. Vendeur · 9. Livreur · 10. Administration · 11. Services externes ·
+12. Temps réel · 13. Tâches automatiques
 
 ---
 
@@ -12,83 +16,60 @@ Version du 13 novembre 2026. Ce document décrit l'API telle qu'elle a été éc
 | | |
 |---|---|
 | Adresse de base (local) | `http://localhost:8000/api` |
-| Variable Next.js | `NEXT_PUBLIC_API_URL=http://localhost:8000/api` |
-| En-têtes à envoyer | `Accept: application/json`, `Content-Type: application/json` (sauf envoi de fichiers : `multipart/form-data`) |
+| Variable Next.js (côté serveur) | `API_URL=http://localhost:8000/api` |
+| En-têtes à envoyer | `Accept: application/json`, `Content-Type: application/json` (fichiers : `multipart/form-data`) |
 | Authentification | `Authorization: Bearer <token>` |
+| Langue des messages | `X-Locale: fr` \| `ln` \| `sw` (messages d'erreur et notifications traduits) |
 
-Le token est renvoyé par l'inscription et la connexion. Le garder côté client et l'envoyer sur chaque requête protégée.
-Les routes publiques acceptent aussi le token : s'il est présent, la réponse est personnalisée (accueil, historique).
+Le site ne parle jamais directement à l'API depuis le navigateur : il passe par le pont **`/bff/...`** de Next.js,
+qui garde le token dans un cookie protégé (`httpOnly`) et l'ajoute à chaque requête.
+Les routes publiques acceptent aussi le token : s'il est présent, la réponse est personnalisée.
 
 ### Formats
 
 | Élément | Format |
 |---|---|
-| Noms des champs envoyés | `snake_case` (`payment_method`, `address_id`) |
-| Noms des champs reçus | `camelCase` (`paymentMethod`, `createdAt`). Exception : `GET/PUT /admin/settings` renvoie les clés du fichier de réglages (`snake_case`) |
-| Dates | Texte ISO 8601 : `2026-11-13T14:05:00+01:00` |
-| Montants | Nombres (`35`, `25000`). Toujours accompagnés de leur devise |
+| Champs envoyés | `snake_case` (`payment_method`, `address_id`) |
+| Champs reçus | `camelCase` (`paymentMethod`, `createdAt`). Exception : `GET/PUT /admin/settings` (clés du fichier de réglages) |
+| Dates | ISO 8601 : `2026-11-26T14:05:00+01:00` (heure de Kinshasa) |
+| Montants | Nombres (`35`, `25000`), toujours avec leur devise |
 | Devises | `USD` ou `CDF`. Jamais additionnées entre elles |
-| Téléphones | Accepte `+243 81 234 5678`, `0812345678`… ; stocké en `243812345678` |
-| Identifiants | Nombres, sauf `checkout.id`, `payment.id`, `payout.id` (UUID en texte) |
+| Téléphones | Accepte `+243 81 234 5678`, `0812345678`… ; stocké `243812345678` |
+| Identifiants | Nombres, sauf `checkout.id`, `payment.id`, `payout.id` (UUID) |
 
-### Pagination
+### Listes et pagination
 
-Les listes paginées renvoient :
-
-```json
-{
-  "data": [ ... ],
-  "links": { "first": "...", "last": "...", "prev": null, "next": "..." },
-  "meta": { "current_page": 1, "last_page": 4, "per_page": 12, "total": 45 }
-}
-```
-
-Page suivante : `?page=2`. Les listes **non paginées** (catégories, adresses…) renvoient directement un tableau, **sans** clé `data`.
+Les listes paginées renvoient `{ data, links, meta }` (page suivante : `?page=2`).
+Les listes **non paginées** renvoient directement un tableau, **sans** clé `data` (ex. `GET /addresses`,
+`GET /driver/orders/available`), sauf mention `{ data: [...] }` dans les tableaux ci-dessous.
 
 ### Erreurs
 
-| Code | Signification | Que faire côté frontend |
+| Code | Signification | Côté site |
 |---|---|---|
-| `401` | Non connecté ou token expiré | Rediriger vers la connexion |
-| `403` | Connecté mais pas le droit | Message « accès interdit », ou voir le champ `code` ci-dessous |
-| `404` | Introuvable (ou caché, ex. produit bloqué) | Page « introuvable » |
-| `409` | Action impossible dans l'état actuel (déjà acceptée, plus disponible…) | Afficher `message`, rafraîchir les données |
-| `422` | Données invalides | Afficher `errors` champ par champ |
+| `401` | Non connecté ou token expiré | Retour à la connexion |
+| `403` | Pas le droit (voir `code` ci-dessous) | Message ou écran adapté |
+| `404` | Introuvable, ou **fonctionnalité éteinte** par l'admin | Page « introuvable » / masquer le bouton |
+| `409` | Action impossible dans l'état actuel | Afficher `message`, rafraîchir |
+| `422` | Données invalides : `{ message, errors: { champ: [..] } }` | Afficher champ par champ |
 | `429` | Trop de requêtes | Réessayer plus tard |
-| `500` | Erreur serveur | Message générique |
+| `503` | Service externe indisponible (IA, paiement…) | Message, réessayer |
 
-Format d'une erreur de validation (`422`) :
-
-```json
-{
-  "message": "Le champ téléphone est obligatoire.",
-  "errors": { "phone": ["Le champ téléphone est obligatoire."] }
-}
-```
-
-### Codes spéciaux à gérer
-
-| `code` dans la réponse | Statut | Signification | Action |
+| `code` | Statut | Signification | Action |
 |---|---|---|---|
-| `phone_not_verified` | 403 | Numéro non vérifié | Écran de vérification par code WhatsApp |
-| `terms_not_accepted` | 403 | Nouvelles conditions à accepter (`pending` : liste) | Afficher les documents, puis `POST /me/legal/accept` |
-| `signup_required` | 422 | Connexion Google/Apple : inscription à compléter (`termsRequired`) | Formulaire téléphone + rôle + cases à cocher, puis renvoyer `POST /auth/social` |
-| `account_exists` | 409 | Un compte avec mot de passe a déjà cet email | Proposer la connexion par mot de passe |
+| `phone_not_verified` | 403 | Numéro non vérifié | Écran de code WhatsApp/SMS |
+| `terms_not_accepted` | 403 | Nouvelles conditions à accepter | Documents puis `POST /me/legal/accept` |
+| `two_factor_required` | 403 | Admin sans double authentification | Écran 2FA |
+| `plan_required` | 403 | Fonction non incluse dans la formule de la boutique | Proposer les formules |
+| `permission_denied` | 403 | Sous-admin sans la permission demandée | Message « accès interdit » |
+| `staff_forbidden` | 403 | Employé de boutique hors de son rôle | Masquer l'écran |
+| `signup_required` | 422 | Google/Apple : inscription à compléter | Formulaire puis `POST /auth/social` |
+| `account_exists` | 409 | Un compte avec mot de passe a déjà cet email | Connexion par mot de passe |
 
-### Limites de requêtes
+### Fonctionnalités activables
 
-Connexion 5/min, inscription 5/min, Google/Apple 10/min, mot de passe oublié 10/min, vérification de code 10/min,
-position du livreur 30/min, codes de remise et de livraison 6/min, export de données 3/heure. Au-delà : `429`.
-
-### Interrogation régulière (en attendant le temps réel)
-
-| Écran | Route | Fréquence conseillée |
-|---|---|---|
-| Paiement en cours | `GET /checkouts/{id}` | toutes les 3 s, jusqu'à `paid`, `expired` ou paiement `failed` |
-| Suivi de commande (client) | `GET /orders/{id}` | toutes les 10 s pendant la livraison |
-| Cloche de notifications | `GET /notifications/unread-count` | toutes les 30 s |
-| Liste des courses (livreur) | `GET /driver/orders/available` | toutes les 15 s |
-| Position du livreur | `POST /driver/location` | toutes les 15 à 30 s pendant le service |
+`GET /features` renvoie les interrupteurs (`{ "loyalty": false, ... }`). Une route d'une fonction éteinte répond **404**.
+Le site lit ces interrupteurs pour afficher ou cacher menus et boutons (liste : voir `FONCTIONNALITES.md`).
 
 ---
 
@@ -98,108 +79,98 @@ position du livreur 30/min, codes de remise et de livraison 6/min, export de don
 |---|---|
 | Rôles | `client`, `vendeur`, `livreur`, `admin` |
 | Statut de commande | `en_attente`, `acceptee`, `en_preparation`, `prete`, `en_livraison`, `livree`, `annulee` |
+| Mode de remise (`fulfillment`) | `driver` (livreur AStore), `pickup` (retrait en boutique), `vendor` (la boutique livre) |
+| Taille du colis (`sizeClass`) | `standard`, `bulky` (volumineux), `xl` (très volumineux) |
 | Paiement d'une commande | `unpaid`, `paid`, `cash_due`, `refunded` |
-| Statut d'un panier à payer | `pending_payment`, `paid`, `cash_due`, `expired` |
-| Statut d'un paiement | `pending`, `succeeded`, `failed`, `expired`, `review`, `refunded` |
-| Statut de livraison | `acceptee`, `en_cours`, `arrivee`, `confirmee`, `annulee` (`assignee` : réservé) |
-| Moyens de paiement | `mobile_money`, `cash` |
-| Opérateurs | `orange_money`, `mpesa`, `airtel_money` |
-| Véhicules | `velo`, `moto`, `voiture`, `camionnette` |
+| Panier à payer | `pending_payment`, `paid`, `cash_due`, `expired` |
+| Paiement | `pending`, `succeeded`, `failed`, `expired`, `review`, `refunded` |
+| Livraison | `acceptee`, `en_cours`, `arrivee`, `confirmee`, `retour`, `annulee` |
+| Moyens de paiement | `mobile_money`, `cash` (et portefeuille pour les abonnements des boutiques) |
+| Opérateurs | `orange_money`, `mpesa`, `airtel_money`, `afrimoney` (selon le fournisseur) |
+| Véhicules | `velo`, `moto`, `tricycle`, `voiture`, `camionnette` |
 | Pièces d'identité | `carte_electeur`, `passeport`, `permis_conduire` |
-| Versements | type `refund`, `vendor`, `driver` ; statut `pending`, `processing`, `succeeded`, `failed` |
-| Trafic | `green`, `yellow`, `red`, ou `null` (pas de données) |
+| Vérification boutique | niveau `unverified` / `simplified` (Vendeur Approuvé) / `official` (Vendeur Vérifié) ; dossier `pending`, `approved`, `rejected` |
+| Formules d'abonnement | `free`, `starter`, `pro`, `premium` ; périodes `weekly`, `monthly`, `yearly` |
+| Abonnement livraison | périodes `weekly`, `monthly`, `quarterly` |
+| Occasions (listes d'envies) | `wedding`, `birthday`, `birth`, `other` |
+| Trafic | `green`, `yellow`, `red`, `null` |
 | Documents légaux | `terms`, `privacy` |
+| Langues | `fr`, `ln` (lingala), `sw` (swahili) |
 
 ---
 
 ## 3. Objets principaux
 
-### Utilisateur (`user`)
+### Utilisateur
 
 ```json
 {
   "id": 7, "name": "Jean", "email": "jean@exemple.com", "phone": "243812345678",
   "role": "client", "avatar": null, "isActive": true,
-  "phoneVerified": true, "whatsappOptIn": true, "pushEnabled": true,
-  "legalPending": [],
+  "phoneVerified": true, "emailVerified": true, "whatsappOptIn": true, "pushEnabled": true,
+  "legalPending": [], "twoFactorEnabled": false, "locale": "fr",
   "vendorProfile": null, "driverProfile": null,
-  "createdAt": "2026-11-13T10:00:00+01:00"
-}
-```
-
-`legalPending` n'apparaît que pour la personne elle-même. `vendorProfile` et `driverProfile` sont remplis selon le rôle
-(dont `isValidated` : tant que c'est `false`, le vendeur ou le livreur ne peut pas travailler).
-
-### Produit (`product`)
-
-```json
-{
-  "id": 12, "name": "Sac de riz 25 kg", "description": "...",
-  "price": 35, "currency": "USD", "stock": 40, "isActive": true,
-  "images": ["http://.../products/12/abc.webp"],
-  "thumbnails": ["http://.../products/12/abc_thumb.webp"],
-  "category": { "id": 1, "name": "Alimentation", "slug": "alimentation", "isActive": true, "position": 0 },
-  "vendor": { "id": 3, "name": "Boutique Démo", "rating": { "average": 4.6, "count": 18 } },
-  "rating": { "average": 4.8, "count": 9 },
-  "blocked": false,
-  "distanceKm": 1.2,
+  "staffOf": null, "permissions": [],
   "createdAt": "..."
 }
 ```
 
-`blockedReason` : seulement pour le vendeur du produit et l'admin. `distanceKm` : seulement avec une recherche « près de moi ».
+`staffOf` : employé d'une boutique (`vendorId`, `businessName`, `role` = `manager` / `preparer` / `catalog`, `areas`).
+`permissions` : droits d'un sous-admin (si les rôles de l'équipe admin sont activés).
 
-### Commande (`order`)
+### Produit
 
 ```json
 {
-  "id": 55, "orderNumber": "CMD-261113-AB12C", "checkoutId": "uuid",
+  "id": 12, "name": "Sac de riz 25 kg", "description": "...",
+  "price": 35, "finalPrice": 30, "salePrice": 30, "saleEndsAt": "...", "currency": "USD",
+  "stock": 40, "isActive": true, "hasVariants": false, "variants": [], "defaultVariantId": null,
+  "images": ["..."], "thumbnails": ["..."], "specs": { "poids": "25" },
+  "category": { "id": 1, "name": "Alimentation", "slug": "alimentation" },
+  "vendor": { "id": 3, "name": "Boutique Démo", "rating": { "average": 4.6, "count": 18 }, "verification": "simplified" },
+  "rating": { "average": 4.8, "count": 9 },
+  "negotiable": false, "groupBuy": null,
+  "sizeClass": "standard", "depositPercent": null, "deposit": null,
+  "views": 120, "distanceKm": 1.2, "createdAt": "..."
+}
+```
+
+- `groupBuy` : `{ price, size, hours }` si l'achat groupé est proposé.
+- `deposit` : `{ percent, amount }` si le produit se réserve avec acompte (véhicule…).
+- Réservés au vendeur du produit et à l'admin : `blockedReason`, `lowStockAlert`, `autoAcceptPrice`, `aiFlag`.
+
+### Commande
+
+```json
+{
+  "id": 55, "orderNumber": "CMD-261126-AB12C", "checkoutId": "uuid",
   "status": "en_livraison", "paymentStatus": "paid",
+  "fulfillment": "driver", "sizeClass": "standard", "isDeposit": false, "balanceDue": null,
   "currency": "USD", "paymentCurrency": "CDF", "chargeAmount": 117572,
-  "items": [{ "id": 1, "productId": 12, "name": "Sac de riz 25 kg", "quantity": 1, "unitPrice": 35, "total": 35 }],
-  "deliveryAddress": { "street": "...", "district": "Limete", "city": "Kinshasa", "postalCode": null, "country": "RDC",
-                       "location": { "latitude": -4.3667, "longitude": 15.35 } },
+  "items": [{ "id": 1, "productId": 12, "variantId": null, "variant": null, "name": "Sac de riz 25 kg", "quantity": 1, "unitPrice": 35, "total": 35 }],
+  "deliveryAddress": { "street": "...", "district": "Limete", "commune": "Limete", "city": "Kinshasa", "location": { "latitude": -4.36, "longitude": 15.35 } },
   "distanceKm": 9.1,
-  "subtotal": 35, "deliveryFee": 5.5, "serviceFee": 0.7, "total": 41.2,
-  "refundedAmount": 0,
-  "notes": null,
-  "vendor": { "id": 3, "name": "..." },
-  "client": { "id": 7, "name": "...", "phone": "...", "rating": { ... } },
-  "driver": { "id": 9, "name": "...", "phone": "...", "rating": { ... } },
-  "pickup": { "businessName": "...", "street": "...", "district": "...", "city": "...", "location": { ... } },
+  "subtotal": 35, "deliveryFee": 5.5, "serviceFee": 0.7, "discountAmount": 0, "passDiscount": 0, "total": 41.2,
+  "vendor": { "id": 3, "name": "..." }, "client": { "...": "..." }, "driver": { "...": "..." },
+  "pickup": { "businessName": "...", "street": "...", "district": "...", "city": "...", "instructions": null, "location": { "...": "..." } },
   "delivery": { "...": "objet livraison" },
   "statusHistory": [{ "status": "acceptee", "note": null, "at": "..." }],
-  "traffic": { "level": "yellow", "source": "google" },
-  "estimatedDelivery": "...",
+  "deliveryGroup": null, "groupBuyCode": null, "groupHold": false,
+  "bonus": null, "recipient": null, "isGift": false,
+  "traffic": { "level": "yellow", "source": "google" }, "estimatedDelivery": "...",
   "createdAt": "...", "updatedAt": "..."
 }
 ```
 
-Champs visibles selon la personne :
-
 | Champ | Qui le voit |
 |---|---|
-| `deliveryCode` (code de livraison) | le **client** seulement |
-| `pickupCode` (code de remise) | le **vendeur** et l'admin |
+| `deliveryCode` (code de livraison / de retrait) | le **client** seulement |
+| `pickupCode` (code de remise au livreur) | le vendeur et l'admin |
 | `commissionAmount`, `vendorNet` | le vendeur et l'admin |
-| `driverEarning` | les livreurs et l'admin |
-| `client` (avec téléphone) | le vendeur, le livreur et l'admin |
-| `pickupDistanceKm` | dans la liste des courses disponibles du livreur |
-
-### Livraison (`delivery`)
-
-```json
-{
-  "id": 4, "status": "en_cours",
-  "acceptedAt": "...", "startedAt": "...", "arrivedAt": null, "completedAt": null,
-  "driver": { "id": 9, "name": "...", "phone": "...", "vehicleType": "moto" },
-  "currentLocation": { "latitude": -4.34, "longitude": 15.32, "updatedAt": "..." },
-  "hasProofPhoto": false, "etaUpdatedAt": "...",
-  "order": { "...": "objet commande" }
-}
-```
-
-`currentLocation` n'existe que pendant la livraison.
+| `driverEarning`, `bonus`, `lockedReason`, `pickupDistanceKm` | les livreurs (liste des courses) et l'admin |
+| `recipient` (cadeau : à qui remettre) | vendeur, livreur, admin ; caché à la personne qui offre |
+| adresse exacte d'un cadeau livré chez l'organisateur | cachée à la personne qui offre (seule la commune est visible) |
+| `fulfillmentOptions` (`modes`, `vendorFee`) | dans le devis, pour proposer les modes de remise |
 
 ### Panier à payer (`checkout`)
 
@@ -207,49 +178,47 @@ Champs visibles selon la personne :
 {
   "id": "uuid", "status": "pending_payment",
   "paymentMethod": "mobile_money", "paymentCurrency": "CDF", "exchangeRate": 2800,
-  "subtotal": 123000, "deliveryFee": 15000, "clientFee": 2460, "total": 140460,
+  "subtotal": 123000, "deliveryFee": 15000, "clientFee": 2460, "discount": 0, "passDiscount": 0, "total": 140460,
   "expiresAt": "...", "paidAt": null,
   "payment": { "id": "uuid", "status": "pending", "operator": "mpesa", "failureReason": null },
-  "orders": [ "...objets commande..." ]
+  "orders": ["...objets commande..."]
 }
 ```
 
-Un panier peut créer **plusieurs commandes** (une par vendeur et par devise de produit), payées en une seule fois.
+Un panier peut créer **plusieurs commandes** (une par boutique et par devise), payées en une fois.
+Le devis (`POST /checkouts/quote`) renvoie le même objet sans `id` ni `payment`, avec `groupedDelivery`.
 
 ---
 
 ## 4. Parcours principaux
 
-### Inscription
+### Inscription et connexion
 
-1. `POST /register` → `user` + `token`. Un code WhatsApp part automatiquement.
-2. `POST /me/phone/verify` avec le code → `phoneVerified: true`. Renvoyer un code : `POST /me/phone/verification` (1 par minute).
-3. Vendeur : `PUT /vendor/profile`. Livreur : `PUT /driver/profile`. Puis attendre la validation par l'admin (`isValidated`).
+1. `POST /register` → `{ user, token }`. Un code part par WhatsApp (SMS de secours).
+2. `POST /me/phone/verify` avec le code. Renvoyer : `POST /me/phone/verification` (1 par minute).
+3. Autres connexions : code à usage unique (`/auth/otp/*`), Google/Apple (`/auth/social`), commande sans compte (`/auth/express/*`).
+4. Vendeur : `PUT /vendor/profile`. Livreur : `PUT /driver/profile`. Puis validation par l'admin (`isValidated`).
 
 ### Commande et paiement
 
-1. Le panier vit dans le frontend. Au passage en caisse : `POST /checkouts`.
-2. Mobile money : le client approuve la demande sur son téléphone. Le frontend interroge `GET /checkouts/{id}` toutes les 3 s.
-   - `paid` : succès, afficher les commandes.
-   - `payment.status = failed` : proposer de réessayer avec `POST /checkouts/{id}/payments` (même délai).
-   - `expired` (15 min) : commandes annulées, stock remis.
-3. Espèces : le panier est `cash_due` tout de suite, les commandes partent chez le vendeur.
+1. Le panier vit dans le navigateur. Avant la caisse : `GET /checkouts/options?vendors=3,8` (modes de remise proposés).
+2. Devis exact : `POST /checkouts/quote` (même corps que la commande, rien n'est enregistré).
+3. `POST /checkouts`. Mobile money : le client valide sur son téléphone ; interroger `GET /checkouts/{id}` toutes les 3 s.
+   `paid` = succès ; `payment.status = failed` → `POST /checkouts/{id}/payments` ; `expired` = annulé, stock remis.
+4. Espèces : panier `cash_due` tout de suite (livreur AStore ; retrait en boutique si l'admin l'autorise).
 
 ### Vie d'une commande
 
-| Étape | Qui | Route |
-|---|---|---|
-| Accepter | vendeur | `POST /vendor/orders/{id}/accept` |
-| Préparer | vendeur | `POST /vendor/orders/{id}/prepare` |
-| Prête | vendeur | `POST /vendor/orders/{id}/ready` |
-| Accepter la course | livreur | `POST /driver/orders/{id}/claim` |
-| Récupérer (code de remise donné par le vendeur) | livreur | `POST /driver/deliveries/{id}/pickup` |
-| Arrivé chez le client | livreur | `POST /driver/deliveries/{id}/arrived` |
-| Photo de preuve (si demandée) | livreur | `POST /driver/deliveries/{id}/proof` |
-| Remise (code de livraison donné par le client) | livreur | `POST /driver/deliveries/{id}/confirm` |
-| Noter | tous | `POST /orders/{id}/ratings` |
+| Étape | Livreur AStore (`driver`) | Retrait (`pickup`) | La boutique livre (`vendor`) |
+|---|---|---|---|
+| Accepter / préparer / prête | vendeur : `accept`, `prepare`, `ready` | idem | idem |
+| Prise en charge | livreur : `POST /driver/orders/{id}/claim` | — | vendeur : `POST /vendor/orders/{id}/ship` |
+| Récupération | livreur : `pickup` avec le code de remise | — | — |
+| Arrivée | livreur : `arrived` (+ `proof` si demandé) | — | — |
+| Remise avec le code du client | livreur : `confirm` | vendeur : `POST /vendor/orders/{id}/handover` | vendeur : `handover` |
+| Échec | livreur : `fail` → retour à la boutique | client absent : annulation auto (72 h) ou bouton vendeur | — |
 
-À l'écran du client, à côté du code de livraison : « Ne donnez ce code qu'**après** avoir reçu votre colis ».
+À la remise, l'argent est réparti automatiquement (vendeur, livreur, AStore). Le client note ensuite (`POST /orders/{id}/ratings`).
 
 ---
 
@@ -259,172 +228,186 @@ Un panier peut créer **plusieurs commandes** (une par vendeur et par devise de 
 
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
-| POST | `/register` | `name`, `email`, `phone`, `password`, `password_confirmation`, `role`? (`client` par défaut, `vendeur`, `livreur`), `accept_whatsapp` (obligatoire pour vendeur et livreur), `accept_terms` (obligatoire si des conditions sont publiées) | 201 `{ user, token }` |
-| POST | `/login` | `email`, `password` | 200 `{ user, token }` ; 403 si compte désactivé |
-| POST | `/auth/social` | `provider` (`google`/`apple`), `id_token`, `name`?, `role`?, `phone`?, `accept_whatsapp`?, `accept_terms`? | 200/201 `{ user, token }`, ou 422 `signup_required`, ou 409 `account_exists` |
-| POST | `/auth/forgot-password` | `phone` | 200 `{ sent: true }` (même réponse si le numéro n'existe pas) |
-| POST | `/auth/reset-password` | `phone`, `code` (6 chiffres), `password`, `password_confirmation` | 200 ; toutes les connexions sont coupées |
+| POST | `/register` | `name`, `email`, `phone`, `password`, `password_confirmation`, `role`?, `accept_whatsapp`, `accept_terms`, `referral_code`? | 201 `{ user, token }` |
+| POST | `/login` | `email`, `password` | `{ user, token }`, ou `{ twoFactorRequired: true, challenge }` si la double authentification est active |
+| POST | `/auth/2fa` | `challenge`, `code` | `{ user, token }` |
+| POST | `/auth/otp/request` · `/auth/otp/login` | `phone` · `phone`, `code` | connexion par code |
+| POST | `/auth/social` | `provider` (`google`/`apple`), `id_token`, `name`?, `role`?, `phone`?, `accept_*`? | `{ user, token }`, 422 `signup_required`, 409 `account_exists` |
+| POST | `/auth/forgot-password` · `/auth/reset-password` | `phone` · `phone`, `code`, `password`, `password_confirmation` | |
+| POST | `/auth/express/request` · `/confirm` | `phone`, `channel`? · `phone`, `code`, `name`, `accept_whatsapp`?, `referral_code`? | commander sans compte (`guest_checkout`) |
 
-### Catalogue
+### Catalogue et pages publiques
 
-| Méthode | Route | Paramètres | Réponse |
-|---|---|---|---|
-| GET | `/categories` | | tableau de catégories actives (`productCount`) |
-| GET | `/categories/{id}` | | catégorie |
-| GET | `/products` | voir ci-dessous | liste paginée (12) de produits |
-| GET | `/products/{id}` | | produit ; 404 si invisible |
-| GET | `/products/{id}/reviews` | `page` | avis (`score`, `comment`, `author` = prénom) |
-| GET | `/vendors/{id}` | | page boutique : `businessName`, `description`, `city`, `district`, `rating`, `productsCount`, `reviews` |
-| GET | `/home` | `lat`, `lng` (facultatifs) | `forYou`, `nearYou`, `popular`, `recentlyViewed`, `needsPreferences` |
-| GET | `/exchange-rate` | | `{ usdToCdf, updatedAt, isStale }` ; 404 si aucun taux |
-| GET | `/legal/{type}` | `terms` ou `privacy` | `{ type, version, content, publishedAt }` |
-
-Paramètres de `GET /products` :
-
-| Paramètre | Exemple | Rôle |
+| Méthode | Route | Paramètres / réponse |
 |---|---|---|
-| `search` | `sac riz` | tous les mots doivent apparaître (nom, description, catégorie) |
-| `category`, `vendor` | `3` | filtrer par catégorie ou vendeur |
-| `currency` | `USD` | obligatoire avec `min_price` ou `max_price` |
-| `min_price`, `max_price` | `10`, `50` | |
-| `in_stock` | `1` | |
-| `min_rating` | `4` | |
-| `lat`, `lng`, `radius_km` | `-4.32`, `15.31`, `5` | près de moi (rayon facultatif, 50 km maximum) |
-| `sort` | `newest` (défaut), `price_asc`, `price_desc`, `rating`, `popular`, `nearest` (exige `lat`/`lng`) | |
+| GET | `/categories` · `/categories/{id}` · `/categories/{id}/attributes` | catégories actives, caractéristiques à remplir |
+| GET | `/products` | voir ci-dessous ; paginé (12) |
+| GET | `/products/{id}` · `/products/{id}/reviews` · `/products/{id}/share.jpg` | fiche, avis, image de partage |
+| GET | `/vendors` · `/vendors/{id}` | boutiques (`verification`, `featured`), page boutique |
+| GET | `/home` | `lat`, `lng`? → `forYou`, `nearYou`, `popular`, `recentlyViewed` |
+| GET | `/features` | interrupteurs des fonctionnalités |
+| GET | `/communes` | `{ data: [communes de Kinshasa] }` |
+| GET | `/public/info` | coordonnées, règles réelles (frais, délais), chiffres publiés |
+| GET | `/subscription-plans` | `{ enabled, data: [formules] }` (page « Vendre sur AStore ») |
+| GET | `/promotions/featured` | fenêtre « Bons plans » : `{ products, codes, everyHours, delaySeconds }` (`promo_popup`) |
+| GET | `/wishlists/{code}` | liste d'envies partagée (`wishlists`) |
+| GET | `/group-buys/{code}` | achat groupé partagé (`group_buy`) |
+| GET | `/legal/{type}` | `{ type, version, content, html, publishedAt }` (`html` nettoyé, prêt à afficher) |
+| GET | `/exchange-rate` | `{ usdToCdf, updatedAt, isStale }` |
+| POST | `/contact` | `name`, `email`/`phone`, `subject`, `message` (`contact_form`) |
+| POST | `/client-errors` | erreurs du site (surveillance) |
+
+Paramètres de `GET /products` : `search`, `category`, `vendor`, `currency` + `min_price`/`max_price`, `in_stock`, `on_sale`,
+`min_rating`, `lat`/`lng`/`radius_km`, `sort` (`newest`, `price_asc`, `price_desc`, `rating`, `popular`, `nearest`), `page`.
 
 ---
 
-## 6. Routes de toute personne connectée
+## 6. Toute personne connectée
 
-| Méthode | Route | Corps / paramètres | Réponse |
-|---|---|---|---|
-| GET | `/me` | | `user` |
-| POST | `/logout` | | 200 (le token est supprimé) |
-| PATCH | `/me/password` | `current_password`, `password`, `password_confirmation` | 200 (les autres appareils sont déconnectés) |
-| POST | `/me/phone/verification` | | envoie un code WhatsApp |
-| POST | `/me/phone/verify` | `code` | `{ phoneVerified: true }` |
-| PATCH | `/me/phone` | `phone` | le numéro redevient non vérifié |
-| POST | `/me/social` | `provider`, `id_token` | lie Google ou Apple au compte |
-| PATCH | `/me/notifications` | `whatsapp`?, `push`? | `{ whatsapp, push }` |
-| POST | `/me/devices` | `token`, `platform` (`android`/`ios`/`web`) | 204 ; à chaque ouverture de l'application |
-| DELETE | `/me/devices` | `token` | 204 ; à la déconnexion |
-| POST | `/me/legal/accept` | | accepte les dernières versions |
-| GET | `/me/preferences/categories` | | `{ categoryIds }` |
-| PUT | `/me/preferences/categories` | `category_ids` (3 à 8) | |
-| DELETE | `/me/history` | | 204 ; efface l'historique de navigation |
-| POST | `/events` | `type` (`cart_add`), `product_id` | 204 ; à l'ajout au panier |
-| GET | `/me/export` | | fichier JSON de toutes ses données |
-| DELETE | `/me` | `confirmation` (`SUPPRIMER`), `current_password` (sauf comptes Google/Apple) | anonymise le compte ; 422 si quelque chose est en cours |
-| GET | `/notifications` | `unread`, `page` | liste paginée (`type`, `title`, `body`, `data`, `read`) |
-| GET | `/notifications/unread-count` | | `{ count }` |
-| POST | `/notifications/read-all` | | 204 |
-| POST | `/notifications/{id}/read` | | notification |
-| GET | `/orders/{id}/ratings` | | `{ role, given, pending: { open, targets, products } }` |
-| POST | `/orders/{id}/ratings` | `ratings`: `[{ target, score, comment? }]`, `products`: `[{ product_id, score, comment? }]` | 201 ; 7 jours après la livraison |
-| GET | `/orders/{id}/receipt` | | fichier PDF (client, vendeur, admin) |
-| GET | `/orders/{id}/proof-photo` | | image (client, livreur, admin) |
+| Méthode | Route | Corps / réponse |
+|---|---|---|
+| GET | `/me` · POST `/logout` | profil ; déconnexion |
+| PATCH | `/me/profile` · POST `/me/avatar` | nom, langue… ; photo |
+| PATCH | `/me/password` | `current_password`, `password`, `password_confirmation` |
+| POST | `/me/phone/verification` · `/me/phone/verify` · PATCH `/me/phone` | vérification du numéro |
+| POST | `/me/email/verification` · `/me/email/verify` · PATCH `/me/email` | vérification de l'e-mail |
+| POST | `/me/2fa/setup` · `/me/2fa/confirm` · DELETE `/me/2fa` | double authentification (obligatoire pour l'admin) |
+| POST | `/me/social` | lier Google ou Apple |
+| PATCH | `/me/notifications` | `whatsapp`?, `push`? |
+| POST / DELETE | `/me/devices` | `token`, `platform` : appareil pour les notifications push |
+| POST | `/me/legal/accept` | accepte les dernières CGU / confidentialité |
+| GET / PUT | `/me/preferences/categories` · PUT `/me/preferences/currency` | centres d'intérêt, devise d'affichage |
+| DELETE | `/me/history` · POST `/events` | historique ; événement (`cart_add`) |
+| GET | `/me/export` · DELETE `/me` | export des données ; suppression (`confirmation: SUPPRIMER`) |
+| GET | `/notifications` · `/notifications/unread-count` | liste paginée ; `{ count }` |
+| POST | `/notifications/read-all` · `/notifications/{id}/read` | |
+| GET / POST | `/orders/{id}/ratings` | notes vendeur / livreur / produits (7 jours après la livraison) |
+| POST | `/orders/{id}/products/{productId}/review-photos` | photos d'un avis (3 max, `review_photos`) |
+| GET | `/orders/{id}/receipt` · `/orders/{id}/proof-photo` | reçu PDF ; photo de remise |
+| GET | `/claims/{id}/photos/{index}` | photo d'une réclamation |
+| GET | `/me/referral` · `/me/vouchers` | parrainage ; bons personnels (parrainage, fidélité) |
+| POST | `/alerts` · `/alerts/{id}/position` · GET `/me/alerts` | « Alerter l'équipe » / SOS livreur (`team_alerts`) |
+| GET | `/chat/conversations` · `/chat/unread` · `/chat/teammates` | discussions |
+| POST | `/chat/shop` · `/chat/direct` | ouvrir une discussion avec une boutique / un collègue |
+| GET / POST | `/chat/conversations/{id}/messages` | lire ; envoyer (texte, image) |
+| POST | `/chat/conversations/{id}/read` · `/report` | lu ; signaler |
+| GET | `/chat/messages/{id}/image` | image d'un message |
 
 ---
 
 ## 7. Client
 
-| Méthode | Route | Corps / paramètres | Réponse |
-|---|---|---|---|
-| GET | `/addresses` | | tableau d'adresses (la défaut en premier) |
-| POST | `/addresses` | `label`, `street`, `district`?, `city`, `postal_code`?, `country`?, `latitude`?, `longitude`?, `is_default`? | 201 |
-| GET / PUT / DELETE | `/addresses/{id}` | | |
-| POST | `/checkouts` | `address_id`, `items`: `[{ product_id, quantity }]`, `notes`?, `payment_method`, `payment_currency`, `operator` + `phone` (mobile money) | 201 `checkout` ; exige numéro vérifié et conditions acceptées |
-| GET | `/checkouts/{id}` | | `checkout` |
-| POST | `/checkouts/{id}/payments` | `operator`, `phone` | relance après un échec |
-| GET | `/orders` | `status`, `page` | liste paginée (10) |
-| GET | `/orders/{id}` | | `order` (avec `deliveryCode`) |
-| POST | `/orders/{id}/cancel` | `reason`? | seulement `en_attente` et déjà payée ; remboursement automatique |
+| Méthode | Route | Corps / paramètres |
+|---|---|---|
+| GET / POST / PUT / DELETE | `/addresses`, `/addresses/{id}` | `label`, `street`, `district`?, `commune`?, `city`, `latitude`, `longitude`, `is_default`? |
+| GET | `/checkouts/options` | `vendors=3,8` → `{ data: [{ vendorId, name, modes, vendorFee, cashPickup, pickup }] }` |
+| POST | `/checkouts/quote` · `/checkouts` | voir ci-dessous |
+| GET | `/checkouts/{id}` · POST `/checkouts/{id}/payments` | suivi du paiement ; relance (`operator`, `phone`) |
+| GET | `/orders` · `/orders/{id}` · POST `/orders/{id}/cancel` | commandes ; annulation (avant acceptation) |
+| GET | `/me/stats` | résumé de ses achats |
+| GET / PUT / DELETE | `/me/favorites`, `/me/favorites/ids`, `/me/favorites/{productId}` | favoris |
+| GET / PUT / DELETE | `/me/stock-alerts/ids`, `/products/{id}/stock-alert` | alerte de retour en stock |
+| GET / POST | `/orders/{id}/claim` · `/orders/{id}/claims` | réclamation (`reason`, `description`, photos ; `claims`) |
+| POST | `/products/{id}/offers` · GET `/products/{id}/my-offer` · GET `/me/offers` · POST `/offers/{id}/respond` | négociation du prix (`price_offers`) |
+| GET | `/me/group-buys` | mes achats groupés |
+| GET / POST | `/me/loyalty` · `/me/loyalty/redeem` | points de fidélité ; échange (`points`) contre un bon (`loyalty`) |
+| GET / POST | `/me/delivery-pass` · GET `/me/delivery-pass/{id}` | abonnement livraison : `period`, `currency`, `operator`, `phone` (`delivery_pass`) |
+| GET / POST / PUT / DELETE | `/me/wishlists`, `/me/wishlists/{id}` | listes d'envies : `title`, `occasion`, `event_date`?, `message`?, `delivery_mode` (`owner`/`buyer`), `address_id`, `is_open` |
+| POST / PATCH / DELETE | `/me/wishlists/{id}/items`, `/me/wishlists/{id}/items/{itemId}` | articles : `product_id`, `variant_id`?, `quantity`, `note`? |
 
-L'adresse de livraison doit avoir une position GPS pour commander (sinon 422).
+Corps de `POST /checkouts` (et du devis, sans `operator`/`phone`) :
+
+| Champ | Rôle |
+|---|---|
+| `items` | `[{ product_id, variant_id?, quantity, offer_id?, group_buy?, wishlist_item_id? }]` |
+| `address_id` | adresse avec position GPS ; inutile si tout est retiré en boutique ou pour un cadeau livré chez l'organisateur |
+| `fulfillment` | `{ "<vendorId>": "driver" \| "pickup" \| "vendor" }` (par défaut : livreur AStore) |
+| `payment_method`, `payment_currency` | `mobile_money` / `cash` ; `USD` / `CDF` |
+| `operator`, `phone` | mobile money |
+| `promo_code`?, `grouped_delivery`?, `notes`? | code promo, livraison groupée, message |
+
+Règles : un **acompte** (véhicule…) se commande seul, sans code promo, et se paie en ligne ; la livraison par la boutique
+se paie en ligne ; les espèces au retrait dépendent de l'admin et d'un plafond de dette par boutique.
 
 ---
 
 ## 8. Vendeur (`/vendor/...`)
 
-| Méthode | Route | Corps / paramètres | Réponse |
-|---|---|---|---|
-| GET | `/vendor/profile` | | profil boutique (404 si absent) |
-| PUT | `/vendor/profile` | `business_name`, `business_description`?, `street`, `district`?, `city`, `latitude`, `longitude` | |
-| GET | `/vendor/products` | `page` | ses produits (même désactivés ou bloqués) |
-| POST | `/vendor/products` | `category_id`, `name`, `description`, `price`, `currency`, `stock`, `is_active`? | 201 |
-| GET / PUT / DELETE | `/vendor/products/{id}` | | |
-| POST | `/vendor/products/{id}/images` | `multipart` : `images[]` (jpg, png, webp, 5 Mo, 5 images max) | 201 produit |
-| DELETE | `/vendor/products/{id}/images/{imageId}` | | 204 |
-| GET | `/vendor/orders` | `status`, `page` | commandes payées ou en espèces |
-| GET | `/vendor/orders/{id}` | | `order` (avec `pickupCode`) |
-| POST | `/vendor/orders/{id}/accept` · `/prepare` · `/ready` | | `order` ; 409 si l'étape n'est pas possible |
-| POST | `/vendor/orders/{id}/cancel` | `reason` (obligatoire) | jusqu'à `en_preparation` |
-| GET | `/vendor/stats` | `from`, `to` (dates) | commandes, revenus par devise (`sales`, `commissions`, `net`), produits, meilleures ventes |
-| GET | `/vendor/wallet` | | `balances.USD/CDF: { available, pending }`, `entries` |
-| GET | `/vendor/payouts` | | historique des retraits |
-| POST | `/vendor/payouts` | `currency`, `amount`, `operator`, `phone` | 201 ; minimum 5 USD ou 14 000 FC |
+Un employé de la boutique utilise les mêmes routes, limitées à son rôle (Gérant, Préparateur, Catalogue).
 
-Portefeuille et retraits : vendeur validé, numéro vérifié, conditions acceptées.
+| Méthode | Route | Corps / paramètres |
+|---|---|---|
+| GET / PUT | `/vendor/profile` | `business_name`, `business_description`?, `street`, `district`?, `commune`?, `city`, `latitude`, `longitude`, vitrine (`slogan`, `opening_hours`, `whatsapp`, `socials`, `is_temporarily_closed`, `closed_message`), `delivery_communes`, `offers_pickup`, `pickup_instructions`, `offers_own_delivery`, `own_delivery_fee: { USD, CDF }` |
+| POST / DELETE | `/vendor/profile/logo` · `/profile/banners` · `/profile/banners/{index}` | logo, images de vitrine (5 max) |
+| POST | `/vendor/ai/shop-draft` | `business_name`, `sells`?, `district`?, `current`? → `{ description, slogan, tips }` |
+| GET / POST | `/vendor/products` | liste ; création : `category_id`, `name`, `description`, `price`, `currency`, `stock`, `is_active`, `sale_price`?, `sale_starts_at`?, `sale_ends_at`?, `specs`?, `search_keywords`?, `variants`?, `negotiable`?, `auto_accept_price`?, `low_stock_alert`?, `group_price`/`group_size`/`group_hours`?, `size_class`?, `deposit_percent`? |
+| GET / PUT / DELETE | `/vendor/products/{id}` | |
+| POST / DELETE | `/vendor/products/{id}/images` · `/images/{imageId}` | photos (`images[]`) |
+| POST | `/vendor/ai/product-draft` | `multipart` : `name`?, `notes`?, `category_id`?, `image`? → fiche proposée |
+| GET / POST | `/vendor/products/import/template` · `/products/export` · `/products/import` | Excel (`product_import`) |
+| GET | `/vendor/orders` · `/vendor/orders/{id}` · `/orders/{id}/picking-slip` | commandes payées ou en espèces ; bon de préparation PDF |
+| POST | `/vendor/orders/{id}/accept` · `/prepare` · `/ready` · `/cancel` (`reason`) | étapes |
+| POST | `/vendor/orders/{id}/ship` · `/handover` (`code`) | la boutique part livrer ; remise au client avec son code |
+| POST | `/vendor/orders/{id}/return-received` | colis d'une livraison ratée revenu à la boutique |
+| GET | `/vendor/stats` · `/stats/sales` | statistiques ; courbes de ventes (`from`, `to`, `period`) |
+| GET | `/vendor/reports/sales` | export Excel des ventes |
+| GET / POST | `/vendor/reviews` · `/reviews/{id}/reply` | avis reçus ; réponse publique |
+| GET / POST | `/vendor/offers` · `/offers/{id}/respond` | négociations (`accept`, `refuse`, `counter` + `price`) |
+| GET | `/vendor/group-buys` | achats groupés de la boutique |
+| GET / POST | `/vendor/claims` · `/claims/{id}/respond` | réclamations ; version de la boutique |
+| GET / POST / PATCH / DELETE | `/vendor/promo-codes`, `/promo-codes/{id}` | codes de la boutique (`advertised` : affiché dans « Bons plans ») |
+| GET / POST | `/vendor/wallet` · `/vendor/payouts` | portefeuille ; retrait (`currency`, `amount`, `operator`, `phone`) |
+| GET | `/vendor/subscription` | formule, essai, historique (`subscriptions`) |
+| POST | `/vendor/subscription/plans/{id}/trial` · `/subscribe` | essai gratuit ; paiement (`period`, `currency`, `method` = `wallet`/`mobile_money`) |
+| GET / PATCH | `/vendor/subscription/periods/{id}` · `/subscription/auto-renew` | suivi du paiement ; renouvellement |
+| GET / POST | `/vendor/verification` · `/verification/location` | dossier KYB (`multipart` : `legal_name`, `rccm_number`, `tax_id`, `id_type`, `id_number`, `id_expires_at`?, `id_front`, `id_back`?, `address_proof`, `rccm_doc`?) ; position confirmée sur place (`latitude`, `longitude`, `accuracy`) |
+| GET / POST / PATCH / DELETE | `/vendor/staff`, `/staff/activity`, `/staff/{id}` | employés (`vendor_staff`) |
+
+Portefeuille et retraits : boutique validée, numéro vérifié, conditions acceptées.
 
 ---
 
 ## 9. Livreur (`/driver/...`)
 
-Tout, sauf le profil, exige un livreur validé, un numéro vérifié et des conditions acceptées.
+Tout, sauf profil, zones, niveau, argent et portefeuille, exige un livreur validé, un numéro vérifié et les conditions acceptées.
 
-| Méthode | Route | Corps / paramètres | Réponse |
-|---|---|---|---|
-| GET | `/driver/profile` | | profil livreur |
-| PUT | `/driver/profile` | `vehicle_type`, `license_plate`?, `id_document_type`, `id_document_number`, `guarantor_name`, `guarantor_phone` | |
-| PATCH | `/driver/availability` | `is_available`, `latitude` + `longitude` (obligatoires pour passer disponible) | 409 si livraison en cours au passage hors ligne |
-| POST | `/driver/location` | `latitude`, `longitude` | 204 |
-| GET | `/driver/orders/available` | | courses prêtes dans le rayon, les plus proches d'abord (`pickupDistanceKm`, `driverEarning`) |
-| GET | `/driver/orders/{id}/route` | | `toPickup` et `toClient` : `{ distanceKm, minutes, level, source }` |
-| POST | `/driver/orders/{id}/claim` | | 201 `delivery` ; 409 si déjà prise, trop de livraisons, trop d'espèces, ou grosse commande réservée aux livreurs confirmés |
-| GET | `/driver/deliveries` | `active`, `page` | ses livraisons |
-| GET | `/driver/deliveries/{id}` | | `delivery` |
-| POST | `/driver/deliveries/{id}/pickup` | `code` (code de remise du vendeur) | `delivery` `en_cours` |
-| POST | `/driver/deliveries/{id}/arrived` | | `arrivee` ; prévient le client |
-| POST | `/driver/deliveries/{id}/proof` | `multipart` : `photo` | `hasProofPhoto: true` |
-| POST | `/driver/deliveries/{id}/confirm` | `code` (code de livraison du client) | `confirmee` ; l'argent est réparti |
-| POST | `/driver/deliveries/{id}/release` | | 204 ; seulement avant la récupération |
-| GET | `/driver/stats` | `from`, `to` | livraisons, distance, gains |
-| GET | `/driver/wallet` | | `balances.USD/CDF: { available, pending, cashOwed }` |
-| GET / POST | `/driver/payouts` | comme le vendeur | |
+| Méthode | Route | Corps / réponse |
+|---|---|---|
+| GET / PUT | `/driver/profile` | `vehicle_type`, `license_plate`?, `id_document_type`, `id_document_number`, `guarantor_name`, `guarantor_phone` |
+| GET / PUT | `/driver/work` | communes et horaires de travail (`work_zones`) |
+| GET | `/driver/level` | niveau, note pondérée, prochain niveau (`driver_levels`) |
+| GET | `/driver/money` · `/driver/stats` | caution, espèces à reverser ; statistiques |
+| PATCH | `/driver/availability` | `is_available`, `latitude` + `longitude` |
+| POST | `/driver/location` | `latitude`, `longitude` (30/min) |
+| GET | `/driver/orders/available` | tableau des courses proches : `pickupDistanceKm`, `driverEarning`, `bonus`, `lockedReason`, `sizeClass`, `deliveryGroup` |
+| GET | `/driver/orders/{id}/route` | `toPickup`, `toClient` : `{ distanceKm, minutes, level, source }` |
+| POST | `/driver/orders/{id}/claim` | 201 livraison ; 409 si déjà prise, véhicule inadapté, trop d'espèces, grosse commande |
+| GET | `/driver/deliveries` · `/driver/deliveries/{id}` | ses livraisons |
+| POST | `/driver/deliveries/{id}/pickup` (`code`) · `/arrived` · `/proof` (`photo`) · `/confirm` (`code`, `latitude`?, `longitude`?) | étapes de la course |
+| POST | `/driver/deliveries/{id}/release` · `/fail` (`reason`) | se désister avant la récupération ; livraison impossible |
+| GET / POST | `/driver/wallet` · `/driver/payouts` | portefeuille ; retrait |
 
 ---
 
 ## 10. Administration (`/admin/...`)
 
-| Méthode | Route | Corps / paramètres |
-|---|---|---|
-| GET / PUT | `/admin/settings` | blocs `fees`, `fx`, `payment`, `cash`, `payout`, `driver`, `reviews`, `history`, `routing`, `delivery` (modifier une seule valeur suffit) |
-| GET | `/admin/stats` | `from`, `to` |
-| GET | `/admin/users` | `role`, `status` (`active`/`inactive`), `validation=pending`, `search` |
-| GET | `/admin/users/{id}` | |
-| PATCH | `/admin/users/{id}` | `is_active`?, `is_validated`? (livreur : dossier, caution et numéro vérifié exigés) |
-| GET | `/admin/orders` | `status`, `currency`, `vendor_id`, `client_id`, `search`, `from`, `to` |
-| GET | `/admin/orders/{id}` | |
-| POST | `/admin/orders/{id}/cancel` | `reason` |
-| POST | `/admin/orders/{id}/unassign-driver` | avant la récupération seulement |
-| POST | `/admin/orders/{id}/refund-after-delivery` | `vendor_amount`, `driver_amount`, `platform_amount`, `reason`, `operator`?, `phone`? |
-| GET / POST | `/admin/exchange-rates` | `rate` (FC pour 1 USD), `confirm` (si écart de plus de 10 %) |
-| GET | `/admin/finance` | séquestre, revenus, sommes dues, espèces et cautions des livreurs |
-| GET | `/admin/payouts` | `status`, `type` |
-| POST | `/admin/payouts/{id}/retry` | remboursements échoués |
-| GET | `/admin/payments/review` | paiements à examiner |
-| POST | `/admin/payments/{id}/refund` | |
-| POST | `/admin/drivers/{id}/cash-remittances` | `currency`, `amount`, `note`? |
-| POST | `/admin/drivers/{id}/deposit` · `/deposit/deduct` · `/deposit/return` | `currency`, `amount`, `note`? |
-| GET / POST | `/admin/adjustments` | `user_id`, `currency`, `amount` (négatif = débit), `reason`, `order_id`? |
-| GET | `/admin/ratings` | `ratee_id`, `max_score`, `hidden` |
-| PATCH | `/admin/ratings/{id}` · `/admin/product-reviews/{id}` | `hidden` |
-| GET / POST | `/admin/categories` | `name`, `slug`?, `icon`?, `description`?, `is_active`?, `position`? |
-| PATCH / DELETE | `/admin/categories/{id}` | suppression refusée (409) si la catégorie a des produits |
-| GET | `/admin/products` | `search`, `vendor_id`, `category_id`, `status` (`blocked`/`active`/`inactive`) |
-| POST | `/admin/products/{id}/block` · `/unblock` | `reason` (pour bloquer) |
-| DELETE | `/admin/products/{id}` | |
-| POST | `/admin/legal` | `type`, `content` : publie une nouvelle version |
+Admin avec double authentification. Si les rôles de l'équipe sont activés, chaque bloc exige une permission (le Super Admin a tout).
+
+| Permission | Routes |
+|---|---|
+| `settings.manage` | GET/PUT `/admin/settings` (blocs `fees`, `fx`, `payment`, `cash`, `delivery`, `payout`, `driver`, `reviews`, `history`, `routing`, `otp`, `features`, `claims`, `notifications`, `company`, `ai`, `referral`, `offers`, `group_buy`, `loyalty`, `delivery_pass`, `driver_levels`, `surge`, `promo_popup`, `deposit`) ; `/admin/system/health` ; POST `/admin/legal` (`type`, `content` en HTML) ; `/admin/ai/status` ; GET/PUT `/admin/subscription-plans` |
+| `settings.manage` ou `orders.manage` | GET `/admin/surge` ; POST `/admin/surge/rain` (`hours`, 0 = arrêter) |
+| `users.view` / `users.manage` | `/admin/users`, `/admin/users/{id}`, `/users/{id}/id-document`, PATCH `/users/{id}` (`is_active`, `is_validated`) ; `/admin/verifications`, `/verifications/{id}` + `approve`, `reject` (`reason`), `location` ; `/admin/kyb/files/{user}/{key}` (lien signé 10 min) |
+| `stats.view` | GET `/admin/stats` (`days` = 7, 14, 30, 90 ; `from`, `to`) |
+| `orders.view` / `orders.manage` | `/admin/orders`, `/admin/orders/{id}` ; `cancel`, `unassign-driver`, `return-received`, `declare-lost` ; `/admin/alerts` + `acknowledge`, `resolve` |
+| `fx.manage` | `/admin/exchange-rates` (POST `rate`, `confirm`), `/exchange-rates/refresh` |
+| `finance.view` / `finance.manage` | `/admin/finance`, `/payouts` (+ `retry`), `/payments/review`, `/payments/{id}/refund`, `/drivers/{id}/money`, `/drivers/{id}/cash-remittances`, `/deposit`, `/deposit/deduct`, `/deposit/return`, `/adjustments`, `/orders/{id}/refund-after-delivery` ; `/admin/subscriptions`, POST `/subscriptions/grant` |
+| `reviews.manage` | `/admin/ratings`, PATCH `/ratings/{id}`, `/product-reviews/{id}` (`hidden`) |
+| `catalog.manage` | `/admin/categories` (+ attributs), `/admin/products` (+ `block`, `unblock`, `ai-clear`, DELETE) |
+| `messages.manage` | `/admin/chat/reported`, `/chat/conversations/{id}/resolve`, `/admin/contact-messages` |
+| `claims.manage` | `/admin/claims`, `/claims/{id}/resolve` |
+| `promo.manage` | `/admin/promo-codes` (codes AStore, remise payée par AStore) |
+| `audit.view` · `team.manage` | `/admin/audit` · `/admin/team` (équipe admin et permissions) |
 
 ---
 
@@ -432,20 +415,48 @@ Tout, sauf le profil, exige un livreur validé, un numéro vérifié et des cond
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| POST | `/webhooks/payments` | Résultat d'un paiement envoyé par le fournisseur. Signature `X-Signature` (HMAC SHA-256 du corps avec `PAYMENT_WEBHOOK_SECRET`). Corps : `reference` (id du paiement), `status` (`succeeded`/`failed`), `amount`, `currency` |
-| GET / POST | `/webhooks/whatsapp` | Vérification de l'adresse par Meta, puis statuts des messages. Signature `X-Hub-Signature-256` |
-| POST | `/dev/payments/{id}/simulate` | **Local uniquement** : simule l'opérateur. `outcome` (`succeeded`/`failed`), `amount`? |
+| POST | `/webhooks/pawapay/{deposits\|payouts\|refunds}` | Rappels de pawaPay. Le statut est **toujours revérifié** chez pawaPay ; adresses IP filtrées (`PAWAPAY_CALLBACK_IPS`) |
+| POST | `/webhooks/payments` | Ancien fournisseur générique (signature `X-Signature`, HMAC SHA-256 avec `PAYMENT_WEBHOOK_SECRET`) |
+| GET / POST | `/webhooks/whatsapp` | Vérification Meta, puis statuts des messages (`X-Hub-Signature-256`) |
+| POST | `/dev/payments/{id}/simulate` | **Local uniquement** : simule l'opérateur (`outcome` = `succeeded`/`failed`) |
+
+Références de paiement pawaPay : `CHK-` (panier), `SUB-` (abonnement boutique), `PASS-` (abonnement livraison).
 
 ---
 
-## 12. Tâches automatiques
+## 12. Temps réel (Laravel Reverb)
 
-À faire tourner en local avec `php artisan schedule:work`, et sur le serveur avec une tâche lancée chaque minute (`php artisan schedule:run`).
+Canaux privés (autorisation : `POST /api/broadcasting/auth` avec le token, appelé par le site via `/bff/broadcasting/auth`) :
+
+| Canal | Événements |
+|---|---|
+| `users.{id}` | nouvelle notification, message de discussion |
+| `orders.{id}` | `OrderUpdated` (statut), `DriverMoved` (position du livreur, heure d'arrivée) |
+| `drivers` (livreurs validés) | `OrderReadyForDrivers` (nouvelle course prête), `OrderTaken` (course prise par un autre) |
+
+Sans temps réel (Reverb arrêté ou injoignable), le site rafraîchit régulièrement : paiement 3 s, suivi 10 s,
+commande vendeur 15 s, cloche 30 s, courses disponibles 15 s.
+
+---
+
+## 13. Tâches automatiques
+
+En local : `php artisan schedule:work`. Sur le serveur : `php artisan schedule:run` chaque minute (cron).
 
 | Commande | Fréquence | Rôle |
 |---|---|---|
 | `payments:expire` | chaque minute | annule les paniers non payés à temps |
-| `payouts:process` | chaque minute | envoie remboursements et retraits |
+| `payouts:process` | chaque minute | envoie retraits et remboursements |
 | `whatsapp:send` | chaque minute | envoie ou relance les messages WhatsApp |
-| `astore:prune` | chaque jour à 3 h 10 | efface l'historique et les photos de preuve anciens |
-| `routing:check --from=lat,lng --to=lat,lng` | à la main | test terrain du trafic |
+| `payments:reconcile` | 5 min | va chercher les résultats de paiement perdus |
+| `group-buys:expire` | 5 min | achats groupés incomplets : remboursement |
+| `deliveries:release-groups` | 5 min | livraison groupée bloquée par une boutique lente |
+| `offers:expire` | 15 min | prix négociés non commandés à temps |
+| `subscriptions:renew` | chaque heure | abonnements des boutiques : rappels, renouvellement, retour au Gratuit |
+| `delivery-passes:expire` | chaque heure | abonnements livraison des clients |
+| `pickups:expire` | chaque heure | retraits non récupérés (72 h ; 14 jours pour un acompte) : annulation, remboursement |
+| `fx:refresh` | toutes les 6 h | taux de change automatique (si activé) + alerte si périmé |
+| `reports:vendor-sales` | chaque jour 7 h | résumé des ventes aux boutiques (le lundi) |
+| `kyb:expiry` | chaque jour 7 h 40 | pièces d'identité des boutiques vérifiées bientôt / déjà expirées |
+| `backup:run` | chaque nuit 2 h 30 (+ fichiers le dimanche) | sauvegardes |
+| `astore:prune` | chaque jour 3 h 10 | efface l'historique et les photos anciens |

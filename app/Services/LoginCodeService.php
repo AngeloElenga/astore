@@ -11,7 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 class LoginCodeService
 {
-    private const TTL_MINUTES  = 10;
+    private const TTL_MINUTES = 10;
+
     private const MAX_ATTEMPTS = 5;
 
     public function __construct(private CodeSender $codes) {}
@@ -19,7 +20,7 @@ class LoginCodeService
     /** Envoie un code de connexion. Ne révèle jamais si le numéro a un compte. */
     public function send(string $rawPhone, ?string $channel = null): void
     {
-        $phone  = Phone::normalize($rawPhone);
+        $phone = Phone::normalize($rawPhone);
         $limits = [["login:wait:{$phone}", 1, 60], ["login:hour:{$phone}", 5, 3600]];
 
         foreach ($limits as [$key, $max]) {
@@ -50,7 +51,7 @@ class LoginCodeService
     /** Vérifie le code (utilisable une seule fois) et retourne l'utilisateur. */
     public function attempt(string $rawPhone, string $code): User
     {
-        $user   = $this->findUser(Phone::normalize($rawPhone));
+        $user = $this->findUser(Phone::normalize($rawPhone));
         $record = $user ? LoginCode::where('user_id', $user->id)->first() : null;
 
         $invalid = fn () => ValidationException::withMessages(['code' => ['Code incorrect ou expiré.']]);

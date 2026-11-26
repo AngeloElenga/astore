@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\Currency;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Checkout;
 use App\Models\PromoCode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,22 +35,23 @@ class PromoCodeController extends Controller
         $request->merge(['code' => Str::upper(trim((string) $request->input('code')))]);
 
         $data = $request->validate([
-            'code'                => ['required', 'regex:/^[A-Z0-9-]{4,20}$/', 'unique:promo_codes,code'],
-            'type'                => ['required', Rule::in(['percent', 'fixed'])],
-            'value'               => ['required', 'numeric', 'min:0.01', $request->input('type') === 'percent' ? 'max:90' : 'max:100000000'],
-            'currency'            => ['required', Rule::enum(Currency::class)],
-            'min_subtotal'        => ['nullable', 'numeric', 'min:0'],
-            'max_discount'        => ['nullable', 'numeric', 'min:0.01'],
-            'starts_at'           => ['nullable', 'date'],
-            'ends_at'             => ['nullable', 'date', 'after:now', 'after_or_equal:starts_at'],
-            'max_uses'            => ['nullable', 'integer', 'min:1'],
+            'code' => ['required', 'regex:/^[A-Z0-9-]{4,20}$/', 'unique:promo_codes,code'],
+            'type' => ['required', Rule::in(['percent', 'fixed'])],
+            'value' => ['required', 'numeric', 'min:0.01', $request->input('type') === 'percent' ? 'max:90' : 'max:100000000'],
+            'currency' => ['required', Rule::enum(Currency::class)],
+            'min_subtotal' => ['nullable', 'numeric', 'min:0'],
+            'max_discount' => ['nullable', 'numeric', 'min:0.01'],
+            'starts_at' => ['nullable', 'date'],
+            'ends_at' => ['nullable', 'date', 'after:now', 'after_or_equal:starts_at'],
+            'max_uses' => ['nullable', 'integer', 'min:1'],
             'max_uses_per_client' => ['nullable', 'integer', 'min:1', 'max:100'],
-            'first_order_only'    => ['boolean'],
+            'first_order_only' => ['boolean'],
+            'advertised' => ['boolean'],
         ], ['code.regex' => 'Le code doit faire de 4 à 20 caractères : lettres, chiffres ou tirets.']);
 
         $promo = PromoCode::create($data + [
-            'vendor_id'           => $user->isAdmin() ? null : $user->id,
-            'created_by'          => $user->id,
+            'vendor_id' => $user->isAdmin() ? null : $user->id,
+            'created_by' => $user->id,
             'max_uses_per_client' => $data['max_uses_per_client'] ?? 1,
         ]);
 
@@ -64,11 +66,13 @@ class PromoCodeController extends Controller
 
         $data = $request->validate([
             'is_active' => ['sometimes', 'boolean'],
-            'ends_at'   => ['sometimes', 'nullable', 'date'],
-            'max_uses'  => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'ends_at' => ['sometimes', 'nullable', 'date'],
+            'max_uses' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'advertised' => ['sometimes', 'boolean'],
         ]);
 
         $promoCode->update($data);
+        \Illuminate\Support\Facades\Cache::forget('promotions.featured');
 
         return response()->json($this->format($promoCode->loadCount('orders as uses_count')));
     }
@@ -79,7 +83,7 @@ class PromoCodeController extends Controller
         $user = $request->user();
         abort_unless($user->isAdmin() || (int) $promoCode->vendor_id === (int) $user->id, 404);
 
-        $used = $promoCode->orders()->exists() || \App\Models\Checkout::where('promo_code_id', $promoCode->id)->exists();
+        $used = $promoCode->orders()->exists() || Checkout::where('promo_code_id', $promoCode->id)->exists();
 
         $used ? $promoCode->delete() : $promoCode->forceDelete();
 
@@ -89,22 +93,23 @@ class PromoCodeController extends Controller
     private function format(PromoCode $p): array
     {
         return [
-            'id'               => $p->id,
-            'code'             => $p->code,
-            'type'             => $p->type,
-            'value'            => (float) $p->value,
-            'currency'         => $p->currency->value,
-            'minSubtotal'      => $p->min_subtotal !== null ? (float) $p->min_subtotal : null,
-            'maxDiscount'      => $p->max_discount !== null ? (float) $p->max_discount : null,
-            'startsAt'         => $p->starts_at?->toIso8601String(),
-            'endsAt'           => $p->ends_at?->toIso8601String(),
-            'maxUses'          => $p->max_uses,
+            'id' => $p->id,
+            'code' => $p->code,
+            'type' => $p->type,
+            'value' => (float) $p->value,
+            'currency' => $p->currency->value,
+            'minSubtotal' => $p->min_subtotal !== null ? (float) $p->min_subtotal : null,
+            'maxDiscount' => $p->max_discount !== null ? (float) $p->max_discount : null,
+            'startsAt' => $p->starts_at?->toIso8601String(),
+            'endsAt' => $p->ends_at?->toIso8601String(),
+            'maxUses' => $p->max_uses,
             'maxUsesPerClient' => $p->max_uses_per_client,
-            'firstOrderOnly'   => $p->first_order_only,
-            'isActive'         => $p->is_active,
-            'uses'             => (int) ($p->uses_count ?? 0),
-            'vendor'           => $p->vendor ? ['id' => $p->vendor->id, 'name' => $p->vendor->vendorProfile?->business_name ?? $p->vendor->name] : null,
-            'createdAt'        => $p->created_at->toIso8601String(),
+            'firstOrderOnly' => $p->first_order_only,
+            'isActive' => $p->is_active,
+            'advertised' => (bool) $p->advertised,
+            'uses' => (int) ($p->uses_count ?? 0),
+            'vendor' => $p->vendor ? ['id' => $p->vendor->id, 'name' => $p->vendor->vendorProfile?->business_name ?? $p->vendor->name] : null,
+            'createdAt' => $p->created_at->toIso8601String(),
         ];
     }
 }

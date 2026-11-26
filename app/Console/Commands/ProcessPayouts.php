@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Services\PayoutService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use App\Services\PayoutService;
 
 #[Signature('payouts:process')]
 #[Description('Command description')]
@@ -20,7 +20,7 @@ class ProcessPayouts extends Command
 
     public function handle(PayoutService $payouts): int
     {
-        $this->info($payouts->processPending() . ' versement(s) traité(s).');
+        $this->info($payouts->processPending().' versement(s) traité(s).');
 
         return self::SUCCESS;
     }

@@ -20,10 +20,10 @@ class PaymentWebhookController extends Controller
 
         $data = $request->validate([
             'reference' => ['required', 'uuid'],                  // l'identifiant de NOTRE paiement
-            'status'    => ['required', 'in:succeeded,failed'],
-            'amount'    => ['nullable', 'numeric'],
-            'currency'  => ['nullable', 'string', 'size:3'],
-            'reason'    => ['nullable', 'string', 'max:100'],
+            'status' => ['required', 'in:succeeded,failed'],
+            'amount' => ['nullable', 'numeric'],
+            'currency' => ['nullable', 'string', 'size:3'],
+            'reason' => ['nullable', 'string', 'max:100'],
         ]);
 
         $payment = $payments->applyResult(

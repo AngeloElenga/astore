@@ -34,7 +34,7 @@ return new class extends Migration
         Schema::table('orders', fn (Blueprint $table) => $table->dropColumn('pickup_code'));
         Schema::table('driver_profiles', fn (Blueprint $table) => $table->dropColumn([
             'id_document_type', 'id_document_number', 'id_document_photo', 'guarantor_name', 'guarantor_phone',
-            'mobile_money_number', 'mobile_money_provider'
+            'mobile_money_number', 'mobile_money_provider',
         ]));
     }
 };

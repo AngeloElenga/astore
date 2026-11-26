@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Api\Driver;
 
+use App\Enums\OrderStatus;
+use App\Events\DriverMoved;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Driver\UpdateAvailabilityRequest;
 use App\Http\Requests\Driver\UpdateLocationRequest;
 use App\Http\Resources\DriverProfileResource;
 use App\Models\Delivery;
+use App\Models\Order;
 use App\Services\DeliveryService;
+use App\Support\Realtime;
 
 class AvailabilityController extends Controller
 {
@@ -26,8 +30,8 @@ class AvailabilityController extends Controller
 
         if ($request->filled('latitude')) {
             $profile->forceFill([
-                'current_latitude'    => $request->input('latitude'),
-                'current_longitude'   => $request->input('longitude'),
+                'current_latitude' => $request->input('latitude'),
+                'current_longitude' => $request->input('longitude'),
                 'location_updated_at' => now(),
             ]);
         }
@@ -40,19 +44,19 @@ class AvailabilityController extends Controller
     public function updateLocation(UpdateLocationRequest $request, DeliveryService $deliveries)
     {
         $request->user()->driverProfile->forceFill([
-            'current_latitude'    => $request->input('latitude'),
-            'current_longitude'   => $request->input('longitude'),
+            'current_latitude' => $request->input('latitude'),
+            'current_longitude' => $request->input('longitude'),
             'location_updated_at' => now(),
         ])->save();
 
         $deliveries->refreshEtas($request->user(), (float) $request->input('latitude'), (float) $request->input('longitude'));
 
         // Temps réel : le client et le vendeur voient le livreur avancer (vers la boutique, puis vers le client)
-        \App\Models\Order::query()
+        Order::query()
             ->where('driver_id', $request->user()->id)
-            ->whereIn('status', [\App\Enums\OrderStatus::Prete->value, \App\Enums\OrderStatus::EnLivraison->value])
+            ->whereIn('status', [OrderStatus::Prete->value, OrderStatus::EnLivraison->value])
             ->get(['id', 'estimated_delivery_at'])
-            ->each(fn ($order) => \App\Support\Realtime::send(new \App\Events\DriverMoved(
+            ->each(fn ($order) => Realtime::send(new DriverMoved(
                 $order->id,
                 (float) $request->input('latitude'),
                 (float) $request->input('longitude'),

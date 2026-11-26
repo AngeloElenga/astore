@@ -2,11 +2,10 @@
 
 namespace App\Payments;
 
+use App\Enums\MobileOperator;
 use App\Models\Payment;
 use App\Models\Payout;
 use Illuminate\Support\Str;
-use App\Payments\PaymentGateway;
-
 
 /** Passerelle de test : aucun argent réel, aucun appel externe. */
 class FakeGateway implements PaymentGateway
@@ -23,7 +22,7 @@ class FakeGateway implements PaymentGateway
             return ['reference' => null, 'status' => 'failed', 'reason' => 'refused_by_operator'];
         }
 
-        return ['reference' => 'FAKE-' . strtoupper(Str::random(12)), 'status' => 'pending', 'reason' => null];
+        return ['reference' => 'FAKE-'.strtoupper(Str::random(12)), 'status' => 'pending', 'reason' => null];
     }
 
     public function payout(Payout $payout): array
@@ -32,7 +31,7 @@ class FakeGateway implements PaymentGateway
             return ['reference' => null, 'status' => 'failed', 'reason' => 'refused_by_operator'];
         }
 
-        return ['reference' => 'FAKE-PO-' . strtoupper(Str::random(10)), 'status' => 'succeeded', 'reason' => null];
+        return ['reference' => 'FAKE-PO-'.strtoupper(Str::random(10)), 'status' => 'succeeded', 'reason' => null];
     }
 
     public function checkPayment(Payment $payment): ?array
@@ -47,6 +46,6 @@ class FakeGateway implements PaymentGateway
 
     public function operators(): array
     {
-        return array_map(fn ($o) => $o->value, \App\Enums\MobileOperator::cases());
+        return array_map(fn ($o) => $o->value, MobileOperator::cases());
     }
 }

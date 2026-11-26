@@ -6,8 +6,10 @@ use App\Enums\PaymentStatus;
 use App\Enums\PayoutStatus;
 use App\Models\Payment;
 use App\Models\Payout;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Sentry\Laravel\Integration;
 
 /**
  * Contrôle de l'état de la plateforme avant et après la mise en ligne.
@@ -26,7 +28,7 @@ class SystemHealth
         };
 
         // --- Application
-        $add('Application', 'env', 'Mode production', $prod ? 'ok' : 'warn', 'APP_ENV=' . app()->environment());
+        $add('Application', 'env', 'Mode production', $prod ? 'ok' : 'warn', 'APP_ENV='.app()->environment());
         $add('Application', 'debug', 'Mode débogage coupé', config('app.debug') ? ($prod ? 'fail' : 'warn') : 'ok',
             config('app.debug') ? 'APP_DEBUG=true affiche le code et les secrets en cas d’erreur' : 'APP_DEBUG=false');
         $add('Application', 'key', 'Clé de chiffrement', config('app.key') ? 'ok' : 'fail', config('app.key') ? 'Présente' : 'Lancez php artisan key:generate');
@@ -74,7 +76,7 @@ class SystemHealth
         // --- Fonctionnement
         $beat = cache('scheduler:heartbeat');
         $add('Fonctionnement', 'scheduler', 'Tâches automatiques', $beat ? 'ok' : 'fail',
-            $beat ? 'Dernier passage : ' . $beat : 'Le planificateur ne tourne pas (paiements expirés, retraits, sauvegardes…)');
+            $beat ? 'Dernier passage : '.$beat : 'Le planificateur ne tourne pas (paiements expirés, retraits, sauvegardes…)');
         $queue = (string) config('queue.default');
         if ($queue === 'database') {
             $waiting = DB::table('jobs')->where('created_at', '<=', now()->subMinutes(10)->getTimestamp())->count();
@@ -90,14 +92,14 @@ class SystemHealth
 
         // --- Sauvegardes et suivi
         $last = cache('backup:last_success');
-        $fresh = $last && now()->diffInHours(\Carbon\Carbon::parse($last)) < 30;
-        $add('Sécurité', 'backup', 'Sauvegarde récente', $fresh ? 'ok' : ($prod ? 'fail' : 'warn'), $last ? 'Dernière : ' . $last : 'Aucune : php artisan backup:run');
+        $fresh = $last && now()->diffInHours(Carbon::parse($last)) < 30;
+        $add('Sécurité', 'backup', 'Sauvegarde récente', $fresh ? 'ok' : ($prod ? 'fail' : 'warn'), $last ? 'Dernière : '.$last : 'Aucune : php artisan backup:run');
         $add('Sécurité', 'backup_offsite', 'Copie hors du serveur', config('astore.backup.disk') ? 'ok' : 'warn', config('astore.backup.disk') ?: 'BACKUP_DISK vide : la sauvegarde reste sur le même disque');
         $add('Sécurité', 'admin_2fa', 'Double vérification admin', config('astore.security.admin_2fa_required') ? 'ok' : ($prod ? 'fail' : 'warn'), config('astore.security.admin_2fa_required') ? 'Obligatoire' : 'Désactivée');
-        $sentry = class_exists(\Sentry\Laravel\Integration::class) && config('sentry.dsn');
+        $sentry = class_exists(Integration::class) && config('sentry.dsn');
         $add('Sécurité', 'sentry', 'Suivi des erreurs (Sentry)', $sentry ? 'ok' : 'warn', $sentry ? 'Actif' : 'Non installé : erreurs seulement dans storage/logs');
         $logSize = File::exists($log = storage_path('logs/laravel.log')) ? File::size($log) : 0;
-        $add('Sécurité', 'log_size', 'Taille du journal', $logSize > 200 * 1024 * 1024 ? 'warn' : 'ok', round($logSize / 1048576, 1) . ' Mo' . ($logSize > 200 * 1024 * 1024 ? ' : passez LOG_STACK=daily' : ''));
+        $add('Sécurité', 'log_size', 'Taille du journal', $logSize > 200 * 1024 * 1024 ? 'warn' : 'ok', round($logSize / 1048576, 1).' Mo'.($logSize > 200 * 1024 * 1024 ? ' : passez LOG_STACK=daily' : ''));
 
         return $c;
     }
@@ -105,7 +107,7 @@ class SystemHealth
     public function summary(array $checks): array
     {
         return [
-            'ok'   => count(array_filter($checks, fn ($c) => $c['status'] === 'ok')),
+            'ok' => count(array_filter($checks, fn ($c) => $c['status'] === 'ok')),
             'warn' => count(array_filter($checks, fn ($c) => $c['status'] === 'warn')),
             'fail' => count(array_filter($checks, fn ($c) => $c['status'] === 'fail')),
         ];

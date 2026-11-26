@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\DeliveryStatus;
 use App\Enums\LedgerAccount;
 use App\Enums\OrderPaymentStatus;
-use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\PayoutStatus;
 use App\Enums\PayoutType;
@@ -26,10 +25,10 @@ use Illuminate\Support\Facades\DB;
 class FailedDeliveryService
 {
     public const REASONS = [
-        'client_absent'  => ['label' => 'Client absent ou injoignable', 'client_fault' => true],
-        'refused'        => ['label' => 'Colis refusé par le client', 'client_fault' => true],
-        'wrong_address'  => ['label' => 'Adresse introuvable ou fausse', 'client_fault' => true],
-        'other'          => ['label' => 'Autre raison', 'client_fault' => false],
+        'client_absent' => ['label' => 'Client absent ou injoignable', 'client_fault' => true],
+        'refused' => ['label' => 'Colis refusé par le client', 'client_fault' => true],
+        'wrong_address' => ['label' => 'Adresse introuvable ou fausse', 'client_fault' => true],
+        'other' => ['label' => 'Autre raison', 'client_fault' => false],
     ];
 
     public function __construct(
@@ -61,19 +60,19 @@ class FailedDeliveryService
             }
 
             $delivery->update([
-                'status'         => DeliveryStatus::Retour,
+                'status' => DeliveryStatus::Retour,
                 'failure_reason' => $reason,
-                'failure_note'   => $note,
-                'failed_at'      => now(),
+                'failure_note' => $note,
+                'failed_at' => now(),
             ]);
 
             $label = self::REASONS[$reason]['label'];
-            $data  = ['orderId' => $order->id, 'orderNumber' => $order->order_number];
+            $data = ['orderId' => $order->id, 'orderNumber' => $order->order_number];
             $clientFault = self::REASONS[$reason]['client_fault'];
 
             $this->notifier->notify($order->client, 'delivery.failed', "Livraison de {$order->order_number} impossible",
-                "{$label}." . ($note ? " « {$note} »." : '') . ' Le colis retourne à la boutique et la commande sera annulée. '
-                    . ($clientFault && $order->payment_status === OrderPaymentStatus::Paid ? 'Vous serez remboursé, sauf les frais de livraison (la course a été faite).' : 'Vous serez remboursé si vous aviez payé.'),
+                "{$label}.".($note ? " « {$note} »." : '').' Le colis retourne à la boutique et la commande sera annulée. '
+                    .($clientFault && $order->payment_status === OrderPaymentStatus::Paid ? 'Vous serez remboursé, sauf les frais de livraison (la course a été faite).' : 'Vous serez remboursé si vous aviez payé.'),
                 $data);
             $this->notifier->notify($order->vendor, 'delivery.failed', "Le colis {$order->order_number} vous revient",
                 "{$label}. {$driver->name} vous rapporte le colis : confirmez sa réception dans la commande pour remettre le stock.", $data);
@@ -93,18 +92,18 @@ class FailedDeliveryService
             return;
         }
 
-        $reason      = $delivery->failure_reason;
+        $reason = $delivery->failure_reason;
         $clientFault = self::REASONS[$reason]['client_fault'] ?? false;
-        $pay         = $order->payment_currency ?? $order->currency;
-        $convert     = fn (int $cents) => $this->fx->roundFor($this->fx->convertCents($cents, $order->currency, $pay, (float) ($order->fx_rate ?? 0)), $pay);
+        $pay = $order->payment_currency ?? $order->currency;
+        $convert = fn (int $cents) => $this->fx->roundFor($this->fx->convertCents($cents, $order->currency, $pay, (float) ($order->fx_rate ?? 0)), $pay);
 
-        $fee         = $convert($this->cents($order->delivery_fee));
+        $fee = $convert($this->cents($order->delivery_fee));
         $driverShare = max(0, $fee - min($convert($this->cents($order->delivery_commission_amount)), $fee));
-        $payDriver   = $clientFault && (bool) $this->settings->all()['delivery']['failed_driver_paid'] && $order->driver_id;
+        $payDriver = $clientFault && (bool) $this->settings->all()['delivery']['failed_driver_paid'] && $order->driver_id;
 
         if ($order->payment_status === OrderPaymentStatus::Paid && $order->charge_amount !== null) {
             $charge = $this->cents($order->charge_amount);
-            $kept   = $clientFault ? min($fee, $charge) : 0;   // faute du client : la livraison n'est pas remboursée
+            $kept = $clientFault ? min($fee, $charge) : 0;   // faute du client : la livraison n'est pas remboursée
 
             $this->ledger->add(LedgerAccount::Escrow, null, $pay, -$charge, 'order_refund', $order);
             if ($kept > 0) {
@@ -152,7 +151,7 @@ class FailedDeliveryService
         if ($order->driver) {
             $this->notifier->notify($order->driver, 'delivery.lost', "Colis {$order->order_number} déclaré perdu",
                 "L'équipe AStore a déclaré ce colis perdu ou abîmé : {$reason}"
-                    . ($depositDeductionCents > 0 ? ' Une retenue a été faite sur votre caution.' : ''), $data);
+                    .($depositDeductionCents > 0 ? ' Une retenue a été faite sur votre caution.' : ''), $data);
         }
     }
 
@@ -168,14 +167,14 @@ class FailedDeliveryService
         }
 
         Payout::create([
-            'user_id'  => $order->client_id,
-            'type'     => PayoutType::Refund,
+            'user_id' => $order->client_id,
+            'type' => PayoutType::Refund,
             'order_id' => $order->id,
             'operator' => $payment->operator,
-            'phone'    => $payment->phone,
+            'phone' => $payment->phone,
             'currency' => $order->payment_currency,
-            'amount'   => $cents / 100,
-            'status'   => PayoutStatus::Pending,
+            'amount' => $cents / 100,
+            'status' => PayoutStatus::Pending,
         ]);
     }
 

@@ -16,6 +16,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('position')->default(0);
         });
     }
+
     public function down(): void
     {
         Schema::table('categories', fn (Blueprint $table) => $table->dropColumn(['is_active', 'position']));

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
-use App\Models\SocialAccount;
 use App\Services\EmailVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,11 +29,11 @@ class EmailVerificationController extends Controller
     /** Changer d'adresse : elle redevient non vérifiée, un code part tout de suite. */
     public function update(Request $request, EmailVerificationService $emails)
     {
-        $user        = $request->user();
+        $user = $request->user();
         $hasPassword = $user->hasOwnPassword();
 
         $data = $request->validate([
-            'email'            => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'current_password' => [Rule::requiredIf($hasPassword), 'nullable', 'current_password:sanctum'],
         ]);
 

@@ -11,13 +11,13 @@ class AuditController extends Controller
     public function index(Request $request)
     {
         $data = $request->validate([
-            'user_id'      => ['nullable', 'integer'],
-            'area'         => ['nullable', 'in:admin,vendor'],
-            'search'       => ['nullable', 'string', 'max:100'],
+            'user_id' => ['nullable', 'integer'],
+            'area' => ['nullable', 'in:admin,vendor'],
+            'search' => ['nullable', 'string', 'max:100'],
             'subject_type' => ['nullable', 'string', 'max:60'],
-            'subject_id'   => ['nullable', 'integer'],
-            'from'         => ['nullable', 'date'],
-            'to'           => ['nullable', 'date'],
+            'subject_id' => ['nullable', 'integer'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
         ]);
 
         $page = AuditLog::with('user')
@@ -26,10 +26,10 @@ class AuditController extends Controller
             ->when($data['subject_type'] ?? null, fn ($q, $v) => $q->where('subject_type', $v))
             ->when($data['subject_id'] ?? null, fn ($q, $v) => $q->where('subject_id', $v))
             ->when($data['search'] ?? null, fn ($q, $s) => $q->where(fn ($w) => $w
-                ->where('label', 'like', '%' . addcslashes($s, '%_\\') . '%')
-                ->orWhere('action', 'like', '%' . addcslashes($s, '%_\\') . '%')))
+                ->where('label', 'like', '%'.addcslashes($s, '%_\\').'%')
+                ->orWhere('action', 'like', '%'.addcslashes($s, '%_\\').'%')))
             ->when($data['from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', $v))
-            ->when($data['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<=', $v . ' 23:59:59'))
+            ->when($data['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<=', $v.' 23:59:59'))
             ->latest('id')
             ->paginate(30);
 

@@ -38,9 +38,9 @@ class FavoriteController extends Controller
         abort_unless(Product::purchasable()->whereKey($product->id)->exists(), 404);
 
         $favorites = DB::table('favorites')->where('user_id', $request->user()->id);
-        $already   = (clone $favorites)->where('product_id', $product->id)->exists();
+        $already = (clone $favorites)->where('product_id', $product->id)->exists();
 
-        abort_if(! $already && $favorites->count() >= self::MAX, 422, 'Vous avez atteint le maximum de ' . self::MAX . ' favoris.');
+        abort_if(! $already && $favorites->count() >= self::MAX, 422, 'Vous avez atteint le maximum de '.self::MAX.' favoris.');
 
         $request->user()->favorites()->syncWithoutDetaching([$product->id]);
 

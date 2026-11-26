@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Client;
 
+use App\Support\Communes;
 use Illuminate\Foundation\Http\FormRequest;
 
 class AddressRequest extends FormRequest
@@ -20,15 +21,16 @@ class AddressRequest extends FormRequest
         $presence = $this->isMethod('POST') ? 'required' : 'sometimes';
 
         return [
-            'label'       => [$presence, 'string', 'max:50'],
-            'street'      => [$presence, 'string', 'max:255'],
-            'district'    => ['nullable', 'string', 'max:100'],
-            'city'        => [$presence, 'string', 'max:100'],
+            'label' => [$presence, 'string', 'max:50'],
+            'street' => [$presence, 'string', 'max:255'],
+            'district' => ['nullable', 'string', 'max:100'],
+            'commune' => ['nullable', Communes::rule()],
+            'city' => [$presence, 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:20'],
-            'country'     => ['sometimes', 'string', 'max:100'],
-            'latitude'    => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
-            'longitude'   => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
-            'is_default'  => ['sometimes', 'boolean'],
+            'country' => ['sometimes', 'string', 'max:100'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'is_default' => ['sometimes', 'boolean'],
         ];
     }
 }

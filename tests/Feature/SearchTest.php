@@ -3,20 +3,21 @@
 namespace Tests\Feature;
 
 use App\Enums\Currency;
+use App\Models\Category;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\BuildsScenarios;
 use Tests\TestCase;
 
 class SearchTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_recherche_par_mots_et_filtres_de_prix(): void
     {
         $vendor = $this->makeVendor();
-        $riz    = $this->makeProduct($vendor, 35);
-        $huile  = $this->makeProduct($vendor, 25000, Currency::Cdf);
-        $jus    = $this->makeProduct($vendor, 4);
+        $riz = $this->makeProduct($vendor, 35);
+        $huile = $this->makeProduct($vendor, 25000, Currency::Cdf);
+        $jus = $this->makeProduct($vendor, 4);
 
         $riz->update(['name' => 'Sac de riz 25 kg']);
         $huile->update(['name' => 'Huile de palme']);
@@ -40,7 +41,7 @@ class SearchTest extends TestCase
     public function test_pres_de_moi_trie_par_distance_et_limite_le_rayon(): void
     {
         $near = $this->makeVendor();                // Gombe
-        $far  = $this->makeVendor();
+        $far = $this->makeVendor();
         $far->vendorProfile->forceFill(['latitude' => -4.45, 'longitude' => 15.25])->save();   // environ 15 km
         $this->assertEqualsWithDelta(-4.45, (float) $far->vendorProfile->fresh()->latitude, 0.0001);
 
@@ -59,9 +60,9 @@ class SearchTest extends TestCase
 
     public function test_filtre_par_categorie_avec_numero_ou_slug(): void
     {
-        $vendor   = $this->makeVendor();
-        $category = \App\Models\Category::create(['name' => 'Boissons', 'slug' => 'boissons']);
-        $drink    = $this->makeProduct($vendor);
+        $vendor = $this->makeVendor();
+        $category = Category::create(['name' => 'Boissons', 'slug' => 'boissons']);
+        $drink = $this->makeProduct($vendor);
         $drink->update(['category_id' => $category->id]);
         $this->makeProduct($vendor);   // autre catégorie
 
@@ -70,4 +71,3 @@ class SearchTest extends TestCase
         $this->getJson('/api/categories/boissons')->assertOk()->assertJsonPath('id', $category->id);
     }
 }
-

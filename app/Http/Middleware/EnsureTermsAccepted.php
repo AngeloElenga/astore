@@ -15,7 +15,7 @@ class EnsureTermsAccepted
     {
         if ($request->user() && ($pending = $this->legal->pending($request->user()))) {
             return response()->json([
-                'code'    => 'terms_not_accepted',
+                'code' => 'terms_not_accepted',
                 'message' => "Acceptez les nouvelles conditions d'utilisation pour continuer.",
                 'pending' => $pending,
             ], 403);

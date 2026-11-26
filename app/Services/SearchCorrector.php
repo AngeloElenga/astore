@@ -24,7 +24,7 @@ class SearchCorrector
     {
         $out = [];
 
-        $words     = preg_split('/\s+/', trim($search));
+        $words = preg_split('/\s+/', trim($search));
         $corrected = array_map(fn ($w) => $this->closest($w) ?? $w, $words);
         if (array_map([$this, 'norm'], $corrected) !== array_map([$this, 'norm'], $words)) {
             $out[] = [$corrected, false, 'spelling', implode(' ', $corrected)];
@@ -77,7 +77,7 @@ class SearchCorrector
             return $vocab[$n] === mb_strtolower($word) ? null : $vocab[$n];
         }
 
-        $max  = strlen($n) <= 4 ? 1 : (strlen($n) <= 8 ? 2 : 3);
+        $max = strlen($n) <= 4 ? 1 : (strlen($n) <= 8 ? 2 : 3);
         $best = null;
         $dist = PHP_INT_MAX;
 
@@ -97,7 +97,7 @@ class SearchCorrector
 
     private function aiTerms(string $search): array
     {
-        $key = 'ai_search_' . md5($this->norm($search));
+        $key = 'ai_search_'.md5($this->norm($search));
 
         if (Cache::has($key)) {
             return Cache::get($key);
@@ -106,7 +106,7 @@ class SearchCorrector
         try {
             $data = app(AiClient::class)->json(
                 "Tu aides la recherche d'une place de marché à Kinshasa (RDC). Les clients écrivent en français, en lingala, "
-                    . "en swahili ou avec des fautes. Traduis leur recherche en mots-clés français simples, comme on nommerait le produit en boutique.",
+                    .'en swahili ou avec des fautes. Traduis leur recherche en mots-clés français simples, comme on nommerait le produit en boutique.',
                 "Recherche du client : « {$search} »\nRéponds en JSON : {\"terms\": [\"3 à 6 mots ou expressions courtes en français, du plus probable au moins probable\"]}",
                 [],
                 200,

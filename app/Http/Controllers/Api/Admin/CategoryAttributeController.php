@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\CategoryAttribute;
+use App\Models\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -38,7 +39,7 @@ class CategoryAttributeController extends Controller
     public function destroy(CategoryAttribute $attribute)
     {
         abort_if(
-            $attribute->is_variant && \App\Models\ProductVariant::whereHas('product', fn ($q) => $q->where('category_id', $attribute->category_id))->exists(),
+            $attribute->is_variant && ProductVariant::whereHas('product', fn ($q) => $q->where('category_id', $attribute->category_id))->exists(),
             409,
             'Des produits ont des variantes avec cette option : retirez-les d’abord.'
         );
@@ -51,14 +52,14 @@ class CategoryAttributeController extends Controller
     private function validated(Request $request, ?CategoryAttribute $current = null): array
     {
         $data = $request->validate([
-            'name'        => [$current ? 'sometimes' : 'required', 'string', 'max:60'],
-            'type'        => [$current ? 'sometimes' : 'required', Rule::in(CategoryAttribute::TYPES)],
-            'options'     => ['nullable', 'array', 'max:60'],
-            'options.*'   => ['string', 'max:40'],
-            'unit'        => ['nullable', 'string', 'max:15'],
+            'name' => [$current ? 'sometimes' : 'required', 'string', 'max:60'],
+            'type' => [$current ? 'sometimes' : 'required', Rule::in(CategoryAttribute::TYPES)],
+            'options' => ['nullable', 'array', 'max:60'],
+            'options.*' => ['string', 'max:40'],
+            'unit' => ['nullable', 'string', 'max:15'],
             'is_required' => ['sometimes', 'boolean'],
-            'is_variant'  => ['sometimes', 'boolean'],
-            'position'    => ['sometimes', 'integer', 'min:0', 'max:1000'],
+            'is_variant' => ['sometimes', 'boolean'],
+            'position' => ['sometimes', 'integer', 'min:0', 'max:1000'],
         ]);
 
         if (isset($data['options'])) {
@@ -76,10 +77,10 @@ class CategoryAttributeController extends Controller
     private function uniqueKey(Category $category, string $name): string
     {
         $base = Str::slug($name, '_') ?: 'champ';
-        $key  = $base;
-        $i    = 2;
+        $key = $base;
+        $i = 2;
         while ($category->attributeDefinitions()->where('key', $key)->exists()) {
-            $key = $base . '_' . $i++;
+            $key = $base.'_'.$i++;
         }
 
         return $key;

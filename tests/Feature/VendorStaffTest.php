@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Order;
 use App\Models\UserNotification;
 use App\Models\VendorStaff;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,7 +12,7 @@ use Tests\TestCase;
 
 class VendorStaffTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function enable(): void
     {
@@ -49,7 +50,7 @@ class VendorStaffTest extends TestCase
     public function test_l_action_d_un_employe_est_tracee_a_son_nom(): void
     {
         $this->enable();
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client, $address] = $this->makeClient();
         [$employee] = $this->makeClient();
@@ -57,7 +58,7 @@ class VendorStaffTest extends TestCase
 
         $checkoutId = $this->checkout($client, $address, [['product_id' => $product->id, 'quantity' => 1]])->json('id');
         $this->payCheckout($checkoutId);
-        $order = \App\Models\Order::where('checkout_id', $checkoutId)->firstOrFail();
+        $order = Order::where('checkout_id', $checkoutId)->firstOrFail();
 
         // L'employé reçoit l'alerte de nouvelle commande
         $this->assertTrue(UserNotification::where('user_id', $employee->id)->where('type', 'order.new')->exists());

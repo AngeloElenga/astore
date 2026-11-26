@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 class PhoneVerificationTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_le_code_est_envoye_puis_valide(): void
     {
@@ -77,7 +77,7 @@ class PhoneVerificationTest extends TestCase
 
     public function test_un_client_non_verifie_ne_peut_pas_valider_un_panier(): void
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client, $address] = $this->makeClient(verified: false);
 

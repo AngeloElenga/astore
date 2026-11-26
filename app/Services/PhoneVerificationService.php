@@ -11,7 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 class PhoneVerificationService
 {
-    private const TTL_MINUTES  = 10;
+    private const TTL_MINUTES = 10;
+
     private const MAX_ATTEMPTS = 5;
 
     public function __construct(private CodeSender $codes) {}

@@ -2,17 +2,22 @@
 
 namespace App\Services;
 
+use App\Enums\Currency;
 use App\Enums\DeliveryStatus;
+use App\Enums\LedgerAccount;
+use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
+use App\Events\OrderReadyForDrivers;
+use App\Events\OrderTaken;
+use App\Events\OrderUpdated;
 use App\Models\Delivery;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\Realtime;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
-use App\Enums\LedgerAccount;
-use App\Enums\OrderPaymentStatus;
 
 class DeliveryService
 {
@@ -42,10 +47,15 @@ class DeliveryService
         $delivery = $this->settings->all()['delivery'];
 
         $driverRules = $this->settings->all()['driver'];
-        $trusted     = $this->isTrusted($driver, $driverRules);
+        $trusted = $this->isTrusted($driver, $driverRules);
+        $groups = [];
+        // Niveaux : les meilleurs livreurs voient les nouvelles courses en premier
+        $delay = app(DriverLevelService::class)->prioritySeconds($driver->id);
+        $surge = app(SurgeService::class);
 
         return Order::query()
             ->where('status', OrderStatus::Prete->value)
+            ->where('fulfillment', FulfillmentService::DRIVER)   // retrait ou livraison par la boutique : pas de livreur
             ->whereNull('driver_id')
             ->whereNotNull('pickup_latitude')
             ->with(['items', 'vendor.vendorProfile'])
@@ -60,18 +70,50 @@ class DeliveryService
                 2
             )))
             ->filter(fn (Order $order) => $order->pickup_distance_km <= $delivery['driver_radius_km'])
+            // Zones choisies par le livreur (départ ou arrivée dans une de ses communes)
+            ->filter(fn (Order $order) => ! $this->zonesOn() || $profile->worksFor($order->pickup_commune, $order->delivery_commune))
             ->sortBy('pickup_distance_km')
+            // Livraison groupée : une seule ligne pour tout le groupe, proposée quand toutes les boutiques sont prêtes
+            ->filter(function (Order $order) use (&$groups) {
+                if (! $order->delivery_group) {
+                    return true;
+                }
+                if (isset($groups[$order->delivery_group])) {
+                    return false;
+                }
+                $batch = $order->readyForPickupGroup();
+                if ($batch === null) {
+                    return false;
+                }
+                $groups[$order->delivery_group] = true;
+                $batch->load('vendor.vendorProfile:id,user_id,business_name,street,district,city');
+                $order->setRelation('groupOrders', $batch);
+
+                return true;
+            })
+            ->filter(fn (Order $order) => $delay === 0 || $order->ready_at === null || $order->ready_at->lte(now()->subSeconds($delay)))
             // Plutôt que de cacher une commande inaccessible, on dit pourquoi elle l'est
             ->each(fn (Order $order) => $order->setAttribute('locked_reason', $this->lockedReason($driver, $order, $trusted, $driverRules)))
+            // Bonus heures de pointe / pluie, affiché avant d'accepter
+            ->each(fn (Order $order) => $surge->enabled() && $order->setAttribute('bonus_quote', $surge->quote($order)))
             ->values();
     }
 
-    /** Le livreur accepte une commande. */
+    private function zonesOn(): bool
+    {
+        return (bool) ($this->settings->all()['features']['work_zones'] ?? true);
+    }
+
+    /** Le livreur accepte une commande (en livraison groupée : toutes les commandes prêtes du groupe). */
     public function claim(User $driver, Order $order): Delivery
     {
         return DB::transaction(function () use ($driver, $order) {
-            // Verrou : un seul livreur peut gagner la course
-            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            // Verrou : un seul livreur peut gagner la course (toujours dans le même ordre, pour éviter les blocages)
+            $ids = $order->delivery_group
+                ? Order::where('delivery_group', $order->delivery_group)->orderBy('id')->pluck('id')->all()
+                : [$order->id];
+            $locked = Order::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $order = $locked->get($order->id) ?? abort(404);
 
             Gate::forUser($driver)->authorize('claim', $order);
 
@@ -81,22 +123,34 @@ class DeliveryService
                 'Passez en mode disponible pour accepter une commande.'
             );
 
-            if ($order->status !== OrderStatus::Prete || $order->driver_id !== null) {
+            if ($order->status !== OrderStatus::Prete || $order->driver_id !== null || $order->fulfillment !== FulfillmentService::DRIVER) {
                 abort(409, "Cette commande n'est plus disponible.");
             }
+            abort_unless(app(FulfillmentService::class)->canCarry($driver->driverProfile, (string) $order->size_class), 409,
+                'Ce colis est trop volumineux pour votre véhicule.');
 
+            $batch = $order->readyForPickupGroup();
+            abort_if($batch === null, 409, 'Cette livraison groupée attend encore une boutique : réessayez dans quelques minutes.');
+            $batch = $batch->map(fn (Order $o) => $locked->get($o->id))->filter()->values();
+
+            // Une course groupée compte comme une seule sortie
             $active = Delivery::where('driver_id', $driver->id)->active()->count();
+            $max = max(self::MAX_ACTIVE_DELIVERIES, $batch->count());
 
             abort_if(
-                $active >= self::MAX_ACTIVE_DELIVERIES,
+                $active + $batch->count() > $max,
                 409,
-                'Vous avez déjà ' . self::MAX_ACTIVE_DELIVERIES . ' livraisons en cours.'
+                $batch->count() > 1
+                    ? 'Terminez vos livraisons en cours avant de prendre cette course groupée.'
+                    : 'Vous avez déjà '.self::MAX_ACTIVE_DELIVERIES.' livraisons en cours.'
             );
 
-            if ($order->payment_status === OrderPaymentStatus::CashDue) {
-                $cap      = (int) round(((float) $this->settings->all()['cash']['driver_max_holding'][$order->currency->value]) * 100);
-                $owed     = $this->ledger->balance(LedgerAccount::DriverCash, $driver->id, $order->currency);
-                $incoming = (int) round(((float) $order->charge_amount - (float) $order->delivery_fee) * 100);
+            $cashOrders = $batch->filter(fn (Order $o) => $o->payment_status === OrderPaymentStatus::CashDue);
+            foreach ($cashOrders->groupBy(fn (Order $o) => $o->currency->value) as $currency => $orders) {
+                $currency = Currency::from($currency);
+                $cap = (int) round(((float) $this->settings->all()['cash']['driver_max_holding'][$currency->value]) * 100);
+                $owed = $this->ledger->balance(LedgerAccount::DriverCash, $driver->id, $currency);
+                $incoming = (int) $orders->sum(fn (Order $o) => (int) round(((float) $o->charge_amount - (float) $o->delivery_fee) * 100));
 
                 abort_if(
                     $owed + $incoming > $cap,
@@ -107,24 +161,66 @@ class DeliveryService
 
             $driverRules = $this->settings->all()['driver'];
 
-            if ($this->isHighValue($order, $driverRules) && ! $this->isTrusted($driver, $driverRules)) {
+            if ($batch->contains(fn (Order $o) => $this->isHighValue($o, $driverRules)) && ! $this->isTrusted($driver, $driverRules)) {
                 abort(409, 'Cette commande de grande valeur est réservée aux livreurs confirmés.');
             }
 
-            $order->update(['driver_id' => $driver->id]);
+            // Bonus fixé maintenant (une seule fois par course, même groupée)
+            app(SurgeService::class)->applyOnClaim($order);
 
-            $delivery = Delivery::create([
-                'order_id'    => $order->id,
-                'driver_id'   => $driver->id,
-                'status'      => DeliveryStatus::Acceptee,
-                'accepted_at' => now(),
-            ]);
+            $deliveries = [];
+            foreach ($batch as $o) {
+                $o->update(['driver_id' => $driver->id]);
 
-            $this->notifier->driverAssigned($order, $driver);
-            \App\Support\Realtime::send(new \App\Events\OrderTaken($order->id));
+                $deliveries[$o->id] = Delivery::create([
+                    'order_id' => $o->id,
+                    'driver_id' => $driver->id,
+                    'status' => DeliveryStatus::Acceptee,
+                    'accepted_at' => now(),
+                ]);
+            }
 
-            return $delivery;
+            if ($batch->count() > 1) {
+                $this->notifier->groupAssigned($batch, $driver);
+            } else {
+                $this->notifier->driverAssigned($order, $driver);
+            }
+            foreach ($batch as $o) {
+                Realtime::send(new OrderTaken($o->id));
+            }
+
+            return $deliveries[$order->id];
         });
+    }
+
+    /**
+     * Livraison groupée qui attend une boutique trop lente : passé le délai, les commandes déjà prêtes
+     * partent ensemble (la boutique en retard aura son propre livreur).
+     */
+    public function releaseWaitingGroups(): int
+    {
+        $wait = (int) ($this->settings->all()['delivery']['group_wait_minutes'] ?? 45);
+        $done = 0;
+
+        Order::query()
+            ->whereNotNull('delivery_group')
+            ->whereNull('group_released_at')
+            ->whereNull('driver_id')
+            ->where('status', OrderStatus::Prete->value)
+            ->whereHas('statusHistory', fn ($q) => $q->where('status', OrderStatus::Prete->value)->where('created_at', '<=', now()->subMinutes($wait)))
+            ->get()
+            ->unique('delivery_group')
+            ->each(function (Order $order) use (&$done) {
+                Order::where('delivery_group', $order->delivery_group)->update(['group_released_at' => now()]);
+                $order->refresh();
+                if ($order->readyForPickupGroup() !== null) {
+                    $this->notifier->groupReleased($order);
+                    Realtime::send(new OrderReadyForDrivers($order));
+                    $done++;
+                }
+            });
+
+        return $done;
     }
 
     /** Le livreur a récupéré le colis chez le vendeur. */
@@ -149,15 +245,15 @@ class DeliveryService
 
             $order->update([
                 'estimated_delivery_at' => now()->addMinutes($route->minutes),
-                'traffic_level'         => $route->level,
-                'eta_source'            => $route->source,
+                'traffic_level' => $route->level,
+                'eta_source' => $route->source,
             ]);
 
             $delivery->update([
-                'status'             => DeliveryStatus::EnCours,
-                'started_at'         => now(),
-                'eta_updated_at'     => now(),
-                'last_eta_latitude'  => $order->pickup_latitude,
+                'status' => DeliveryStatus::EnCours,
+                'started_at' => now(),
+                'eta_updated_at' => now(),
+                'last_eta_latitude' => $order->pickup_latitude,
                 'last_eta_longitude' => $order->pickup_longitude,
             ]);
 
@@ -199,7 +295,7 @@ class DeliveryService
 
             // Anti-fraude : le livreur doit être chez le client. Trop loin (ou sans position) : photo obligatoire, et l'équipe est prévenue
             $flagged = false;
-            $meters  = null;
+            $meters = null;
             if (($this->settings->all()['features']['handover_geofence'] ?? false) && $order->delivery_latitude !== null) {
                 $radius = (int) $this->settings->all()['delivery']['handover_radius_m'];
                 if ($lat !== null && $lng !== null) {
@@ -225,16 +321,23 @@ class DeliveryService
             $this->settlement->settle($order);   // répartit l'argent entre vendeur, livreur et plateforme
 
             $delivery->update([
-                'status'              => DeliveryStatus::Confirmee,
-                'completed_at'        => now(),
+                'status' => DeliveryStatus::Confirmee,
+                'completed_at' => now(),
                 'handover_distance_m' => $meters,
-                'handover_flagged'    => $flagged,
+                'handover_flagged' => $flagged,
             ]);
+
+            // Niveau du livreur : recalculé une fois la livraison comptée comme réussie
+            try {
+                app(DriverLevelService::class)->refresh($driver);
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
             if ($flagged) {
                 foreach (User::adminsWho('orders.manage') as $admin) {
                     $this->notifier->notify($admin, 'delivery.flagged', "Remise à vérifier : {$order->order_number}",
-                        "{$driver->name} a terminé la livraison " . ($meters === null ? 'sans position' : "à {$meters} m de l'adresse") . ' (photo de remise fournie).',
+                        "{$driver->name} a terminé la livraison ".($meters === null ? 'sans position' : "à {$meters} m de l'adresse").' (photo de remise fournie).',
                         ['orderId' => $order->id]);
                 }
             }
@@ -245,6 +348,24 @@ class DeliveryService
 
     /** Le livreur se désiste avant d'avoir récupéré le colis : la commande retourne dans la liste. */
     public function release(Delivery $delivery, bool $byAdmin = false): void
+    {
+        // Livraison groupée : le livreur rend toute la course (les colis pas encore récupérés)
+        $order = $delivery->order;
+        if ($order?->delivery_group) {
+            $siblings = Delivery::where('driver_id', $delivery->driver_id)
+                ->where('id', '!=', $delivery->id)
+                ->where('status', DeliveryStatus::Acceptee->value)
+                ->whereHas('order', fn ($q) => $q->where('delivery_group', $order->delivery_group))
+                ->get();
+            foreach ($siblings as $sibling) {
+                $this->releaseOne($sibling, $byAdmin);
+            }
+        }
+
+        $this->releaseOne($delivery, $byAdmin);
+    }
+
+    private function releaseOne(Delivery $delivery, bool $byAdmin): void
     {
         DB::transaction(function () use ($delivery, $byAdmin) {
             $delivery = $this->lockDelivery($delivery, [DeliveryStatus::Acceptee]);
@@ -261,8 +382,8 @@ class DeliveryService
 
             // La commande réapparaît chez les livreurs, et le suivi du client se met à jour
             if ($order) {
-                \App\Support\Realtime::send(new \App\Events\OrderUpdated($order));
-                \App\Support\Realtime::send(new \App\Events\OrderReadyForDrivers($order));
+                Realtime::send(new OrderUpdated($order));
+                Realtime::send(new OrderReadyForDrivers($order));
             }
         });
     }
@@ -282,14 +403,21 @@ class DeliveryService
     /** Pourquoi ce livreur ne peut pas prendre cette commande (null : il peut). */
     private function lockedReason(User $driver, Order $order, bool $trusted, array $rules): ?string
     {
+        // Colis volumineux : seulement avec un véhicule adapté
+        $fulfillment = app(FulfillmentService::class);
+        if (! $fulfillment->canCarry($driver->driverProfile, (string) $order->size_class)) {
+            return 'Colis '.mb_strtolower(FulfillmentService::SIZES[$order->size_class] ?? 'volumineux').' : réservé aux livreurs en '.$fulfillment->vehiclesLabel((string) $order->size_class).'.';
+        }
+
         if (! $trusted && $this->isHighValue($order, $rules)) {
             $done = $this->confirmedCount($driver);
+
             return "Grosse commande : réservée aux livreurs confirmés ({$done}/{$rules['trusted_after']} livraisons réussies).";
         }
 
         if ($order->payment_status === OrderPaymentStatus::CashDue) {
-            $cap      = (int) round(((float) $this->settings->all()['cash']['driver_max_holding'][$order->currency->value]) * 100);
-            $owed     = $this->ledger->balance(LedgerAccount::DriverCash, $driver->id, $order->currency);
+            $cap = (int) round(((float) $this->settings->all()['cash']['driver_max_holding'][$order->currency->value]) * 100);
+            $owed = $this->ledger->balance(LedgerAccount::DriverCash, $driver->id, $order->currency);
             $incoming = (int) round(((float) $order->charge_amount - (float) $order->delivery_fee) * 100);
 
             if ($owed + $incoming > $cap) {
@@ -345,13 +473,13 @@ class DeliveryService
 
                 $order->update([
                     'estimated_delivery_at' => now()->addMinutes($route->minutes),
-                    'traffic_level'         => $route->level,
-                    'eta_source'            => $route->source,
+                    'traffic_level' => $route->level,
+                    'eta_source' => $route->source,
                 ]);
 
                 $delivery->update([
-                    'eta_updated_at'     => now(),
-                    'last_eta_latitude'  => $lat,
+                    'eta_updated_at' => now(),
+                    'last_eta_latitude' => $lat,
                     'last_eta_longitude' => $lng,
                 ]);
 

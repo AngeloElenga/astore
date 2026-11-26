@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 class RealtimeTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_rien_n_est_diffuse_tant_que_le_temps_reel_est_eteint(): void
     {

@@ -20,9 +20,9 @@ class PriceOfferController extends Controller
     {
         $data = $request->validate([
             'variant_id' => ['nullable', 'integer'],
-            'quantity'   => ['required', 'integer', 'min:1', 'max:100'],
-            'price'      => ['required', 'numeric', 'min:0.01'],
-            'note'       => ['nullable', 'string', 'max:300'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:100'],
+            'price' => ['required', 'numeric', 'min:0.01'],
+            'note' => ['nullable', 'string', 'max:300'],
         ]);
 
         $offer = $this->offers->create($request->user(), $product, $data['variant_id'] ?? null, (int) $data['quantity'], (float) $data['price'], $data['note'] ?? null);
@@ -53,7 +53,7 @@ class PriceOfferController extends Controller
         abort_unless((int) $offer->client_id === (int) $request->user()->id, 404);
         $data = $request->validate([
             'action' => ['required', Rule::in(['accept', 'refuse', 'counter', 'cancel'])],
-            'price'  => ['nullable', 'numeric', 'min:0.01', 'required_if:action,counter'],
+            'price' => ['nullable', 'numeric', 'min:0.01', 'required_if:action,counter'],
         ]);
 
         $offer = $data['action'] === 'cancel'
@@ -67,7 +67,7 @@ class PriceOfferController extends Controller
 
     public function vendorIndex(Request $request)
     {
-        $user   = $request->user();
+        $user = $request->user();
         $status = $request->query('status');   // open | accepted | closed
 
         $query = PriceOffer::with(['product.images', 'variant', 'client'])->where('vendor_id', $user->id)
@@ -79,7 +79,7 @@ class PriceOfferController extends Controller
 
         return response()->json([
             'waiting' => PriceOffer::where('vendor_id', $user->id)->where('status', 'pending')->count(),
-            'data'    => $query->limit(100)->get()->map(fn (PriceOffer $o) => $this->offers->toApi($o, $user))->values(),
+            'data' => $query->limit(100)->get()->map(fn (PriceOffer $o) => $this->offers->toApi($o, $user))->values(),
         ]);
     }
 
@@ -88,8 +88,8 @@ class PriceOfferController extends Controller
         abort_unless((int) $offer->vendor_id === (int) $request->user()->id, 404);
         $data = $request->validate([
             'action' => ['required', Rule::in(['accept', 'refuse', 'counter'])],
-            'price'  => ['nullable', 'numeric', 'min:0.01', 'required_if:action,counter'],
-            'note'   => ['nullable', 'string', 'max:300'],
+            'price' => ['nullable', 'numeric', 'min:0.01', 'required_if:action,counter'],
+            'note' => ['nullable', 'string', 'max:300'],
         ]);
 
         $offer = $this->offers->vendorRespond($offer, $data['action'], isset($data['price']) ? (float) $data['price'] : null, $data['note'] ?? null);

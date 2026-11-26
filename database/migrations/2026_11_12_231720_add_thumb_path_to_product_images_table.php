@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::table('product_images', fn (Blueprint $table) => $table->string('thumb_path')->nullable());
     }
+
     public function down(): void
     {
         Schema::table('product_images', fn (Blueprint $table) => $table->dropColumn('thumb_path'));

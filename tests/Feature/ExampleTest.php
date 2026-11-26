@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function payload(array $extra = []): array
     {
@@ -75,7 +75,7 @@ class ExampleTest extends TestCase
 
     public function test_un_client_ne_voit_pas_la_commande_d_un_autre(): void
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client, $address] = $this->makeClient();
         [$other] = $this->makeClient();

@@ -2,12 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\Currency;
+use App\Enums\MobileOperator;
+use App\Enums\PaymentStatus;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use App\Enums\PaymentStatus;
-use App\Enums\MobileOperator;
-use App\Enums\Currency;
 
 class Payment extends Model
 {
@@ -18,17 +18,23 @@ class Payment extends Model
     protected function casts(): array
     {
         return [
-            'status'           => PaymentStatus::class,
-            'operator'         => MobileOperator::class,
-            'currency'         => Currency::class,
-            'amount'           => 'decimal:2',
+            'status' => PaymentStatus::class,
+            'operator' => MobileOperator::class,
+            'currency' => Currency::class,
+            'amount' => 'decimal:2',
             'provider_payload' => 'array',
-            'completed_at'     => 'datetime',
+            'completed_at' => 'datetime',
         ];
     }
 
     public function checkout(): BelongsTo
     {
         return $this->belongsTo(Checkout::class);
+    }
+
+    /** Paiement d'un abonnement de boutique (sans panier). */
+    public function subscription(): BelongsTo
+    {
+        return $this->belongsTo(VendorSubscription::class, 'vendor_subscription_id');
     }
 }

@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 class AdminTeamTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function enableRoles($super): void
     {

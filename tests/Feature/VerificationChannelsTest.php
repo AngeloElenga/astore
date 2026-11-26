@@ -14,13 +14,13 @@ use Tests\TestCase;
 
 class VerificationChannelsTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_le_code_part_sur_whatsapp_par_defaut_et_par_sms_sur_demande(): void
     {
         $whatsapp = $this->fakeWhatsApp();
-        $sms      = $this->fakeSms();
-        $user     = $this->makeUser(UserRole::Client, verified: false);
+        $sms = $this->fakeSms();
+        $user = $this->makeUser(UserRole::Client, verified: false);
 
         $this->signIn($user)->postJson('/api/me/phone/verification')->assertOk()->assertJsonPath('channel', 'whatsapp');
         $this->assertCount(1, $whatsapp->otps);
@@ -34,7 +34,7 @@ class VerificationChannelsTest extends TestCase
 
     public function test_si_whatsapp_refuse_le_sms_prend_le_relais(): void
     {
-        $sms  = $this->fakeSms();
+        $sms = $this->fakeSms();
         $user = $this->makeUser(UserRole::Client, verified: false);
         $user->forceFill(['phone' => '243810000000'])->save();   // le faux WhatsApp refuse les numéros en 0000
 
@@ -47,7 +47,7 @@ class VerificationChannelsTest extends TestCase
         $this->fakeSms();
         config(['astore.otp.daily_sms_cap' => 1]);
 
-        $first  = $this->makeUser(UserRole::Client, verified: false);
+        $first = $this->makeUser(UserRole::Client, verified: false);
         $second = $this->makeUser(UserRole::Client, verified: false);
 
         $this->signIn($first)->postJson('/api/me/phone/verification', ['channel' => 'sms'])->assertOk();
@@ -133,7 +133,7 @@ class VerificationChannelsTest extends TestCase
 
     public function test_un_vendeur_ne_peut_etre_valide_sans_email_verifie(): void
     {
-        $admin  = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $vendor = $this->makeVendor(validated: false);
         $vendor->forceFill(['email_verified_at' => null])->save();
 
@@ -181,4 +181,3 @@ class VerificationChannelsTest extends TestCase
         Mail::assertSent(VendorSalesReportMail::class, fn ($mail) => $mail->hasTo($vendor->email));
     }
 }
-

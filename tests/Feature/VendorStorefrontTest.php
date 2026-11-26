@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class VendorStorefrontTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_le_vendeur_remplit_sa_vitrine_et_le_client_la_voit(): void
     {
@@ -37,7 +37,7 @@ class VendorStorefrontTest extends TestCase
 
     public function test_un_produit_a_variantes_annonce_sa_fourchette_de_prix(): void
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor, 10, Currency::Usd, 5);
         $product->variants()->create(['options' => ['contenance' => '1 L'], 'stock' => 3]);
         $cheap = $product->variants()->create(['options' => ['contenance' => '33 cl'], 'stock' => 2, 'price' => 4]);

@@ -2,7 +2,9 @@
 
 namespace App\Events;
 
+use App\Models\User;
 use App\Models\UserNotification;
+use App\Support\Translate;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 
@@ -13,7 +15,7 @@ class NotificationCreated implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('users.' . $this->notification->user_id)];
+        return [new PrivateChannel('users.'.$this->notification->user_id)];
     }
 
     public function broadcastAs(): string
@@ -23,12 +25,14 @@ class NotificationCreated implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
+        $locale = Translate::normalize(User::whereKey($this->notification->user_id)->value('locale'));
+
         return [
-            'id'        => $this->notification->id,
-            'type'      => $this->notification->type,
-            'title'     => $this->notification->title,
-            'body'      => $this->notification->body,
-            'data'      => $this->notification->data,
+            'id' => $this->notification->id,
+            'type' => $this->notification->type,
+            'title' => Translate::text($this->notification->title, $locale),
+            'body' => Translate::text($this->notification->body, $locale),
+            'data' => $this->notification->data,
             'createdAt' => $this->notification->created_at?->toIso8601String(),
         ];
     }

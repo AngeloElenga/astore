@@ -24,9 +24,9 @@ class CategoryController extends Controller
     {
         $data = $request->validate($this->rules());
 
-        $data['slug']      = $this->slug($data['slug'] ?? $data['name']);
+        $data['slug'] = $this->slug($data['slug'] ?? $data['name']);
         $data['is_active'] = $data['is_active'] ?? true;
-        $data['position']  = $data['position'] ?? 0;
+        $data['position'] = $data['position'] ?? 0;
 
         return (new CategoryResource(Category::create($data)))->response()->setStatusCode(201);
     }
@@ -63,12 +63,12 @@ class CategoryController extends Controller
         $presence = $category ? 'sometimes' : 'required';
 
         return [
-            'name'        => [$presence, 'string', 'max:80', Rule::unique('categories', 'name')->ignore($category?->id)],
-            'slug'        => ['sometimes', 'nullable', 'alpha_dash', 'max:80'],
-            'icon'        => ['nullable', 'string', 'max:50'],
+            'name' => [$presence, 'string', 'max:80', Rule::unique('categories', 'name')->ignore($category?->id)],
+            'slug' => ['sometimes', 'nullable', 'alpha_dash', 'max:80'],
+            'icon' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:500'],
-            'is_active'   => ['sometimes', 'boolean'],
-            'position'    => ['sometimes', 'integer', 'min:0', 'max:1000'],
+            'is_active' => ['sometimes', 'boolean'],
+            'position' => ['sometimes', 'integer', 'min:0', 'max:1000'],
         ];
     }
 

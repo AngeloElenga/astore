@@ -16,6 +16,6 @@ class FakeSmsGateway implements SmsGateway
 
         Log::info('[SMS simulé]', compact('to', 'message'));
 
-        return ['id' => 'fake-' . Str::uuid(), 'status' => 'sent', 'error' => null];
+        return ['id' => 'fake-'.Str::uuid(), 'status' => 'sent', 'error' => null];
     }
 }

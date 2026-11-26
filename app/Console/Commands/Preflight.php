@@ -20,7 +20,7 @@ class Preflight extends Command
         foreach ($checks as $c) {
             if ($c['group'] !== $group) {
                 $this->newLine();
-                $this->line('<options=bold>' . ($group = $c['group']) . '</>');
+                $this->line('<options=bold>'.($group = $c['group']).'</>');
             }
             $icon = ['ok' => '<fg=green>✔</>', 'warn' => '<fg=yellow>!</>', 'fail' => '<fg=red>✘</>'][$c['status']];
             $this->line("  {$icon} {$c['label']} — {$c['detail']}");

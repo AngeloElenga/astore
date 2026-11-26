@@ -15,6 +15,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -38,8 +39,8 @@ class ChatService
     {
         $id = app()->bound('request') ? spl_object_id(app('request')) : 0;
         if ($id !== $this->requestId) {
-            $this->requestId  = $id;
-            $this->features   = null;
+            $this->requestId = $id;
+            $this->features = null;
             $this->staffCache = [];
         }
     }
@@ -55,10 +56,10 @@ class ChatService
     public function typeEnabled(string $type): bool
     {
         return match ($type) {
-            Conversation::SHOP         => $this->feature('chat_shop'),
-            Conversation::ADMIN_GROUP  => $this->feature('chat_admin'),
+            Conversation::SHOP => $this->feature('chat_shop'),
+            Conversation::ADMIN_GROUP => $this->feature('chat_admin'),
             Conversation::VENDOR_GROUP => $this->feature('chat_vendor_team') && VendorStaff::enabled(),
-            Conversation::DIRECT       => $this->feature('chat_admin') || ($this->feature('chat_vendor_team') && VendorStaff::enabled()),
+            Conversation::DIRECT => $this->feature('chat_admin') || ($this->feature('chat_vendor_team') && VendorStaff::enabled()),
             default => false,
         };
     }
@@ -108,9 +109,9 @@ class ChatService
         return match ($c->type) {
             Conversation::SHOP => (int) $c->client_id === (int) $user->id || $this->isShopSide($user, $c)
                 || ($user->isAdmin() && $user->adminCan('messages.manage')),
-            Conversation::ADMIN_GROUP  => $user->isAdmin(),
+            Conversation::ADMIN_GROUP => $user->isAdmin(),
             Conversation::VENDOR_GROUP => $this->shopOf($user) === (int) $c->vendor_id,
-            Conversation::DIRECT       => $c->participants()->where('user_id', $user->id)->exists() && $this->stillTeammates($c),
+            Conversation::DIRECT => $c->participants()->where('user_id', $user->id)->exists() && $this->stillTeammates($c),
             default => false,
         };
     }
@@ -157,9 +158,9 @@ class ChatService
         return (match ($c->type) {
             Conversation::SHOP => collect([$c->client, $c->vendor])->filter()
                 ->merge(VendorStaff::enabled() ? $staffUsers((int) $c->vendor_id, true) : collect()),
-            Conversation::ADMIN_GROUP  => User::where('role', 'admin')->where('is_active', true)->get(),
+            Conversation::ADMIN_GROUP => User::where('role', 'admin')->where('is_active', true)->get(),
             Conversation::VENDOR_GROUP => collect([$c->vendor])->filter()->merge($staffUsers((int) $c->vendor_id, false)),
-            Conversation::DIRECT       => User::whereIn('id', $c->participants()->pluck('user_id'))->get(),
+            Conversation::DIRECT => User::whereIn('id', $c->participants()->pluck('user_id'))->get(),
             default => collect(),
         })->unique('id')->values();
     }
@@ -245,12 +246,12 @@ class ChatService
 
         $message = DB::transaction(function () use ($sender, $c, $body, $image, $productId, $orderId, $masked) {
             $message = $c->messages()->create([
-                'user_id'    => $sender->id,
-                'side'       => $c->type === Conversation::SHOP ? ((int) $c->client_id === (int) $sender->id ? 'client' : 'shop') : null,
-                'body'       => $body !== '' ? $body : null,
+                'user_id' => $sender->id,
+                'side' => $c->type === Conversation::SHOP ? ((int) $c->client_id === (int) $sender->id ? 'client' : 'shop') : null,
+                'body' => $body !== '' ? $body : null,
                 'product_id' => $productId,
-                'order_id'   => $orderId,
-                'masked'     => $masked,
+                'order_id' => $orderId,
+                'masked' => $masked,
             ]);
 
             if ($image) {
@@ -281,13 +282,13 @@ class ChatService
 
             $from = match (true) {
                 $c->type === Conversation::SHOP && $m->side === 'shop' => $c->vendor?->vendorProfile?->business_name ?? 'La boutique',
-                $c->type === Conversation::SHOP                         => Str::before((string) $sender->name, ' ') . ' (client)',
-                default                                                  => $sender->name,
+                $c->type === Conversation::SHOP => Str::before((string) $sender->name, ' ').' (client)',
+                default => $sender->name,
             };
             $where = match ($c->type) {
-                Conversation::ADMIN_GROUP  => ' · Équipe AStore',
+                Conversation::ADMIN_GROUP => ' · Équipe AStore',
                 Conversation::VENDOR_GROUP => ' · Équipe de la boutique',
-                default                    => '',
+                default => '',
             };
 
             $this->notifier->notify(
@@ -317,7 +318,7 @@ class ChatService
     {
         ConversationParticipant::updateOrCreate(['conversation_id' => $c->id, 'user_id' => $user->id], [
             'last_read_message_id' => (int) $c->messages()->max('id'),
-            'last_read_at'         => now(),
+            'last_read_at' => now(),
         ]);
     }
 
@@ -326,9 +327,9 @@ class ChatService
     /** Discussions de la personne, la plus récente d'abord. */
     public function listFor(User $user): Collection
     {
-        $shop     = $this->shopOf($user);
-        $isOwner  = $user->role->value === 'vendeur';
-        $talks    = $shop && ($isOwner || $this->staffTalksToClients($user, $shop));
+        $shop = $this->shopOf($user);
+        $isOwner = $user->role->value === 'vendeur';
+        $talks = $shop && ($isOwner || $this->staffTalksToClients($user, $shop));
 
         // Les salons d'équipe existent dès qu'ils ont un sens
         if ($user->isAdmin() && $this->typeEnabled(Conversation::ADMIN_GROUP)) {
@@ -399,7 +400,7 @@ class ChatService
             return null;
         }
 
-        return str_starts_with($path, 'http') ? $path : \Illuminate\Support\Facades\Storage::disk('public')->url($path);
+        return str_starts_with($path, 'http') ? $path : Storage::disk('public')->url($path);
     }
 
     public function format(Conversation $c, User $viewer, int $unread = 0): array
@@ -411,7 +412,7 @@ class ChatService
             Conversation::SHOP => $shopSide || ((int) $c->client_id !== (int) $viewer->id)
                 ? [$c->client?->name ?? 'Client', $shopSide ? 'Client' : "Client de {$shopName}", $this->avatar($c->client)]
                 : [$shopName, 'Boutique', $c->vendor?->vendorProfile?->logoUrl()],
-            Conversation::ADMIN_GROUP  => ['Équipe AStore', 'Tous les administrateurs', null],
+            Conversation::ADMIN_GROUP => ['Équipe AStore', 'Tous les administrateurs', null],
             Conversation::VENDOR_GROUP => ["Équipe {$shopName}", 'Vous et vos employés', $c->vendor?->vendorProfile?->logoUrl()],
             default => (function () use ($c, $viewer) {
                 $other = User::whereIn('id', $c->participants()->pluck('user_id'))->where('id', '!=', $viewer->id)->first();
@@ -423,18 +424,18 @@ class ChatService
         $last = $c->lastMessage;
 
         return [
-            'id'          => $c->id,
-            'type'        => $c->type,
-            'title'       => $title,
-            'subtitle'    => $subtitle,
-            'avatar'      => $avatar,
-            'unread'      => $unread,
-            'canWrite'    => $this->canWrite($viewer, $c),
-            'vendorId'    => $c->vendor_id,
-            'reported'    => $c->reported_at !== null,
+            'id' => $c->id,
+            'type' => $c->type,
+            'title' => $title,
+            'subtitle' => $subtitle,
+            'avatar' => $avatar,
+            'unread' => $unread,
+            'canWrite' => $this->canWrite($viewer, $c),
+            'vendorId' => $c->vendor_id,
+            'reported' => $c->reported_at !== null,
             'lastMessage' => $last ? [
-                'preview'   => $last->body ? Str::limit($last->body, 70) : ($last->image_path ? '📷 Photo' : 'Produit partagé'),
-                'mine'      => (int) $last->user_id === (int) $viewer->id,
+                'preview' => $last->body ? Str::limit($last->body, 70) : ($last->image_path ? '📷 Photo' : 'Produit partagé'),
+                'mine' => (int) $last->user_id === (int) $viewer->id,
                 'createdAt' => $last->created_at?->toIso8601String(),
             ] : null,
             'lastMessageAt' => $c->last_message_at?->toIso8601String(),
@@ -443,31 +444,31 @@ class ChatService
 
     public function formatMessage(ChatMessage $m, Conversation $c, User $viewer): array
     {
-        $shopName  = $c->vendor?->vendorProfile?->business_name ?? 'La boutique';
+        $shopName = $c->vendor?->vendorProfile?->business_name ?? 'La boutique';
         $viewerShop = $c->type === Conversation::SHOP && $this->isShopSide($viewer, $c);
 
         $sender = match (true) {
             $c->type === Conversation::SHOP && $m->side === 'shop' && ! $viewerShop => $shopName,
-            $c->type === Conversation::SHOP && $m->side === 'client'               => Str::before((string) $m->user?->name, ' ') ?: 'Client',
-            default                                                                 => $m->user?->name ?? 'Compte supprimé',
+            $c->type === Conversation::SHOP && $m->side === 'client' => Str::before((string) $m->user?->name, ' ') ?: 'Client',
+            default => $m->user?->name ?? 'Compte supprimé',
         };
 
         $product = $m->product;
 
         return [
-            'id'        => $m->id,
-            'mine'      => (int) $m->user_id === (int) $viewer->id,
-            'side'      => $m->side,
-            'sender'    => $sender,
+            'id' => $m->id,
+            'mine' => (int) $m->user_id === (int) $viewer->id,
+            'side' => $m->side,
+            'sender' => $sender,
             'senderAvatar' => $c->type === Conversation::SHOP && $m->side === 'shop' && ! $viewerShop ? $c->vendor?->vendorProfile?->logoUrl() : $this->avatar($m->user),
-            'body'      => $m->body,
-            'masked'    => $m->masked,
-            'image'     => $m->image_path ? "/chat/messages/{$m->id}/image" : null,
-            'product'   => $product ? [
+            'body' => $m->body,
+            'masked' => $m->masked,
+            'image' => $m->image_path ? "/chat/messages/{$m->id}/image" : null,
+            'product' => $product ? [
                 'id' => $product->id, 'name' => $product->name, 'price' => (float) $product->price,
                 'currency' => $product->currency?->value ?? $product->currency, 'image' => $product->images->first()?->thumb_url,
             ] : null,
-            'order'     => $m->order_id ? ['id' => $m->order_id, 'number' => $m->order?->order_number] : null,
+            'order' => $m->order_id ? ['id' => $m->order_id, 'number' => $m->order?->order_number] : null,
             'createdAt' => $m->created_at?->toIso8601String(),
         ];
     }

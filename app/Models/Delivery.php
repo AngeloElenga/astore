@@ -15,17 +15,17 @@ class Delivery extends Model
     protected function casts(): array
     {
         return [
-            'status'       => DeliveryStatus::class,
-            'accepted_at'  => 'datetime',
-            'started_at'   => 'datetime',
-            'arrived_at'   => 'datetime',
+            'status' => DeliveryStatus::class,
+            'accepted_at' => 'datetime',
+            'started_at' => 'datetime',
+            'arrived_at' => 'datetime',
             'completed_at' => 'datetime',
-            'failed_at'    => 'datetime',
-            'returned_at'  => 'datetime',
+            'failed_at' => 'datetime',
+            'returned_at' => 'datetime',
             'handover_flagged' => 'boolean',
-            'eta_updated_at' => 'datetime', 
-            'last_eta_latitude' => 'float', 
-            'last_eta_longitude' => 'float'
+            'eta_updated_at' => 'datetime',
+            'last_eta_latitude' => 'float',
+            'last_eta_longitude' => 'float',
         ];
     }
 

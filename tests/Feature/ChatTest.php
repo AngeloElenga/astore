@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 class ChatTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function enable(array $extra = []): void
     {
@@ -25,7 +25,7 @@ class ChatTest extends TestCase
     public function test_client_et_boutique_discutent_coordonnees_masquees_et_employe_repond(): void
     {
         $this->enable();
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client] = $this->makeClient();
         [$employee] = $this->makeClient();
@@ -86,7 +86,7 @@ class ChatTest extends TestCase
     public function test_interrupteurs_et_signalement(): void
     {
         $this->enable(['chat_shop' => false]);
-        $admin  = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $vendor = $this->makeVendor();
         [$client] = $this->makeClient();
         $this->signIn($client)->postJson('/api/chat/shop', ['vendor_id' => $vendor->id])->assertNotFound();

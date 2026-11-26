@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class ProductImportTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function csv(string $content): UploadedFile
     {
@@ -20,7 +20,7 @@ class ProductImportTest extends TestCase
 
     public function test_apercu_puis_import_creation_et_mise_a_jour(): void
     {
-        $vendor   = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $existing = $this->makeProduct($vendor, 20);
         $category = Category::firstOrFail();
 

@@ -46,14 +46,14 @@ class ProfileController extends Controller
     public function uploadBanners(Request $request, ImageService $images)
     {
         $profile = $this->profile($request);
-        $room    = self::MAX_BANNERS - count($profile->banners ?? []);
+        $room = self::MAX_BANNERS - count($profile->banners ?? []);
 
         $request->validate([
-            'banners'   => ['required', 'array', 'min:1', 'max:' . max(1, $room)],
+            'banners' => ['required', 'array', 'min:1', 'max:'.max(1, $room)],
             'banners.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
-        ], ['banners.max' => 'Maximum ' . self::MAX_BANNERS . ' images en tout.']);
+        ], ['banners.max' => 'Maximum '.self::MAX_BANNERS.' images en tout.']);
 
-        abort_if($room <= 0, 422, 'Maximum ' . self::MAX_BANNERS . ' images : supprimez-en une d’abord.');
+        abort_if($room <= 0, 422, 'Maximum '.self::MAX_BANNERS.' images : supprimez-en une d’abord.');
 
         $paths = collect($request->file('banners'))->map(fn ($f) => $images->storeBanner($f, $request->user()->id))->all();
         $profile->forceFill(['banners' => array_values([...($profile->banners ?? []), ...$paths])])->save();

@@ -17,22 +17,22 @@ use Tests\TestCase;
 
 class PawaPayTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
         config([
-            'payment.gateway'               => 'pawapay',
-            'payment.pawapay.token'         => 'test-token',
-            'payment.pawapay.sandbox'       => true,
-            'payment.pawapay.callback_ips'  => [],
+            'payment.gateway' => 'pawapay',
+            'payment.pawapay.token' => 'test-token',
+            'payment.pawapay.sandbox' => true,
+            'payment.pawapay.callback_ips' => [],
         ]);
     }
 
     private function startCheckout(): array
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client, $address] = $this->makeClient();
 
@@ -51,11 +51,13 @@ class PawaPayTest extends TestCase
             }
             if ($request->method() === 'GET' && str_contains($request->url(), '/v2/deposits/')) {
                 $payment = Payment::firstOrFail();
+
                 return Http::response(['status' => 'FOUND', 'data' => [
                     'depositId' => $payment->id, 'status' => $status,
                     'amount' => number_format((float) $payment->amount, 2, '.', ''), 'currency' => $payment->currency->value,
                 ]]);
             }
+
             return Http::response([], 404);
         });
 
@@ -99,6 +101,7 @@ class PawaPayTest extends TestCase
                 return Http::response([], 503);   // réponse incertaine : on ne conclut pas
             }
             $payment = Payment::firstOrFail();
+
             return Http::response(['status' => 'FOUND', 'data' => [
                 'depositId' => $payment->id, 'status' => 'COMPLETED',
                 'amount' => (string) $payment->amount, 'currency' => $payment->currency->value,
@@ -127,6 +130,7 @@ class PawaPayTest extends TestCase
             if ($request->method() === 'POST') {
                 return Http::response(['payoutId' => $request['payoutId'], 'status' => 'ACCEPTED']);
             }
+
             return Http::response(['status' => 'FOUND', 'data' => ['payoutId' => $payout->id, 'status' => $final, 'amount' => '25000', 'currency' => 'CDF']]);
         });
 
@@ -143,7 +147,7 @@ class PawaPayTest extends TestCase
     public function test_un_operateur_non_pris_en_charge_est_refuse_et_les_rappels_d_ailleurs_bloques(): void
     {
         Http::fake();
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client, $address] = $this->makeClient();
 

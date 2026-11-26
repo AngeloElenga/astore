@@ -40,7 +40,7 @@ class ReferralService
 
         $base = Str::upper(Str::limit(preg_replace('/[^A-Za-z]/', '', Str::ascii($user->name)) ?: 'AMI', 4, ''));
         do {
-            $code = $base . Str::upper(Str::random(4));
+            $code = $base.Str::upper(Str::random(4));
             $code = strtr($code, ['0' => 'X', 'O' => 'Y', 'I' => 'Z', 'L' => 'K']);   // pas de caractères qui se confondent
         } while (User::where('referral_code', $code)->exists());
 
@@ -92,7 +92,7 @@ class ReferralService
         }
 
         $rules = $this->rules();
-        $min   = (float) ($rules['min_order'][$order->currency->value] ?? 0);
+        $min = (float) ($rules['min_order'][$order->currency->value] ?? 0);
 
         if ((float) $order->subtotal < $min) {
             return;   // trop petite : on attend une vraie commande
@@ -109,10 +109,10 @@ class ReferralService
             ->where('granted_at', '>=', now()->startOfMonth())->count();
 
         $refusal = match (true) {
-            ! $referrer || ! $referrer->is_active          => 'referrer_inactive',
-            $sameAddress                                    => 'same_address',
-            $thisMonth >= (int) $rules['max_per_month']     => 'monthly_cap',
-            default                                         => null,
+            ! $referrer || ! $referrer->is_active => 'referrer_inactive',
+            $sameAddress => 'same_address',
+            $thisMonth >= (int) $rules['max_per_month'] => 'monthly_cap',
+            default => null,
         };
 
         if ($refusal) {
@@ -128,7 +128,7 @@ class ReferralService
 
         $referee = User::find($order->client_id);
         $this->notifier->notify($referrer, 'referral.reward', 'Merci pour le parrainage 🎉',
-            \Illuminate\Support\Str::before((string) $referee?->name, ' ') . " a reçu sa première commande : un bon de {$this->amount($rules['referrer_reward'])} vous attend pour votre prochaine commande.",
+            Str::before((string) $referee?->name, ' ')." a reçu sa première commande : un bon de {$this->amount($rules['referrer_reward'])} vous attend pour votre prochaine commande.",
             []);
     }
 
@@ -139,23 +139,23 @@ class ReferralService
         $rewards = ReferralReward::with('referee:id,name')->where('referrer_id', $user->id)->latest('id')->limit(50)->get();
 
         return [
-            'enabled'  => $this->enabled(),
-            'code'     => $this->enabled() ? $this->codeFor($user) : null,
-            'rules'    => [
+            'enabled' => $this->enabled(),
+            'code' => $this->enabled() ? $this->codeFor($user) : null,
+            'rules' => [
                 'refereeDiscount' => $rules['referee_discount'],
-                'referrerReward'  => $rules['referrer_reward'],
-                'minOrder'        => $rules['min_order'],
-                'validDays'       => (int) $rules['valid_days'],
+                'referrerReward' => $rules['referrer_reward'],
+                'minOrder' => $rules['min_order'],
+                'validDays' => (int) $rules['valid_days'],
             ],
             'stats' => [
                 'invited' => $rewards->count(),
                 'granted' => $rewards->where('status', 'granted')->count(),
                 'pending' => $rewards->where('status', 'pending')->count(),
             ],
-            'friends'  => $rewards->map(fn (ReferralReward $r) => [
-                'name'   => Str::before((string) $r->referee?->name, ' '),
+            'friends' => $rewards->map(fn (ReferralReward $r) => [
+                'name' => Str::before((string) $r->referee?->name, ' '),
                 'status' => $r->status,
-                'date'   => $r->created_at->toIso8601String(),
+                'date' => $r->created_at->toIso8601String(),
             ])->values(),
             'vouchers' => $this->vouchers($user),
         ];
@@ -169,11 +169,11 @@ class ReferralService
             ->whereDoesntHave('orders', fn ($q) => $q->where('status', '!=', OrderStatus::Annulee->value))
             ->get()
             ->map(fn (PromoCode $p) => [
-                'code'      => $p->code,
-                'amounts'   => $p->amounts,
+                'code' => $p->code,
+                'amounts' => $p->amounts,
                 'minAmounts' => $p->min_amounts,
                 'firstOrderOnly' => $p->first_order_only,
-                'endsAt'    => $p->ends_at?->toIso8601String(),
+                'endsAt' => $p->ends_at?->toIso8601String(),
             ])->values()->all();
     }
 
@@ -185,25 +185,25 @@ class ReferralService
         }
 
         do {
-            $code = $prefix . '-' . Str::upper(Str::random(5));
+            $code = $prefix.'-'.Str::upper(Str::random(5));
         } while (PromoCode::where('code', $code)->exists());
 
         return PromoCode::create([
-            'code'                => $code,
-            'vendor_id'           => null,                       // financé par AStore
-            'user_id'             => $owner->id,
-            'type'                => 'fixed',
-            'value'               => (float) ($amounts['USD'] ?? 0),
-            'amounts'             => ['USD' => (float) ($amounts['USD'] ?? 0), 'CDF' => (float) ($amounts['CDF'] ?? 0)],
-            'currency'            => 'USD',
-            'min_subtotal'        => (float) ($rules['min_order']['USD'] ?? 0),
-            'min_amounts'         => ['USD' => (float) ($rules['min_order']['USD'] ?? 0), 'CDF' => (float) ($rules['min_order']['CDF'] ?? 0)],
-            'ends_at'             => now()->addDays((int) $rules['valid_days']),
-            'max_uses'            => 1,
+            'code' => $code,
+            'vendor_id' => null,                       // financé par AStore
+            'user_id' => $owner->id,
+            'type' => 'fixed',
+            'value' => (float) ($amounts['USD'] ?? 0),
+            'amounts' => ['USD' => (float) ($amounts['USD'] ?? 0), 'CDF' => (float) ($amounts['CDF'] ?? 0)],
+            'currency' => 'USD',
+            'min_subtotal' => (float) ($rules['min_order']['USD'] ?? 0),
+            'min_amounts' => ['USD' => (float) ($rules['min_order']['USD'] ?? 0), 'CDF' => (float) ($rules['min_order']['CDF'] ?? 0)],
+            'ends_at' => now()->addDays((int) $rules['valid_days']),
+            'max_uses' => 1,
             'max_uses_per_client' => 1,
-            'first_order_only'    => $firstOrder,
-            'is_active'           => true,
-            'created_by'          => $creator->id,
+            'first_order_only' => $firstOrder,
+            'is_active' => true,
+            'created_by' => $creator->id,
         ]);
     }
 
@@ -212,8 +212,8 @@ class ReferralService
         $usd = (float) ($byCurrency['USD'] ?? 0);
         $cdf = (float) ($byCurrency['CDF'] ?? 0);
 
-        return trim(($usd > 0 ? rtrim(rtrim(number_format($usd, 2, ',', ' '), '0'), ',') . ' $' : '')
-            . ($usd > 0 && $cdf > 0 ? ' / ' : '')
-            . ($cdf > 0 ? number_format($cdf, 0, ',', ' ') . ' FC' : ''));
+        return trim(($usd > 0 ? rtrim(rtrim(number_format($usd, 2, ',', ' '), '0'), ',').' $' : '')
+            .($usd > 0 && $cdf > 0 ? ' / ' : '')
+            .($cdf > 0 ? number_format($cdf, 0, ',', ' ').' FC' : ''));
     }
 }

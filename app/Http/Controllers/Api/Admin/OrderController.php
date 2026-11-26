@@ -3,15 +3,19 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\Currency;
+use App\Enums\DeliveryStatus;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Services\DeliveryService;
+use App\Services\FailedDeliveryService;
 use App\Services\OrderWorkflow;
+use App\Support\AdminLimits;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
@@ -31,10 +35,10 @@ class OrderController extends Controller
         $this->authorize('viewAny', Order::class);
 
         $request->validate([
-            'status'   => ['nullable', Rule::enum(OrderStatus::class)],
+            'status' => ['nullable', Rule::enum(OrderStatus::class)],
             'currency' => ['nullable', Rule::enum(Currency::class)],
-            'from'     => ['nullable', 'date'],
-            'to'       => ['nullable', 'date', 'after_or_equal:from'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
 
         $orders = Order::query()
@@ -71,21 +75,21 @@ class OrderController extends Controller
     /** Le colis d'une livraison ratée est revenu : la commande est annulée, le stock remis, l'argent réparti. */
     public function returnReceived(Request $request, Order $order, OrderWorkflow $workflow)
     {
-        
-        $delivery = $order->delivery()->where('status', \App\Enums\DeliveryStatus::Retour->value)->first();
+
+        $delivery = $order->delivery()->where('status', DeliveryStatus::Retour->value)->first();
         abort_unless($delivery, 409, 'Aucun colis en retour pour cette commande.');
 
-        $label = \App\Services\FailedDeliveryService::REASONS[$delivery->failure_reason]['label'] ?? 'Livraison impossible';
+        $label = FailedDeliveryService::REASONS[$delivery->failure_reason]['label'] ?? 'Livraison impossible';
         $order = $workflow->transition($order, OrderStatus::Annulee, $request->user(), null, "Livraison ratée : {$label}. Colis rendu à la boutique.");
 
         return new OrderResource($order->load(self::RELATIONS));
     }
 
     /** Colis perdu ou abîmé pendant la livraison : client remboursé, boutique indemnisée, retenue possible sur la caution. */
-    public function declareLost(Request $request, Order $order, OrderWorkflow $workflow, \App\Services\FailedDeliveryService $failures)
+    public function declareLost(Request $request, Order $order, OrderWorkflow $workflow, FailedDeliveryService $failures)
     {
         $data = $request->validate([
-            'reason'            => ['required', 'string', 'min:5', 'max:300'],
+            'reason' => ['required', 'string', 'min:5', 'max:300'],
             'deduct_from_deposit' => ['nullable', 'numeric', 'min:0'],
         ]);
         abort_unless($order->status === OrderStatus::EnLivraison, 409, 'Seule une commande en cours de livraison peut être déclarée perdue.');
@@ -93,10 +97,10 @@ class OrderController extends Controller
         $deduct = (int) round(((float) ($data['deduct_from_deposit'] ?? 0)) * 100);
         if ($deduct > 0) {
             abort_unless($request->user()->adminCan('finance.manage'), 403, 'Retenir sur une caution demande le droit « Finances ».');
-            \App\Support\AdminLimits::assertCanMove($request->user(), $deduct / 100, $order->payment_currency ?? $order->currency);
+            AdminLimits::assertCanMove($request->user(), $deduct / 100, $order->payment_currency ?? $order->currency);
         }
 
-        $order = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $workflow, $failures, $request, $data, $deduct) {
+        $order = DB::transaction(function () use ($order, $workflow, $failures, $request, $data, $deduct) {
             $order = $workflow->transition($order, OrderStatus::Annulee, $request->user(), null, "Colis perdu ou abîmé : {$data['reason']}");
             $failures->declareLost($order, $request->user(), $data['reason'], $deduct);
 

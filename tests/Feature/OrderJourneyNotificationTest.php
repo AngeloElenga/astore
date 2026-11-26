@@ -10,7 +10,7 @@ use Tests\TestCase;
 /** Chaque étape de la commande prévient les bonnes personnes, avec les détails. */
 class OrderJourneyNotificationTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function has(int $userId, string $type): bool
     {

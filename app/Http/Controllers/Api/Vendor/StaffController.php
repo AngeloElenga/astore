@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\VendorStaff;
 use App\Services\Notifier;
+use App\Services\SubscriptionService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -22,9 +23,9 @@ class StaffController extends Controller
         $staff = VendorStaff::with('user')->where('vendor_id', $request->user()->id)->orderByDesc('is_active')->orderBy('id')->get();
 
         return response()->json([
-            'data'  => $staff->map->toApi()->values(),
+            'data' => $staff->map->toApi()->values(),
             'roles' => collect(VendorStaff::ROLES)->map(fn ($r, $key) => ['value' => $key, 'label' => $r['label'], 'description' => $r['description']])->values(),
-            'max'   => self::MAX_STAFF,
+            'max' => self::MAX_STAFF,
         ]);
     }
 
@@ -33,16 +34,17 @@ class StaffController extends Controller
     {
         $data = $request->validate([
             'login' => ['required', 'string', 'max:150'],
-            'role'  => ['required', Rule::in(array_keys(VendorStaff::ROLES))],
+            'role' => ['required', Rule::in(array_keys(VendorStaff::ROLES))],
         ]);
         $vendor = $request->user();
 
-        abort_if(VendorStaff::where('vendor_id', $vendor->id)->count() >= self::MAX_STAFF, 422, 'Maximum ' . self::MAX_STAFF . ' employés par boutique.');
+        abort_if(VendorStaff::where('vendor_id', $vendor->id)->count() >= self::MAX_STAFF, 422, 'Maximum '.self::MAX_STAFF.' employés par boutique.');
+        app(SubscriptionService::class)->assertCanAddStaff($vendor->id);   // limite de la formule
 
         $login = trim($data['login']);
         $phone = preg_replace('/\D/', '', $login);
         if (str_starts_with($phone, '0')) {
-            $phone = '243' . substr($phone, 1);
+            $phone = '243'.substr($phone, 1);
         }
 
         $user = User::where('email', $login)->orWhere(fn ($q) => strlen($phone) >= 9 ? $q->where('phone', $phone) : $q->whereRaw('1 = 0'))->first();
@@ -55,7 +57,7 @@ class StaffController extends Controller
             $fail('Vous êtes déjà le propriétaire de la boutique.');
         }
         if ($user->role !== UserRole::Client || ! $user->is_active) {
-            $fail("Seul un compte client actif peut devenir employé (pas un autre vendeur, un livreur ni un admin).");
+            $fail('Seul un compte client actif peut devenir employé (pas un autre vendeur, un livreur ni un admin).');
         }
         if (VendorStaff::where('user_id', $user->id)->exists()) {
             $fail('Cette personne est déjà employée par une boutique.');
@@ -66,7 +68,7 @@ class StaffController extends Controller
 
         $shop = $vendor->vendorProfile?->business_name ?? $vendor->name;
         $notifier->notify($user, 'staff.added', "Vous travaillez pour {$shop}",
-            'Vous êtes ' . VendorStaff::ROLES[$data['role']]['label'] . " de la boutique {$shop}. Reconnectez-vous : l’espace boutique apparaît dans votre menu.");
+            'Vous êtes '.VendorStaff::ROLES[$data['role']]['label']." de la boutique {$shop}. Reconnectez-vous : l’espace boutique apparaît dans votre menu.");
 
         return response()->json($staff->load('user')->toApi(), 201);
     }
@@ -76,10 +78,13 @@ class StaffController extends Controller
         abort_unless((int) $staff->vendor_id === (int) $request->user()->id, 404);
 
         $data = $request->validate([
-            'role'      => ['sometimes', Rule::in(array_keys(VendorStaff::ROLES))],
+            'role' => ['sometimes', Rule::in(array_keys(VendorStaff::ROLES))],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
+        if (($data['is_active'] ?? false) === true && ! $staff->is_active) {
+            app(SubscriptionService::class)->assertCanAddStaff($staff->vendor_id);
+        }
         $staff->update($data);
         if (($data['is_active'] ?? true) === false) {
             $staff->user?->tokens()->delete();   // désactivé : déconnecté tout de suite
@@ -109,9 +114,9 @@ class StaffController extends Controller
 
         return response()->json([
             'data' => $page->getCollection()->map(fn (AuditLog $l) => [
-                'id'        => $l->id,
-                'label'     => $l->label,
-                'user'      => $l->user ? ['id' => $l->user->id, 'name' => $l->user->name] : null,
+                'id' => $l->id,
+                'label' => $l->label,
+                'user' => $l->user ? ['id' => $l->user->id, 'name' => $l->user->name] : null,
                 'subjectType' => $l->subject_type,
                 'subjectId' => $l->subject_id,
                 'createdAt' => $l->created_at?->toIso8601String(),

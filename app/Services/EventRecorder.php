@@ -12,19 +12,19 @@ class EventRecorder
     {
         // Ne pas compter dix fois le même produit regardé en quelques minutes
         if ($type === 'view' && $product && UserEvent::where('user_id', $user->id)
-                ->where('type', 'view')
-                ->where('product_id', $product->id)
-                ->where('created_at', '>=', now()->subMinutes(10))
-                ->exists()) {
+            ->where('type', 'view')
+            ->where('product_id', $product->id)
+            ->where('created_at', '>=', now()->subMinutes(10))
+            ->exists()) {
             return;
         }
 
         UserEvent::create([
-            'user_id'     => $user->id,
-            'type'        => $type,
-            'product_id'  => $product?->id,
+            'user_id' => $user->id,
+            'type' => $type,
+            'product_id' => $product?->id,
             'category_id' => $product?->category_id,
-            'query'       => $query !== null ? mb_substr(trim($query), 0, 100) : null,
+            'query' => $query !== null ? mb_substr(trim($query), 0, 100) : null,
         ]);
     }
 }

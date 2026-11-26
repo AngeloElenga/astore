@@ -7,6 +7,7 @@ use App\Push\PushGateway;
 class RecordingPushGateway implements PushGateway
 {
     public array $sent = [];
+
     public array $invalidTokens = [];
 
     public function send(string $token, string $title, string $body, array $data): string

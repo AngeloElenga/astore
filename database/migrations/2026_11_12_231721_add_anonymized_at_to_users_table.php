@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::table('users', fn (Blueprint $table) => $table->timestamp('anonymized_at')->nullable());
     }
+
     public function down(): void
     {
         Schema::table('users', fn (Blueprint $table) => $table->dropColumn('anonymized_at'));

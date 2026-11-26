@@ -19,8 +19,8 @@ class UpdateAvailabilityRequest extends FormRequest
 
         return [
             'is_available' => ['required', 'boolean'],
-            'latitude'     => [Rule::requiredIf($online), 'nullable', 'numeric', 'between:-90,90'],
-            'longitude'    => [Rule::requiredIf($online), 'nullable', 'numeric', 'between:-180,180'],
+            'latitude' => [Rule::requiredIf($online), 'nullable', 'numeric', 'between:-90,90'],
+            'longitude' => [Rule::requiredIf($online), 'nullable', 'numeric', 'between:-180,180'],
         ];
     }
 }

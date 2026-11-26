@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 class ClaimTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     protected function setUp(): void
     {

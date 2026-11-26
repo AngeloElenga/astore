@@ -1,15 +1,22 @@
 <?php
 
-use \App\Http\Middleware\EnsureFeatureEnabled;
-use \App\Http\Middleware\EnsurePhoneVerified;
+use App\Http\Middleware\EnsureAdminPermission;
 use App\Http\Middleware\EnsureAdminTwoFactor;
+use App\Http\Middleware\EnsureFeatureEnabled;
+use App\Http\Middleware\EnsurePhoneVerified;
+use App\Http\Middleware\EnsurePlanFeature;
 use App\Http\Middleware\EnsureProfileValidated;
 use App\Http\Middleware\EnsureTermsAccepted;
+use App\Http\Middleware\RecordAudit;
+use App\Http\Middleware\ResolveVendorStaff;
 use App\Http\Middleware\RoleMiddleware;
+use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -22,15 +29,16 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum']])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'role'      => RoleMiddleware::class,
+            'role' => RoleMiddleware::class,
             'validated' => EnsureProfileValidated::class,
             'phone' => EnsurePhoneVerified::class,
             'terms' => EnsureTermsAccepted::class,
             'admin.2fa' => EnsureAdminTwoFactor::class,
             'feature' => EnsureFeatureEnabled::class,
-            'perm'    => \App\Http\Middleware\EnsureAdminPermission::class,
-            'audit'   => \App\Http\Middleware\RecordAudit::class,
-            'vendor.staff' => \App\Http\Middleware\ResolveVendorStaff::class,
+            'perm' => EnsureAdminPermission::class,
+            'audit' => RecordAudit::class,
+            'vendor.staff' => ResolveVendorStaff::class,
+            'plan' => EnsurePlanFeature::class,
         ]);
 
         // Serveurs intermédiaires de confiance (Next.js, Nginx, Cloudflare…) : TRUSTED_PROXIES=ip1,ip2 dans .env
@@ -38,13 +46,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Limite générale par personne (ou par adresse IP), en plus des limites de chaque route sensible
         $middleware->throttleApi('api');
-        $middleware->api(append: [\App\Http\Middleware\SecurityHeaders::class]);
-    
+        $middleware->api(append: [SecurityHeaders::class, SetLocale::class]);
+
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Suivi des erreurs en production (si le paquet sentry/sentry-laravel est installé et SENTRY_LARAVEL_DSN renseigné)
-        if (class_exists(\Sentry\Laravel\Integration::class)) {
-            \Sentry\Laravel\Integration::handles($exceptions);
+        if (class_exists(Integration::class)) {
+            Integration::handles($exceptions);
         }
 
         $exceptions->shouldRenderJsonWhen(

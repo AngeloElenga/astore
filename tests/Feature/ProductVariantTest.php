@@ -14,11 +14,11 @@ use Tests\TestCase;
 
 class ProductVariantTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     private function fashion(): Category
     {
-        $admin    = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $category = Category::create(['name' => 'Mode', 'slug' => 'mode', 'is_active' => true]);
 
         $this->signIn($admin)->postJson("/api/admin/categories/{$category->id}/attributes", [
@@ -35,11 +35,11 @@ class ProductVariantTest extends TestCase
     public function test_le_vendeur_cree_un_produit_avec_caracteristiques_et_variantes(): void
     {
         $category = $this->fashion();
-        $vendor   = $this->makeVendor();
+        $vendor = $this->makeVendor();
 
         $payload = [
             'category_id' => $category->id, 'name' => 'T-shirt', 'description' => 'Coton', 'price' => 10, 'currency' => 'USD', 'stock' => 0,
-            'specs'    => ['matiere' => 'Coton', 'inconnu' => 'ignoré'],
+            'specs' => ['matiere' => 'Coton', 'inconnu' => 'ignoré'],
             'variants' => [
                 ['options' => ['taille' => 'M'], 'stock' => 4],
                 ['options' => ['taille' => 'L'], 'stock' => 2, 'price' => 12],
@@ -65,8 +65,8 @@ class ProductVariantTest extends TestCase
     public function test_le_client_commande_une_variante(): void
     {
         $category = $this->fashion();
-        $vendor   = $this->makeVendor();
-        $product  = $this->makeProduct($vendor, 10, Currency::Usd, 6);
+        $vendor = $this->makeVendor();
+        $product = $this->makeProduct($vendor, 10, Currency::Usd, 6);
         $product->update(['category_id' => $category->id]);
         $m = $product->variants()->create(['options' => ['taille' => 'M'], 'stock' => 4]);
         $l = $product->variants()->create(['options' => ['taille' => 'L'], 'stock' => 2, 'price' => 12]);

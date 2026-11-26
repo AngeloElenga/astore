@@ -23,7 +23,7 @@ class MoneyController extends Controller
         $config = $settings->all();
 
         $balances = collect(Currency::cases())->mapWithKeys(fn (Currency $c) => [$c->value => [
-            'deposit'  => $deposits->balance($driver, $c) / 100,
+            'deposit' => $deposits->balance($driver, $c) / 100,
             'cashOwed' => $ledger->balance(LedgerAccount::DriverCash, $driver->id, $c) / 100,
         ]]);
 
@@ -34,13 +34,13 @@ class MoneyController extends Controller
             ->limit(30)
             ->get()
             ->map(fn (LedgerEntry $e) => [
-                'id'        => $e->id,
-                'account'   => $e->account->value,
-                'kind'      => $e->kind,
-                'currency'  => $e->currency->value,
-                'amount'    => (float) $e->amount,
-                'note'      => $e->note,
-                'orderId'   => $e->order_id,
+                'id' => $e->id,
+                'account' => $e->account->value,
+                'kind' => $e->kind,
+                'currency' => $e->currency->value,
+                'amount' => (float) $e->amount,
+                'note' => $e->note,
+                'orderId' => $e->order_id,
                 'createdAt' => $e->created_at->toIso8601String(),
             ]);
 
@@ -51,32 +51,32 @@ class MoneyController extends Controller
             ->limit(10)
             ->get()
             ->map(fn (Rating $r) => [
-                'score'     => $r->score,
-                'comment'   => $r->comment,
-                'author'    => Str::before((string) $r->rater?->name, ' '),
+                'score' => $r->score,
+                'comment' => $r->comment,
+                'author' => Str::before((string) $r->rater?->name, ' '),
                 'createdAt' => $r->created_at->toIso8601String(),
             ]);
 
         $done = $deliveries->confirmedCount($driver);
 
         return response()->json([
-            'balances'          => $balances,
-            'depositMin'        => $config['driver']['deposit_min'],
-            'cashLimit'         => $config['cash']['driver_max_holding'],
-            'warnPercent'       => (int) ($config['cash']['warn_at_percent'] ?? 80),
+            'balances' => $balances,
+            'depositMin' => $config['driver']['deposit_min'],
+            'cashLimit' => $config['cash']['driver_max_holding'],
+            'warnPercent' => (int) ($config['cash']['warn_at_percent'] ?? 80),
             'remitInstructions' => $config['driver']['remit_instructions'] ?? null,
-            'history'           => $history,
-            'level'             => [
+            'history' => $history,
+            'level' => [
                 'confirmedDeliveries' => $done,
-                'trustedAfter'        => (int) $config['driver']['trusted_after'],
-                'isTrusted'           => $done >= (int) $config['driver']['trusted_after'],
-                'highValue'           => $config['driver']['high_value'],
+                'trustedAfter' => (int) $config['driver']['trusted_after'],
+                'isTrusted' => $done >= (int) $config['driver']['trusted_after'],
+                'highValue' => $config['driver']['high_value'],
             ],
-            'rating'            => [
+            'rating' => [
                 'average' => $driver->rating_average !== null ? (float) $driver->rating_average : null,
-                'count'   => (int) $driver->rating_count,
+                'count' => (int) $driver->rating_count,
             ],
-            'ratings'           => $ratings,
+            'ratings' => $ratings,
         ]);
     }
 }

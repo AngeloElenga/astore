@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Category;
 use App\Models\UserNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -12,7 +11,7 @@ use Tests\TestCase;
 
 class CatalogAdminTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_l_admin_gere_les_categories(): void
     {
@@ -31,7 +30,7 @@ class CatalogAdminTest extends TestCase
 
     public function test_une_categorie_avec_produits_ne_se_supprime_pas_mais_se_desactive(): void
     {
-        $admin   = $this->makeAdmin();
+        $admin = $this->makeAdmin();
         $product = $this->makeProduct($this->makeVendor());
 
         $this->signIn($admin);
@@ -52,8 +51,8 @@ class CatalogAdminTest extends TestCase
 
     public function test_un_produit_bloque_disparait_et_le_vendeur_voit_le_motif(): void
     {
-        $admin   = $this->makeAdmin();
-        $vendor  = $this->makeVendor();
+        $admin = $this->makeAdmin();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         [$client, $address] = $this->makeClient();
 
@@ -81,7 +80,7 @@ class CatalogAdminTest extends TestCase
     public function test_les_images_sont_reduites_et_ont_une_miniature(): void
     {
         Storage::fake('public');
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
 
         $this->signIn($vendor)->post(
@@ -93,7 +92,7 @@ class CatalogAdminTest extends TestCase
         $image = $product->images()->firstOrFail();
 
         [$width, $height] = getimagesize(Storage::disk('public')->path($image->path));
-        [$thumbWidth]     = getimagesize(Storage::disk('public')->path($image->thumb_path));
+        [$thumbWidth] = getimagesize(Storage::disk('public')->path($image->thumb_path));
 
         $this->assertSame(1200, $width);
         $this->assertSame(800, $height);   // les proportions sont gardées
@@ -104,7 +103,7 @@ class CatalogAdminTest extends TestCase
     {
         [$order, $vendor] = $this->readyOrder();
 
-        $response = $this->signIn($vendor)->get('/api/vendor/reports/sales?from=' . now()->subDay()->toDateString() . '&to=' . now()->toDateString());
+        $response = $this->signIn($vendor)->get('/api/vendor/reports/sales?from='.now()->subDay()->toDateString().'&to='.now()->toDateString());
 
         $response->assertOk();
         $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));

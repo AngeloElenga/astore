@@ -3,6 +3,7 @@
 use App\Enums\UserRole;
 use App\Models\Order;
 use App\Models\User;
+use App\Models\VendorStaff;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -22,7 +23,7 @@ Broadcast::channel('orders.{orderId}', function (User $user, int $orderId) {
     }
 
     // Employé de la boutique (espace « commandes ») : il suit aussi la commande
-    $staff = \App\Models\VendorStaff::activeFor($user);
+    $staff = VendorStaff::activeFor($user);
     if ($staff && (int) $staff->vendor_id === (int) $order->vendor_id && $staff->can('orders')) {
         return true;
     }

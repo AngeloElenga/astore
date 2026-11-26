@@ -16,13 +16,13 @@ class PriceOffer extends Model
     protected function casts(): array
     {
         return [
-            'currency'     => Currency::class,
-            'list_price'   => 'decimal:2',
+            'currency' => Currency::class,
+            'list_price' => 'decimal:2',
             'client_price' => 'decimal:2',
             'vendor_price' => 'decimal:2',
             'agreed_price' => 'decimal:2',
-            'respond_by'   => 'datetime',
-            'valid_until'  => 'datetime',
+            'respond_by' => 'datetime',
+            'valid_until' => 'datetime',
         ];
     }
 

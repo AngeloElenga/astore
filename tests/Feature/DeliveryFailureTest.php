@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 class DeliveryFailureTest extends TestCase
 {
-    use RefreshDatabase, BuildsScenarios;
+    use BuildsScenarios, RefreshDatabase;
 
     public function test_client_absent_colis_rendu_rembourse_sans_les_frais_et_livreur_paye(): void
     {
@@ -87,7 +87,7 @@ class DeliveryFailureTest extends TestCase
 
     public function test_liste_des_boutiques_et_vues_produit(): void
     {
-        $vendor  = $this->makeVendor();
+        $vendor = $this->makeVendor();
         $product = $this->makeProduct($vendor);
         $this->makeVendor();   // boutique sans produit : pas listée
 

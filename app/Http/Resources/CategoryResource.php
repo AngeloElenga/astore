@@ -15,14 +15,14 @@ class CategoryResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'           => $this->id,
-            'name'         => $this->name,
-            'slug'         => $this->slug,
-            'icon'         => $this->icon,
-            'description'  => $this->description,
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'icon' => $this->icon,
+            'description' => $this->description,
             'productCount' => $this->whenCounted('products'),
-            'isActive'     => (bool) $this->is_active,
-            'position'     => (int) $this->position,
+            'isActive' => (bool) $this->is_active,
+            'position' => (int) $this->position,
         ];
     }
 }

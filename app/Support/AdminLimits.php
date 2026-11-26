@@ -21,6 +21,6 @@ class AdminLimits
 
         $limit = (float) $admin->admin_refund_limit;
 
-        abort_if($usd > $limit + 0.001, 403, 'Montant au-delà de votre plafond (' . number_format($limit, 2, ',', ' ') . ' $ par opération) : demandez au Super Admin.');
+        abort_if($usd > $limit + 0.001, 403, 'Montant au-delà de votre plafond ('.number_format($limit, 2, ',', ' ').' $ par opération) : demandez au Super Admin.');
     }
 }

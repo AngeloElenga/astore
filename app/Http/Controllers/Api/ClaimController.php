@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\OrderStatus;
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ClaimResource;
 use App\Models\Claim;
@@ -43,15 +42,15 @@ class ClaimController extends Controller
         abort_if($order->claim()->exists(), 409, 'Un problème a déjà été signalé pour cette commande.');
 
         $deliveredAt = $order->delivery?->completed_at ?? $order->updated_at;
-        $window      = (int) ($settings->all()['claims']['window_days'] ?? 3);
+        $window = (int) ($settings->all()['claims']['window_days'] ?? 3);
 
         abort_if($deliveredAt->lt(now()->subDays($window)), 422, "Le délai de {$window} jours pour signaler un problème est dépassé. Contactez le support.");
 
         $data = $request->validate([
-            'reason'      => ['required', Rule::in(Claim::REASONS)],
+            'reason' => ['required', Rule::in(Claim::REASONS)],
             'description' => ['required', 'string', 'min:10', 'max:2000'],
-            'photos'      => ['nullable', 'array', 'max:3'],
-            'photos.*'    => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+            'photos' => ['nullable', 'array', 'max:3'],
+            'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
         ]);
 
         $paths = collect($request->file('photos', []))
@@ -59,13 +58,13 @@ class ClaimController extends Controller
             ->all();
 
         $claim = Claim::create([
-            'order_id'    => $order->id,
-            'client_id'   => $client->id,
-            'vendor_id'   => $order->vendor_id,
-            'reason'      => $data['reason'],
+            'order_id' => $order->id,
+            'client_id' => $client->id,
+            'vendor_id' => $order->vendor_id,
+            'reason' => $data['reason'],
             'description' => $data['description'],
-            'photos'      => $paths,
-            'status'      => Claim::OPEN,
+            'photos' => $paths,
+            'status' => Claim::OPEN,
         ]);
 
         $title = "Problème signalé : {$order->order_number}";
@@ -82,7 +81,7 @@ class ClaimController extends Controller
     /** Photo d'une réclamation : client, boutique concernée ou admin uniquement. */
     public function photo(Request $request, Claim $claim, int $index)
     {
-        $user    = $request->user();
+        $user = $request->user();
         $allowed = $user->isAdmin() || in_array((int) $user->id, [(int) $claim->client_id, (int) $claim->vendor_id], true);
 
         abort_unless($allowed, 403);
@@ -140,10 +139,10 @@ class ClaimController extends Controller
         ]);
 
         $claim->update([
-            'status'         => $data['decision'],
+            'status' => $data['decision'],
             'admin_response' => $data['response'],
-            'resolved_by'    => $request->user()->id,
-            'resolved_at'    => now(),
+            'resolved_by' => $request->user()->id,
+            'resolved_at' => now(),
         ]);
 
         $this->notifier->notify(

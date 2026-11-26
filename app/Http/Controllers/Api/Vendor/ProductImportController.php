@@ -16,13 +16,13 @@ class ProductImportController extends Controller
 
     public function export(Request $request, ProductImportService $service)
     {
-        return response()->download($service->spreadsheet($request->user(), true), 'mes-produits-' . now()->format('Y-m-d') . '.xlsx')->deleteFileAfterSend();
+        return response()->download($service->spreadsheet($request->user(), true), 'mes-produits-'.now()->format('Y-m-d').'.xlsx')->deleteFileAfterSend();
     }
 
     public function import(Request $request, ProductImportService $service)
     {
         $request->validate([
-            'file'    => ['required', 'file', 'max:4096', 'mimes:xlsx,xls,csv,txt'],
+            'file' => ['required', 'file', 'max:4096', 'mimes:xlsx,xls,csv,txt'],
             'confirm' => ['sometimes', 'boolean'],
         ]);
 

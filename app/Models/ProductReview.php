@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class ProductReview extends Model
 {
@@ -29,7 +30,7 @@ class ProductReview extends Model
     /** Photos prêtes pour l'affichage : [{url, thumb}] */
     public function photoUrls(): array
     {
-        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $disk = Storage::disk('public');
 
         return array_map(fn (array $p) => ['url' => $disk->url($p['path']), 'thumb' => $disk->url($p['thumb'] ?? $p['path'])], $this->photos ?? []);
     }

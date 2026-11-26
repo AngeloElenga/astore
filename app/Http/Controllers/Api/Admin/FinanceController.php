@@ -14,28 +14,29 @@ use App\Models\LedgerEntry;
 use App\Models\Payment;
 use App\Models\Payout;
 use App\Models\User;
+use App\Services\DepositService;
 use App\Services\LedgerService;
 use App\Services\PayoutService;
+use App\Services\PlatformSettings;
 use App\Services\RefundService;
 use App\Services\SettlementService;
+use App\Support\AdminLimits;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use App\Services\DepositService;
-use App\Services\PlatformSettings;
 
 class FinanceController extends Controller
 {
-        public function summary(LedgerService $ledger, PlatformSettings $settings)
+    public function summary(LedgerService $ledger, PlatformSettings $settings)
     {
         $config = $settings->all();
 
         $currencies = collect(Currency::cases())->mapWithKeys(fn (Currency $c) => [$c->value => [
-            'escrowHeld'      => $ledger->total(LedgerAccount::Escrow, $c) / 100,        // Argent des clients en attente de livraison
+            'escrowHeld' => $ledger->total(LedgerAccount::Escrow, $c) / 100,        // Argent des clients en attente de livraison
             'platformRevenue' => $ledger->total(LedgerAccount::Platform, $c) / 100,      // Ce que gagne la plateforme
-            'owedToVendors'   => $ledger->total(LedgerAccount::Vendor, $c) / 100,        // Dû aux vendeurs
-            'owedToDrivers'   => $ledger->total(LedgerAccount::Driver, $c) / 100,        // Dû aux livreurs
-            'driverCashOwed'  => $ledger->total(LedgerAccount::DriverCash, $c) / 100,    // Cash total détenu par les livreurs
-            'driverDeposits'  => $ledger->total(LedgerAccount::DriverDeposit, $c) / 100, // Cautions bloquées
+            'owedToVendors' => $ledger->total(LedgerAccount::Vendor, $c) / 100,        // Dû aux vendeurs
+            'owedToDrivers' => $ledger->total(LedgerAccount::Driver, $c) / 100,        // Dû aux livreurs
+            'driverCashOwed' => $ledger->total(LedgerAccount::DriverCash, $c) / 100,    // Cash total détenu par les livreurs
+            'driverDeposits' => $ledger->total(LedgerAccount::DriverDeposit, $c) / 100, // Cautions bloquées
         ]]);
 
         $owing = LedgerEntry::query()->toBase()
@@ -52,28 +53,28 @@ class FinanceController extends Controller
             ->keyBy('id');
 
         $maxHoldingConfig = $config['cash']['driver_max_holding'] ?? ['USD' => 50, 'CDF' => 120000];
-        $warnPercent      = $config['cash']['warn_at_percentage'] ?? 80;
+        $warnPercent = $config['cash']['warn_at_percentage'] ?? 80;
 
         return response()->json([
-            'currencies'       => $currencies,
+            'currencies' => $currencies,
             'driversOwingCash' => $owing->map(function ($r) use ($drivers, $maxHoldingConfig, $warnPercent) {
                 $owedAmount = round(((float) $r->owed) / 100, 2); // Correction : conversion centimes -> montant réel
-                $limit      = (float) ($maxHoldingConfig[$r->currency] ?? 0);
-                $ratio      = $limit > 0 ? round(($owedAmount / $limit) * 100) : 0;
+                $limit = (float) ($maxHoldingConfig[$r->currency] ?? 0);
+                $ratio = $limit > 0 ? round(($owedAmount / $limit) * 100) : 0;
 
                 return [
-                    'driverId'    => (int) $r->user_id,
-                    'name'        => $drivers[$r->user_id]?->name,
-                    'phone'       => $drivers[$r->user_id]?->phone,
-                    'currency'    => $r->currency,
-                    'owed'        => $owedAmount,
-                    'limit'       => $limit,
+                    'driverId' => (int) $r->user_id,
+                    'name' => $drivers[$r->user_id]?->name,
+                    'phone' => $drivers[$r->user_id]?->phone,
+                    'currency' => $r->currency,
+                    'owed' => $owedAmount,
+                    'limit' => $limit,
                     'percentUsed' => $ratio,
-                    'isWarning'   => $ratio >= $warnPercent && $ratio < 100, // Ex: orange entre 80% et 99%
-                    'isBlocked'   => $ratio >= 100,                          // Ex: rouge à 100% ou plus
+                    'isWarning' => $ratio >= $warnPercent && $ratio < 100, // Ex: orange entre 80% et 99%
+                    'isBlocked' => $ratio >= 100,                          // Ex: rouge à 100% ou plus
                 ];
             })->values(),
-            'payoutsByStatus'  => Payout::query()->toBase()
+            'payoutsByStatus' => Payout::query()->toBase()
                 ->selectRaw('status, COUNT(*) as n')
                 ->groupBy('status')
                 ->pluck('n', 'status'),
@@ -81,12 +82,11 @@ class FinanceController extends Controller
         ]);
     }
 
-
     public function payouts(Request $request)
     {
         $request->validate([
             'status' => ['nullable', Rule::enum(PayoutStatus::class)],
-            'type'   => ['nullable', Rule::enum(PayoutType::class)],
+            'type' => ['nullable', Rule::enum(PayoutType::class)],
         ]);
 
         $payouts = Payout::with('user:id,name')
@@ -97,7 +97,7 @@ class FinanceController extends Controller
 
         return response()->json($payouts->through(fn (Payout $p) => WalletController::format($p) + [
             'recipient' => $p->user?->name,
-            'orderId'   => $p->order_id,
+            'orderId' => $p->order_id,
         ]));
     }
 
@@ -108,24 +108,25 @@ class FinanceController extends Controller
 
     public function paymentsToReview()
     {
-        $payments = Payment::with('checkout:id,client_id,total')
+        $payments = Payment::with(['checkout:id,client_id,total', 'subscription:id,vendor_id'])
             ->where('status', PaymentStatus::Review->value)
             ->latest('id')
             ->paginate(20);
 
         return response()->json($payments->through(fn (Payment $p) => [
-            'id'        => $p->id,
-            'reason'    => $p->failure_reason,
-            'amount'    => (float) $p->amount,
-            'currency'  => $p->currency->value,
-            'clientId'  => $p->checkout?->client_id,
+            'id' => $p->id,
+            'reason' => $p->failure_reason,
+            'amount' => (float) $p->amount,
+            'currency' => $p->currency->value,
+            'clientId' => $p->checkout?->client_id ?? $p->subscription?->vendor_id,
+            'kind' => $p->vendor_subscription_id ? 'subscription' : 'checkout',
             'createdAt' => $p->created_at->toIso8601String(),
         ]));
     }
 
-    public function refundPayment(\Illuminate\Http\Request $request, Payment $payment, RefundService $refunds)
+    public function refundPayment(Request $request, Payment $payment, RefundService $refunds)
     {
-        \App\Support\AdminLimits::assertCanMove($request->user(), (float) $payment->amount, $payment->currency);
+        AdminLimits::assertCanMove($request->user(), (float) $payment->amount, $payment->currency);
 
         return response()->json(WalletController::format($refunds->refundPayment($payment)), 201);
     }
@@ -137,8 +138,8 @@ class FinanceController extends Controller
 
         $data = $request->validate([
             'currency' => ['required', Rule::enum(Currency::class)],
-            'amount'   => ['required', 'numeric', 'min:0.01'],
-            'note'     => ['nullable', 'string', 'max:200'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'note' => ['nullable', 'string', 'max:200'],
         ]);
 
         $owed = $settlement->recordCashRemittance(
@@ -172,11 +173,11 @@ class FinanceController extends Controller
 
         $data = $request->validate([
             'currency' => ['required', Rule::enum(Currency::class)],
-            'amount'   => ['required', 'numeric', 'min:0.01'],
-            'note'     => ['nullable', 'string', 'max:200'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'note' => ['nullable', 'string', 'max:200'],
         ]);
 
-        \App\Support\AdminLimits::assertCanMove($request->user(), (float) $data['amount'], Currency::from($data['currency']));
+        AdminLimits::assertCanMove($request->user(), (float) $data['amount'], Currency::from($data['currency']));
 
         $balance = $action(Currency::from($data['currency']), (int) round(((float) $data['amount']) * 100), $data['note'] ?? null);
 
@@ -191,7 +192,7 @@ class FinanceController extends Controller
         $config = $settings->all();
 
         $balances = collect(Currency::cases())->mapWithKeys(fn (Currency $c) => [$c->value => [
-            'deposit'  => $deposits->balance($user, $c) / 100,
+            'deposit' => $deposits->balance($user, $c) / 100,
             'cashOwed' => $ledger->balance(LedgerAccount::DriverCash, $user->id, $c) / 100,
         ]]);
 
@@ -202,20 +203,20 @@ class FinanceController extends Controller
             ->limit(20)
             ->get()
             ->map(fn (LedgerEntry $e) => [
-                'id'        => $e->id,
-                'account'   => $e->account->value,
-                'kind'      => $e->kind,
-                'currency'  => $e->currency->value,
-                'amount'    => (float) $e->amount,
-                'note'      => $e->note,
+                'id' => $e->id,
+                'account' => $e->account->value,
+                'kind' => $e->kind,
+                'currency' => $e->currency->value,
+                'amount' => (float) $e->amount,
+                'note' => $e->note,
                 'createdAt' => $e->created_at->toIso8601String(),
             ]);
 
         return response()->json([
-            'balances'   => $balances,
+            'balances' => $balances,
             'depositMin' => $config['driver']['deposit_min'],
-            'cashLimit'  => $config['cash']['driver_max_holding'] ?? null,
-            'history'    => $history,
+            'cashLimit' => $config['cash']['driver_max_holding'] ?? null,
+            'history' => $history,
         ]);
     }
 }

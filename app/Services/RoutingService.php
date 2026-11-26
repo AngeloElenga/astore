@@ -39,8 +39,8 @@ class RoutingService
     /** Estimation simple : distance à vol d'oiseau × coefficient routier, vitesse moyenne fixe, sans trafic. */
     public function fallback(float $fromLat, float $fromLng, float $toLat, float $toLng): RouteEstimate
     {
-        $all   = $this->settings->all();
-        $km    = round($this->distance->km($fromLat, $fromLng, $toLat, $toLng) * (float) $all['delivery']['road_factor'], 2);
+        $all = $this->settings->all();
+        $km = round($this->distance->km($fromLat, $fromLng, $toLat, $toLng) * (float) $all['delivery']['road_factor'], 2);
         $speed = max(1.0, (float) $all['routing']['average_speed_kmh']);
 
         return new RouteEstimate($km, max(1, (int) ceil($km / $speed * 60)), null, 'estimate');

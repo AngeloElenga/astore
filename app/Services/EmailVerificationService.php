@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Mail\VerificationCodeMail;
 use App\Models\EmailVerificationCode;
 use App\Models\User;
-use App\Services\EmailNotifier;
+use App\Support\Translate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -13,7 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class EmailVerificationService
 {
-    private const TTL_MINUTES  = 30;
+    private const TTL_MINUTES = 30;
+
     private const MAX_ATTEMPTS = 5;
 
     public function __construct(private EmailNotifier $emails) {}
@@ -39,7 +40,7 @@ class EmailVerificationService
             ['email' => mb_strtolower($user->email), 'code_hash' => $this->hash($code), 'attempts' => 0, 'expires_at' => now()->addMinutes(self::TTL_MINUTES)],
         );
 
-        Mail::to($user->email)->send(new VerificationCodeMail($code));
+        Mail::to($user->email)->send(tap(new VerificationCodeMail($code), fn ($m) => $m->lang = Translate::for($user)));
     }
 
     public function verify(User $user, string $code): void

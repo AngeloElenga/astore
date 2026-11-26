@@ -7,6 +7,7 @@ use App\Http\Requests\Vendor\UploadProductImagesRequest;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Services\Ai\ProductModerator;
 use App\Services\ImageService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +22,7 @@ class ProductImageController extends Controller
 
         if ($product->images()->count() + count($files) > self::MAX_IMAGES) {
             throw ValidationException::withMessages([
-                'images' => ['Maximum ' . self::MAX_IMAGES . ' images par produit.'],
+                'images' => ['Maximum '.self::MAX_IMAGES.' images par produit.'],
             ]);
         }
 
@@ -33,7 +34,7 @@ class ProductImageController extends Controller
             );
         }
 
-        \App\Services\Ai\ProductModerator::queue($product);   // la photo est relue par l'IA (si activée)
+        ProductModerator::queue($product);   // la photo est relue par l'IA (si activée)
 
         return (new ProductResource($product->load(['category', 'images'])))
             ->response()
@@ -44,7 +45,7 @@ class ProductImageController extends Controller
     {
         $this->authorize('update', $product);
 
-       Storage::disk('public')->delete(array_filter([$image->path, $image->thumb_path]));
+        Storage::disk('public')->delete(array_filter([$image->path, $image->thumb_path]));
         $image->delete();
 
         return response()->noContent();

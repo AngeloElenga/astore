@@ -24,7 +24,7 @@ class ProfileController extends Controller
     {
         $user = $request->user();
         $data = $request->safe()->except('id_document_photo');
-        $old  = null;
+        $old = null;
 
         // La pièce d'identité est enregistrée en privé (jamais accessible par une adresse publique)
         if ($request->hasFile('id_document_photo')) {

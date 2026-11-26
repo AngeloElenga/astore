@@ -13,11 +13,11 @@ class OidcVerifier
 {
     private const PROVIDERS = [
         'google' => [
-            'jwks'    => 'https://www.googleapis.com/oauth2/v3/certs',
+            'jwks' => 'https://www.googleapis.com/oauth2/v3/certs',
             'issuers' => ['https://accounts.google.com', 'accounts.google.com'],
         ],
         'apple' => [
-            'jwks'    => 'https://appleid.apple.com/auth/keys',
+            'jwks' => 'https://appleid.apple.com/auth/keys',
             'issuers' => ['https://appleid.apple.com'],
         ],
     ];
@@ -25,7 +25,7 @@ class OidcVerifier
     /** Vérifie la signature, l'émetteur, le destinataire et l'expiration. Retourne les informations du jeton. */
     public function verify(string $provider, string $idToken): array
     {
-        $config    = self::PROVIDERS[$provider];
+        $config = self::PROVIDERS[$provider];
         $audiences = array_values(array_filter(array_map('trim', explode(',', (string) config("services.{$provider}.client_ids")))));
 
         abort_if($audiences === [], 500, "La connexion {$provider} n'est pas configurée.");

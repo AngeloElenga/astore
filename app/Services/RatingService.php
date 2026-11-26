@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
+use App\Enums\UserRole;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductReview;
@@ -11,6 +12,7 @@ use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class RatingService
@@ -77,8 +79,8 @@ class RatingService
     }
 
     /**
-     * @param array<int, array{target:string, score:int, comment?:?string}> $ratings
-     * @param array<int, array{product_id:int, score:int, comment?:?string}> $products
+     * @param  array<int, array{target:string, score:int, comment?:?string}>  $ratings
+     * @param  array<int, array{product_id:int, score:int, comment?:?string}>  $products
      */
     public function submit(User $rater, Order $order, array $ratings, array $products): void
     {
@@ -87,15 +89,16 @@ class RatingService
         abort_if($role === null, 403);
         abort_unless($this->isOpen($order), 422, "Le délai pour noter cette commande est dépassé, ou la commande n'est pas livrée.");
 
-        $errors      = [];
-        $rateeUsers  = [];
-        $scores      = [];
+        $errors = [];
+        $rateeUsers = [];
+        $scores = [];
 
         foreach ($ratings as $i => $item) {
             $target = $item['target'];
 
             if ($target === $role) {
                 $errors["ratings.{$i}.target"][] = 'Vous ne pouvez pas vous noter vous-même.';
+
                 continue;
             }
 
@@ -103,11 +106,12 @@ class RatingService
 
             if (! $ratee) {
                 $errors["ratings.{$i}.target"][] = "Aucun {$target} sur cette commande.";
+
                 continue;
             }
 
             $rateeUsers[$target] = $ratee;
-            $scores[$target]     = (int) $item['score'];
+            $scores[$target] = (int) $item['score'];
         }
 
         if ($products !== [] && $role !== 'client') {
@@ -118,7 +122,7 @@ class RatingService
 
         foreach ($products as $i => $item) {
             if (! in_array((int) $item['product_id'], $orderProductIds, true)) {
-                $errors["products.{$i}.product_id"][] = "Ce produit ne fait pas partie de la commande.";
+                $errors["products.{$i}.product_id"][] = 'Ce produit ne fait pas partie de la commande.';
             }
         }
 
@@ -130,22 +134,22 @@ class RatingService
             DB::transaction(function () use ($rater, $order, $ratings, $products, $rateeUsers) {
                 foreach ($ratings as $item) {
                     Rating::create([
-                        'order_id'   => $order->id,
-                        'rater_id'   => $rater->id,
-                        'ratee_id'   => $rateeUsers[$item['target']]->id,
+                        'order_id' => $order->id,
+                        'rater_id' => $rater->id,
+                        'ratee_id' => $rateeUsers[$item['target']]->id,
                         'ratee_role' => $item['target'],
-                        'score'      => (int) $item['score'],
-                        'comment'    => $item['comment'] ?? null,
+                        'score' => (int) $item['score'],
+                        'comment' => $item['comment'] ?? null,
                     ]);
                 }
 
                 foreach ($products as $item) {
                     ProductReview::create([
                         'product_id' => (int) $item['product_id'],
-                        'order_id'   => $order->id,
-                        'user_id'    => $rater->id,
-                        'score'      => (int) $item['score'],
-                        'comment'    => $item['comment'] ?? null,
+                        'order_id' => $order->id,
+                        'user_id' => $rater->id,
+                        'score' => (int) $item['score'],
+                        'comment' => $item['comment'] ?? null,
                     ]);
                 }
             });
@@ -171,9 +175,9 @@ class RatingService
                         $product->vendor,
                         'review.new',
                         "Nouvel avis : {$item['score']}/5",
-                        '« ' . \Illuminate\Support\Str::limit($product->name, 40) . ' »'
-                            . (! empty($item['comment']) ? ' — ' . \Illuminate\Support\Str::limit($item['comment'], 90) : '')
-                            . ((app(\App\Services\PlatformSettings::class)->all()['features']['review_replies'] ?? true) ? ' Vous pouvez y répondre.' : ''),
+                        '« '.Str::limit($product->name, 40).' »'
+                            .(! empty($item['comment']) ? ' — '.Str::limit($item['comment'], 90) : '')
+                            .((app(PlatformSettings::class)->all()['features']['review_replies'] ?? true) ? ' Vous pouvez y répondre.' : ''),
                         ['reviewProductId' => $product->id],
                     );
                 }
@@ -194,8 +198,17 @@ class RatingService
 
         $user->forceFill([
             'rating_average' => $total > 0 ? round((float) $stats->average, 2) : null,
-            'rating_count'   => $total,
+            'rating_count' => $total,
         ])->save();
+
+        // Livreur : la note fait partie de son niveau
+        if ($user->role === UserRole::Livreur) {
+            try {
+                app(DriverLevelService::class)->refresh($user);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         $rules = $this->settings->all()['reviews'];
 
@@ -219,17 +232,17 @@ class RatingService
 
         $product->forceFill([
             'rating_average' => $total > 0 ? round((float) $stats->average, 2) : null,
-            'reviews_count'  => $total,
+            'reviews_count' => $total,
         ])->save();
     }
 
     private function userFor(Order $order, string $target): ?User
     {
         $id = match ($target) {
-            'client'  => $order->client_id,
+            'client' => $order->client_id,
             'vendeur' => $order->vendor_id,
             'livreur' => $order->driver_id,
-            default   => null,
+            default => null,
         };
 
         return $id ? User::find($id) : null;

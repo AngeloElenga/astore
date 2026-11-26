@@ -18,19 +18,19 @@ class DemoProductSeeder extends Seeder
 
         $vendor = User::firstOrNew(['email' => 'vendeur.demo@astore.test']);
         $vendor->forceFill([
-            'name'      => 'Vendeur Démo',
-            'password'  => 'Password123',
-            'role'      => UserRole::Vendeur,
+            'name' => 'Vendeur Démo',
+            'password' => 'Password123',
+            'role' => UserRole::Vendeur,
             'is_active' => true,
         ])->save();
 
         $profile = $vendor->vendorProfile()->updateOrCreate([], [
             'business_name' => 'Boutique Démo',
-            'street'        => 'Avenue de la Justice 10',
-            'district'      => 'Gombe',
-            'city'          => 'Kinshasa',
-            'latitude'      => -4.3217,
-            'longitude'     => 15.3069,
+            'street' => 'Avenue de la Justice 10',
+            'district' => 'Gombe',
+            'city' => 'Kinshasa',
+            'latitude' => -4.3217,
+            'longitude' => 15.3069,
         ]);
 
         // is_validated n'est pas remplissable en masse : on le force (seeder uniquement)
@@ -49,10 +49,10 @@ class DemoProductSeeder extends Seeder
                 [
                     'category_id' => Category::where('name', $category)->value('id'),
                     'description' => "Description de test pour « {$name} ».",
-                    'price'       => $price,
-                    'currency'    => $currency,
-                    'stock'       => $stock,
-                    'is_active'   => true,
+                    'price' => $price,
+                    'currency' => $currency,
+                    'stock' => $stock,
+                    'is_active' => true,
                 ]
             );
         }

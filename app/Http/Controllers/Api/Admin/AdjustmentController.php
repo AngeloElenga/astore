@@ -9,6 +9,7 @@ use App\Models\Adjustment;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\AdjustmentService;
+use App\Support\AdminLimits;
 use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,15 +22,15 @@ class AdjustmentController extends Controller
         $items = Adjustment::with(['admin:id,name', 'user:id,name'])->latest('id')->paginate(20);
 
         return response()->json($items->through(fn (Adjustment $a) => [
-            'id'        => $a->id,
-            'type'      => $a->type,
-            'currency'  => $a->currency->value,
-            'amount'    => (float) $a->amount,
-            'split'     => $a->split,
-            'reason'    => $a->reason,
-            'orderId'   => $a->order_id,
-            'user'      => $a->user?->name,
-            'admin'     => $a->admin?->name,
+            'id' => $a->id,
+            'type' => $a->type,
+            'currency' => $a->currency->value,
+            'amount' => (float) $a->amount,
+            'split' => $a->split,
+            'reason' => $a->reason,
+            'orderId' => $a->order_id,
+            'user' => $a->user?->name,
+            'admin' => $a->admin?->name,
             'createdAt' => $a->created_at->toIso8601String(),
         ]));
     }
@@ -37,16 +38,16 @@ class AdjustmentController extends Controller
     public function refundDelivered(Request $request, Order $order, AdjustmentService $adjustments)
     {
         $data = $request->validate([
-            'vendor_amount'   => ['required', 'numeric', 'min:0'],
-            'driver_amount'   => ['required', 'numeric', 'min:0'],
+            'vendor_amount' => ['required', 'numeric', 'min:0'],
+            'driver_amount' => ['required', 'numeric', 'min:0'],
             'platform_amount' => ['required', 'numeric', 'min:0'],
-            'reason'          => ['required', 'string', 'min:5', 'max:300'],
-            'operator'        => ['nullable', Rule::enum(MobileOperator::class)],
-            'phone'           => ['nullable', 'string'],
+            'reason' => ['required', 'string', 'min:5', 'max:300'],
+            'operator' => ['nullable', Rule::enum(MobileOperator::class)],
+            'phone' => ['nullable', 'string'],
         ]);
 
         // Plafond du sous-admin : sur le total remboursé au client
-        \App\Support\AdminLimits::assertCanMove($request->user(),
+        AdminLimits::assertCanMove($request->user(),
             (float) $data['vendor_amount'] + (float) $data['driver_amount'] + (float) $data['platform_amount'], $order->currency);
 
         $phone = isset($data['phone']) ? Phone::normalize($data['phone']) : null;
@@ -72,14 +73,14 @@ class AdjustmentController extends Controller
     public function wallet(Request $request, AdjustmentService $adjustments)
     {
         $data = $request->validate([
-            'user_id'  => ['required', 'integer', 'exists:users,id'],
+            'user_id' => ['required', 'integer', 'exists:users,id'],
             'currency' => ['required', Rule::enum(Currency::class)],
-            'amount'   => ['required', 'numeric', 'not_in:0'],
-            'reason'   => ['required', 'string', 'min:5', 'max:300'],
+            'amount' => ['required', 'numeric', 'not_in:0'],
+            'reason' => ['required', 'string', 'min:5', 'max:300'],
             'order_id' => ['nullable', 'integer', 'exists:orders,id'],
         ]);
 
-        \App\Support\AdminLimits::assertCanMove($request->user(), (float) $data['amount'], Currency::from($data['currency']));
+        AdminLimits::assertCanMove($request->user(), (float) $data['amount'], Currency::from($data['currency']));
 
         $adjustment = $adjustments->adjustWallet(
             $request->user(),

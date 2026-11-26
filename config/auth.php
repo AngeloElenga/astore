@@ -4,8 +4,6 @@ use App\Models\User;
 
 return [
 
-
-
     /*
     |--------------------------------------------------------------------------
     | Authentication Defaults
@@ -19,7 +17,6 @@ return [
 
     'failed' => 'Ces identifiants ne correspondent pas à nos enregistrements.',
     'throttle' => 'Trop de tentatives de connexion. Veuillez réessayer dans :seconds secondes.',
-
 
     'defaults' => [
         'guard' => env('AUTH_GUARD', 'web'),
@@ -119,7 +116,5 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
-
-    
 
 ];
