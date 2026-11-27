@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import { LegalBanner } from "@/components/layout/legal-banner"
 import { NotificationBell } from "@/components/layout/notification-bell"
 import { AppearanceButton } from "@/components/layout/appearance-picker"
+import { CityPicker } from "@/components/layout/city-picker"
 import { UserMenu } from "@/components/layout/user-menu"
 import { useAuth } from "@/components/providers/auth-provider"
 import { useCart } from "@/components/providers/cart-provider"
@@ -118,6 +119,7 @@ export function Header() {
 
           {/* Actions */}
           <div className="flex items-center gap-1 sm:gap-2">
+            <CityPicker className="hidden md:flex" />
             <AppearanceButton />
             <NotificationBell />
 

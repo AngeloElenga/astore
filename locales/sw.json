@@ -1954,5 +1954,12 @@
  "🚚 Le cadeau est livré directement chez": "🚚 Zawadi inafikishwa moja kwa moja kwa",
  "🚚 Livraison suivie à Kinshasa": "🚚 Usafirishaji unaofuatiliwa Kinshasa",
  "🤝 Prix convenu :": "🤝 Bei iliyokubaliwa :",
- "🤝 Prix négocié (×": "🤝 Bei iliyojadiliwa (×"
+ "🤝 Prix négocié (×": "🤝 Bei iliyojadiliwa (×",
+ "Vous voyez les boutiques et les produits de cette ville.": "Unaona maduka na bidhaa za mji huu.",
+ "Ville où je travaille": "Mji ninaofanyia kazi",
+ "Vous ne recevez que les courses des boutiques de cette ville.": "Unapokea tu safari za maduka ya mji huu.",
+ "Choisissez la ville": "Chagua mji",
+ "AStore n'est pas encore ouvert dans cette ville.": "AStore bado haijafunguliwa katika mji huu.",
+ "Cette course est dans une autre ville ({0}).": "Safari hii iko katika mji mwingine ({0}).",
+ "« {0} » est à {1} : elle ne livre pas à {2}.": "« {0} » iko {1} : haifikishi {2}."
 }

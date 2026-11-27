@@ -5,22 +5,25 @@ import { AdvancedMarker, APIProvider, Map, Pin, useMap, type MapMouseEvent } fro
 import { LocateFixed, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useCities } from "@/components/providers/city-provider"
 
 type Point = { latitude: number; longitude: number }
 
-const KINSHASA = { lat: -4.3217, lng: 15.3125 }
-
-/** Recentre la carte quand le point change (recherche ou « ma position »). */
-function Recenter({ point }: { point: Point | null }) {
+/** Recentre la carte quand le point change (recherche ou « ma position »), ou sur la ville choisie s'il n'y a pas encore de point. */
+function Recenter({ point, center }: { point: Point | null; center: { lat: number; lng: number } }) {
   const map = useMap()
   useEffect(() => {
     if (map && point) map.panTo({ lat: point.latitude, lng: point.longitude })
   }, [map, point])
+  useEffect(() => {
+    if (map && !point) map.panTo(center)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, center.lat, center.lng])
   return null
 }
 
 /** Recherche d'un lieu par son nom (quartier, avenue, repère connu). */
-function PlaceSearch({ onFound }: { onFound: (p: Point) => void }) {
+function PlaceSearch({ onFound, city }: { onFound: (p: Point) => void; city: string }) {
   const [query, setQuery] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +34,7 @@ function PlaceSearch({ onFound }: { onFound: (p: Point) => void }) {
     setError(null)
     try {
       const { Geocoder } = (await google.maps.importLibrary("geocoding")) as google.maps.GeocodingLibrary
-      const { results } = await new Geocoder().geocode({ address: `${query}, Kinshasa`, region: "cd" })
+      const { results } = await new Geocoder().geocode({ address: `${query}, ${city}`, region: "cd" })
       const loc = results[0]?.geometry.location
       if (loc) onFound({ latitude: loc.lat(), longitude: loc.lng() })
       else setError("Lieu introuvable : placez le point à la main.")
@@ -60,7 +63,10 @@ function PlaceSearch({ onFound }: { onFound: (p: Point) => void }) {
  * Choisir une position sur la carte : touchez la carte ou faites glisser le repère.
  * Permet de faire livrer ailleurs que là où l'on se trouve (bureau, chez un parent…).
  */
-export function MapPicker({ value, onChange }: { value: Point | null; onChange: (p: Point) => void }) {
+export function MapPicker({ value, onChange, city }: { value: Point | null; onChange: (p: Point) => void; city?: string | null }) {
+  const cities = useCities()
+  const cityName = city && cities.cities.some((c) => c.name === city) ? city : cities.city
+  const center = cities.centerFor(cityName)
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ""
   const [locating, setLocating] = useState(false)
 
@@ -86,11 +92,11 @@ export function MapPicker({ value, onChange }: { value: Point | null; onChange: 
   return (
     <APIProvider apiKey={apiKey} region="CD" language="fr">
       <div className="space-y-2">
-        <PlaceSearch onFound={onChange} />
+        <PlaceSearch onFound={onChange} city={cityName} />
         <div className="overflow-hidden rounded-lg border">
           <Map
             mapId={process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID"}
-            defaultCenter={value ? { lat: value.latitude, lng: value.longitude } : KINSHASA}
+            defaultCenter={value ? { lat: value.latitude, lng: value.longitude } : center}
             defaultZoom={value ? 17 : 12}
             gestureHandling="greedy"
             clickableIcons={false}
@@ -112,7 +118,7 @@ export function MapPicker({ value, onChange }: { value: Point | null; onChange: 
                 <Pin background="#dc2626" borderColor="#991b1b" glyphColor="#ffffff" glyph="📍" />
               </AdvancedMarker>
             )}
-            <Recenter point={value} />
+            <Recenter point={value} center={center} />
           </Map>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">

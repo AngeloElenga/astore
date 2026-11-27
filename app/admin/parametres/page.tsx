@@ -191,7 +191,7 @@ export default function AdminSettingsPage() {
                   const value = getPath(draft, field.path)
                   const error = errors[field.path]
                   return (
-                    <div key={field.path} className="space-y-2">
+                    <div key={field.path} className={field.type === "multi" ? "space-y-2 sm:col-span-2" : "space-y-2"}>
                       {field.type === "boolean" ? (
                         <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
                           <Label>{field.label}</Label>
@@ -204,6 +204,20 @@ export default function AdminSettingsPage() {
                             <Textarea rows={3} value={String(value ?? "")} onChange={(e) => setDraft(setPath(draft, field.path, e.target.value))} />
                           ) : field.type === "string" ? (
                             <Input value={String(value ?? "")} onChange={(e) => setDraft(setPath(draft, field.path, e.target.value))} />
+                          ) : field.type === "multi" ? (
+                            <div className="flex flex-wrap gap-2" translate="no">
+                              {field.options?.map((o) => {
+                                const list: string[] = Array.isArray(value) ? value : []
+                                const on = list.includes(o.value)
+                                return (
+                                  <button key={o.value} type="button" aria-pressed={on}
+                                    onClick={() => setDraft(setPath(draft, field.path, on ? list.filter((x) => x !== o.value) : [...list, o.value]))}
+                                    className={`rounded-full border px-3 py-1 text-xs ${on ? "border-primary bg-primary/10 font-medium text-primary" : "hover:bg-muted"}`}>
+                                    {o.label}
+                                  </button>
+                                )
+                              })}
+                            </div>
                           ) : field.type === "select" ? (
                             <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={String(value ?? "")}
                               onChange={(e) => setDraft(setPath(draft, field.path, e.target.value))}>

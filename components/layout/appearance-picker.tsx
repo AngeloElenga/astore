@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react'
 import { Check, Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { useAppearance } from '@/components/providers/appearance-provider'
 import { useCurrency } from '@/components/providers/currency-provider'
+import { useFeatures } from '@/components/providers/features-provider'
+import { CityOptions } from '@/components/layout/city-picker'
 import { useLanguage } from '@/components/providers/language-provider'
 import { useDataSaver } from '@/components/providers/data-saver-provider'
 import type { SaverChoice } from '@/lib/data-saver'
-import { LANGS } from '@/lib/i18n'
+import { availableLangs } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PALETTES } from '@/lib/appearance'
@@ -83,9 +85,10 @@ export function AppearanceOptions({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** Langue du site : français, lingala ou kiswahili. */
+/** Langue du site : français, lingala, kiswahili, et l'anglais, le portugais ou l'espagnol quand l'admin les ouvre. */
 export function LanguageOptions() {
   const { lang, setLang } = useLanguage()
+  const langs = availableLangs(useFeatures())
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
 
@@ -93,7 +96,7 @@ export function LanguageOptions() {
     <div>
       <p className="mb-2 text-sm font-medium text-foreground">Langue</p>
       <div className="grid grid-cols-3 gap-2" translate="no">
-        {LANGS.map((l) => {
+        {langs.map((l) => {
           const active = mounted && lang === l.code
           return (
             <button
@@ -205,6 +208,7 @@ export function AppearanceButton() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="max-h-[80vh] w-80 space-y-5 overflow-y-auto">
+        <CityOptions />
         <LanguageOptions />
         <AppearanceOptions compact />
         <CurrencyOptions />

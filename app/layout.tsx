@@ -6,6 +6,7 @@ import { AuthProvider } from '@/components/providers/auth-provider'
 import { CartProvider } from '@/components/providers/cart-provider'
 import { FavoritesProvider } from '@/components/providers/favorites-provider'
 import './globals.css'
+import { CityProvider } from "@/components/providers/city-provider"
 import { FeaturesProvider } from "@/components/providers/features-provider"
 import { RealtimeProvider } from "@/components/providers/realtime-provider"
 import { PromoPopup } from "@/components/promo/promo-popup"
@@ -76,9 +77,10 @@ export default async function RootLayout({
       </head>
       <body className="antialiased">
         <AppearanceProvider>
+          <FeaturesProvider>
           <LanguageProvider>
           <DataSaverProvider>
-          <FeaturesProvider>
+          <CityProvider>
             <AuthProvider>
               <CurrencyProvider>
               <FavoritesProvider>
@@ -96,9 +98,10 @@ export default async function RootLayout({
               </CurrencyProvider>
             </AuthProvider>
             <Analytics />
-          </FeaturesProvider>
+          </CityProvider>
           </DataSaverProvider>
           </LanguageProvider>
+          </FeaturesProvider>
           <PwaProvider />
         </AppearanceProvider>
       </body>

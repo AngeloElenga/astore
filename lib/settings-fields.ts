@@ -2,12 +2,18 @@ export type SettingField = {
   path: string
   label: string
   hint?: string
-  type: 'number' | 'boolean' | 'select' | 'text' | 'string'
+  type: 'number' | 'boolean' | 'select' | 'text' | 'string' | 'multi'
   unit?: string
   /** Nombre pouvant être négatif (coordonnées GPS) */
   signed?: boolean
   options?: { value: string; label: string }[]
 }
+
+/** Villes où AStore peut ouvrir (même liste que l'API, App\Support\Cities). */
+export const CITY_CATALOG = [
+  'Kinshasa', 'Lubumbashi', 'Goma', 'Bukavu', 'Kisangani', 'Mbuji-Mayi', 'Kananga', 'Matadi',
+  'Boma', 'Kolwezi', 'Likasi', 'Kikwit', 'Bunia', 'Mbandaka', 'Kindu',
+] as const
 
 export const SETTINGS_SECTIONS: { id: string; title: string; fields: SettingField[] }[] = [
   {
@@ -104,6 +110,15 @@ export const SETTINGS_SECTIONS: { id: string; title: string; fields: SettingFiel
       { path: 'features.chat_admin', label: 'Discussion de l’équipe admin', type: 'boolean', hint: 'Salon commun + messages directs' },
       { path: 'features.chat_vendor_team', label: 'Discussion boutique ↔ employés', type: 'boolean', hint: 'Nécessite les employés des boutiques' },
       { path: 'features.admin_roles', label: 'Rôles de l’équipe admin (sous-admins)', type: 'boolean', hint: 'Éteint : tous les admins ont tous les droits. Allumé : chacun selon son rôle (page Équipe)' },
+    ],
+  },
+  {
+    id: 'langues-villes', title: 'Langues et villes', fields: [
+      { path: 'features.lang_en', label: 'Anglais', type: 'boolean', hint: 'Proposé dans le menu des langues, et choisi tout seul si le téléphone est réglé en anglais. Faites relire les traductions avant d’allumer' },
+      { path: 'features.lang_pt', label: 'Portugais', type: 'boolean', hint: 'Portugais d’Angola et du Mozambique' },
+      { path: 'features.lang_es', label: 'Espagnol', type: 'boolean' },
+      { path: 'features.multi_city', label: 'Plusieurs villes (couverture nationale)', type: 'boolean', hint: 'Éteint : tout est à Kinshasa. Allumé : chaque boutique et chaque livreur choisit sa ville, les clients voient les produits de leur ville' },
+      { path: 'cities.enabled', label: 'Villes ouvertes', type: 'multi', hint: 'Ouvrez une ville seulement quand des boutiques et des livreurs y sont prêts. Vérifiez sur place la liste des communes', options: CITY_CATALOG.map((c) => ({ value: c, label: c })) },
     ],
   },
   {

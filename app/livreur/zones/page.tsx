@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch"
 import { api, ApiError } from "@/lib/api"
 
 type Slot = [string, string]
-interface Work { zones: string[]; schedule: Record<string, Slot[]>; onShift: boolean }
+interface Work { zones: string[]; schedule: Record<string, Slot[]>; onShift: boolean; city?: string; cities?: string[] }
 
 const DAYS = [["1", "Lundi"], ["2", "Mardi"], ["3", "Mercredi"], ["4", "Jeudi"], ["5", "Vendredi"], ["6", "Samedi"], ["7", "Dimanche"]] as const
 
@@ -38,7 +38,7 @@ export default function DriverZonesPage() {
     setSaving(true)
     try {
       const schedule = always ? {} : Object.fromEntries(Object.entries(work!.schedule).filter(([, s]) => s.length))
-      const w = await api.put<Work>("/driver/work", { zones: work!.zones, schedule })
+      const w = await api.put<Work>("/driver/work", { zones: work!.zones, schedule, ...(work!.city ? { city: work!.city } : {}) })
       setWork({ ...w, schedule: { ...w.schedule } })
       toast.success("Zones et horaires enregistrés.")
     } catch (e) {
@@ -54,8 +54,19 @@ export default function DriverZonesPage() {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><MapPinned className="h-4 w-4" />Mes communes</CardTitle></CardHeader>
           <CardContent className="space-y-2">
+            {(work.cities?.length ?? 0) > 1 && (
+              <div className="space-y-1">
+                <label htmlFor="work-city" className="text-sm font-medium">Ville où je travaille</label>
+                <select id="work-city" value={work.city} translate="no"
+                  onChange={(e) => setWork({ ...work, city: e.target.value, zones: [] })}
+                  className="flex h-9 w-full max-w-xs rounded-md border border-input bg-transparent px-3 py-1 text-sm">
+                  {work.cities!.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <p className="text-xs text-muted-foreground">Vous ne recevez que les courses des boutiques de cette ville.</p>
+              </div>
+            )}
             <p className="text-sm text-muted-foreground">Une course vous est proposée si la boutique <strong>ou</strong> le client est dans une de vos communes.</p>
-            <CommunesPicker value={work.zones} onChange={(zones) => setWork({ ...work, zones })} allLabel="Toutes les communes" />
+            <CommunesPicker value={work.zones} onChange={(zones) => setWork({ ...work, zones })} allLabel="Toutes les communes" city={work.city} />
           </CardContent>
         </Card>
 

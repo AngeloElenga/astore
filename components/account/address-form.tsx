@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { MapPicker } from '@/components/maps/map-picker'
+import { CityField } from '@/components/layout/city-picker'
+import { useCities } from '@/components/providers/city-provider'
 import { api, ApiError } from '@/lib/api'
 import type { Address } from '@/lib/api-types'
 
@@ -18,11 +20,12 @@ interface Props {
 }
 
 export function AddressForm({ onSaved, onCancel, isFirst, address }: Props) {
+  const { city: currentCity } = useCities()
   const [form, setForm] = useState({
     label: address?.label ?? 'Domicile',
     street: address?.street ?? '',
     district: address?.district ?? '',
-    city: address?.city ?? 'Kinshasa',
+    city: address?.city ?? currentCity,
   })
   const [position, setPosition] = useState<{ latitude: number; longitude: number } | null>(address?.location ?? null)
   const [saving, setSaving] = useState(false)
@@ -62,11 +65,11 @@ export function AddressForm({ onSaved, onCancel, isFirst, address }: Props) {
       </div>
       <div className="space-y-2">
         <Label htmlFor="a-city">Ville</Label>
-        <Input id="a-city" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+        <CityField id="a-city" value={form.city} onChange={(city) => setForm({ ...form, city })} />
       </div>
       <div className="space-y-2">
         <Label>Position exacte de livraison</Label>
-        <MapPicker value={position} onChange={setPosition} />
+        <MapPicker value={position} onChange={setPosition} city={form.city} />
       </div>
       <div className="flex justify-end gap-2">
         {onCancel && <Button variant="ghost" onClick={onCancel}>Annuler</Button>}

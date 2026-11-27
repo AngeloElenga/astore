@@ -6,6 +6,7 @@ import { CheckCircle2, Circle, Clock, ExternalLink, Loader2, MapPin } from "luci
 import { toast } from "sonner"
 import { useFeature } from "@/components/providers/features-provider"
 import { CommunesPicker } from "@/components/communes/communes-picker"
+import { CityField } from "@/components/layout/city-picker"
 import { DashboardShell } from "@/components/dashboard/dashboard-shell"
 import { MapPicker } from "@/components/maps/map-picker"
 import { ShopAiHelper } from "@/components/vendor/shop-ai-helper"
@@ -235,14 +236,18 @@ export default function VendorShopPage() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="city">Ville</Label>
-                    <Input id="city" value={form.city} onChange={field("city")} />
+                    <CityField id="city" value={form.city} onChange={(city) => {
+                      // Autre ville : les communes livrées de l'ancienne ville ne valent plus
+                      if (city !== form.city) setDeliveryCommunes([])
+                      setForm({ ...form, city })
+                    }} />
                     {error("city")}
                   </div>
                 </div>
 
                 <div className="space-y-2">
                   <Label>Position exacte de la boutique</Label>
-                  <MapPicker value={position} onChange={setPosition} />
+                  <MapPicker value={position} onChange={setPosition} city={form.city} />
                 </div>
                 {error("latitude")}
                 {error("longitude")}
@@ -251,7 +256,7 @@ export default function VendorShopPage() {
                   <div className="space-y-2 border-t pt-4">
                     <Label>Communes où vous acceptez de livrer</Label>
                     <p className="text-xs text-muted-foreground">Les clients des autres communes ne pourront pas commander chez vous. Laissez « Toute la ville » si vous livrez partout.</p>
-                    <CommunesPicker value={deliveryCommunes} onChange={setDeliveryCommunes} />
+                    <CommunesPicker value={deliveryCommunes} onChange={setDeliveryCommunes} city={form.city} />
                     {error("delivery_communes")}
                   </div>
                 )}

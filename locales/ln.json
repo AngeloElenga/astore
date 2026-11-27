@@ -1939,5 +1939,12 @@
  "🚚 Le cadeau est livré directement chez": "🚚 Likabo ekomemama mbala moko epai ya",
  "🚚 Livraison suivie à Kinshasa": "🚚 Livraison oyo elandami na Kinshasa",
  "🤝 Prix convenu :": "🤝 Ntalo oyo boyokani :",
- "🤝 Prix négocié (×": "🤝 Ntalo oyo esombisami (×"
+ "🤝 Prix négocié (×": "🤝 Ntalo oyo esombisami (×",
+ "Vous voyez les boutiques et les produits de cette ville.": "Ozali komona ba-boutique mpe biloko ya engumba oyo.",
+ "Ville où je travaille": "Engumba nazali kosala",
+ "Vous ne recevez que les courses des boutiques de cette ville.": "Okozwa kaka ba-course ya ba-boutique ya engumba oyo.",
+ "Choisissez la ville": "Pona engumba",
+ "AStore n'est pas encore ouvert dans cette ville.": "AStore efungwami naino te na engumba oyo.",
+ "Cette course est dans une autre ville ({0}).": "Course oyo ezali na engumba mosusu ({0}).",
+ "« {0} » est à {1} : elle ne livre pas à {2}.": "« {0} » ezali na {1} : ekotindaka te na {2}."
 }
