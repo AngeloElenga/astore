@@ -188,6 +188,17 @@ return [
         'chat_admin' => true,   // Discussion de l'équipe admin (salon + messages directs)
         'chat_vendor_team' => true,   // Discussion de la boutique avec ses employés (si les employés sont activés)
         'chat_mask_contacts' => true,   // Numéros, e-mails et liens WhatsApp masqués entre client et boutique
+        'lang_en' => false,  // Site et messages en anglais (choisi selon la langue du téléphone ou du navigateur)
+        'lang_pt' => false,  // Site et messages en portugais (Angola, Mozambique)
+        'lang_es' => false,  // Site et messages en espagnol
+        'multi_city' => false,  // Plusieurs villes : chaque boutique et chaque livreur appartient à une ville
+    ],
+
+    // Villes ouvertes (couverture nationale). Kinshasa reste la ville par défaut ; les autres s'ouvrent dans les Paramètres
+    // quand l'interrupteur « multi_city » est allumé. Les communes de chaque ville sont dans App\Support\Cities.
+    'cities' => [
+        'enabled' => ['Kinshasa'],
+        'default' => 'Kinshasa',
     ],
 
     'claims' => [

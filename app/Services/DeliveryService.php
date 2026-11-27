@@ -13,6 +13,7 @@ use App\Events\OrderUpdated;
 use App\Models\Delivery;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\Cities;
 use App\Support\Realtime;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +49,7 @@ class DeliveryService
 
         $driverRules = $this->settings->all()['driver'];
         $trusted = $this->isTrusted($driver, $driverRules);
+        $multiCity = Cities::multi($this->settings->all());
         $groups = [];
         // Niveaux : les meilleurs livreurs voient les nouvelles courses en premier
         $delay = app(DriverLevelService::class)->prioritySeconds($driver->id);
@@ -72,6 +74,8 @@ class DeliveryService
             ->filter(fn (Order $order) => $order->pickup_distance_km <= $delivery['driver_radius_km'])
             // Zones choisies par le livreur (départ ou arrivée dans une de ses communes)
             ->filter(fn (Order $order) => ! $this->zonesOn() || $profile->worksFor($order->pickup_commune, $order->delivery_commune))
+            // Plusieurs villes ouvertes : seulement les courses de sa ville
+            ->filter(fn (Order $order) => ! $multiCity || Cities::of($order->pickup_city) === $profile->workCity())
             ->sortBy('pickup_distance_km')
             // Livraison groupée : une seule ligne pour tout le groupe, proposée quand toutes les boutiques sont prêtes
             ->filter(function (Order $order) use (&$groups) {
@@ -116,6 +120,12 @@ class DeliveryService
             $order = $locked->get($order->id) ?? abort(404);
 
             Gate::forUser($driver)->authorize('claim', $order);
+
+            abort_if(
+                Cities::multi($this->settings->all()) && Cities::of($order->pickup_city) !== $driver->driverProfile->workCity(),
+                409,
+                'Cette course est dans une autre ville ('.Cities::of($order->pickup_city).').'
+            );
 
             abort_unless(
                 $driver->driverProfile->is_available,

@@ -19,7 +19,8 @@ Sommaire : 1. Conventions · 2. Listes de valeurs · 3. Objets principaux · 4. 
 | Variable Next.js (côté serveur) | `API_URL=http://localhost:8000/api` |
 | En-têtes à envoyer | `Accept: application/json`, `Content-Type: application/json` (fichiers : `multipart/form-data`) |
 | Authentification | `Authorization: Bearer <token>` |
-| Langue des messages | `X-Locale: fr` \| `ln` \| `sw` (messages d'erreur et notifications traduits) |
+| Langue des messages | `X-Locale: fr` \| `ln` \| `sw` \| `en` \| `pt` \| `es` (notifications, SMS et e-mails traduits). `en`, `pt`, `es` seulement si leur interrupteur est allumé (`lang_en`, `lang_pt`, `lang_es`), sinon français. Sans `X-Locale`, la langue du navigateur (`Accept-Language`) sert pour la requête, sans être mémorisée sur le compte |
+| Ville du visiteur | `X-City: Lubumbashi` (ou paramètre `city`) : produits, boutiques, accueil et « Bons plans » de cette ville. Pris en compte seulement si `multi_city` est allumé ; ville absente ou fermée = Kinshasa |
 
 Le site ne parle jamais directement à l'API depuis le navigateur : il passe par le pont **`/bff/...`** de Next.js,
 qui garde le token dans un cookie protégé (`httpOnly`) et l'ajoute à chaque requête.
@@ -246,7 +247,8 @@ Le devis (`POST /checkouts/quote`) renvoie le même objet sans `id` ni `payment`
 | GET | `/vendors` · `/vendors/{id}` | boutiques (`verification`, `featured`), page boutique |
 | GET | `/home` | `lat`, `lng`? → `forYou`, `nearYou`, `popular`, `recentlyViewed` |
 | GET | `/features` | interrupteurs des fonctionnalités |
-| GET | `/communes` | `{ data: [communes de Kinshasa] }` |
+| GET | `/communes` | `city`? → `{ data: [communes de la ville] }` (Kinshasa par défaut) |
+| GET | `/cities` | `{ multiCity, default, data: [{ name, province, communes, center: { latitude, longitude } }] }` : villes ouvertes (Kinshasa seule tant que `multi_city` est éteint) |
 | GET | `/public/info` | coordonnées, règles réelles (frais, délais), chiffres publiés |
 | GET | `/subscription-plans` | `{ enabled, data: [formules] }` (page « Vendre sur AStore ») |
 | GET | `/promotions/featured` | fenêtre « Bons plans » : `{ products, codes, everyHours, delaySeconds }` (`promo_popup`) |
@@ -258,7 +260,7 @@ Le devis (`POST /checkouts/quote`) renvoie le même objet sans `id` ni `payment`
 | POST | `/client-errors` | erreurs du site (surveillance) |
 
 Paramètres de `GET /products` : `search`, `category`, `vendor`, `currency` + `min_price`/`max_price`, `in_stock`, `on_sale`,
-`min_rating`, `lat`/`lng`/`radius_km`, `sort` (`newest`, `price_asc`, `price_desc`, `rating`, `popular`, `nearest`), `page`.
+`min_rating`, `lat`/`lng`/`radius_km`, `sort` (`newest`, `price_asc`, `price_desc`, `rating`, `popular`, `nearest`), `city`, `page`.
 
 ---
 
@@ -374,14 +376,14 @@ Tout, sauf profil, zones, niveau, argent et portefeuille, exige un livreur valid
 | Méthode | Route | Corps / réponse |
 |---|---|---|
 | GET / PUT | `/driver/profile` | `vehicle_type`, `license_plate`?, `id_document_type`, `id_document_number`, `guarantor_name`, `guarantor_phone` |
-| GET / PUT | `/driver/work` | communes et horaires de travail (`work_zones`) |
+| GET / PUT | `/driver/work` | communes et horaires de travail (`work_zones`) ; `city`, `cities` (villes ouvertes), `communes` de sa ville. PUT : `zones`, `schedule`, `city`? |
 | GET | `/driver/level` | niveau, note pondérée, prochain niveau (`driver_levels`) |
 | GET | `/driver/money` · `/driver/stats` | caution, espèces à reverser ; statistiques |
 | PATCH | `/driver/availability` | `is_available`, `latitude` + `longitude` |
 | POST | `/driver/location` | `latitude`, `longitude` (30/min) |
 | GET | `/driver/orders/available` | tableau des courses proches : `pickupDistanceKm`, `driverEarning`, `bonus`, `lockedReason`, `sizeClass`, `deliveryGroup` |
 | GET | `/driver/orders/{id}/route` | `toPickup`, `toClient` : `{ distanceKm, minutes, level, source }` |
-| POST | `/driver/orders/{id}/claim` | 201 livraison ; 409 si déjà prise, véhicule inadapté, trop d'espèces, grosse commande |
+| POST | `/driver/orders/{id}/claim` | 201 livraison ; 409 si déjà prise, véhicule inadapté, trop d'espèces, grosse commande, autre ville |
 | GET | `/driver/deliveries` · `/driver/deliveries/{id}` | ses livraisons |
 | POST | `/driver/deliveries/{id}/pickup` (`code`) · `/arrived` · `/proof` (`photo`) · `/confirm` (`code`, `latitude`?, `longitude`?) | étapes de la course |
 | POST | `/driver/deliveries/{id}/release` · `/fail` (`reason`) | se désister avant la récupération ; livraison impossible |

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Cities;
 use App\Support\Communes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,7 +19,9 @@ class Address extends Model
     protected static function booted(): void
     {
         static::saving(function (self $a) {
-            $a->commune = Communes::normalize($a->commune) ?? Communes::guess($a->district, $a->street);
+            // Nom de ville harmonisé (« lubumbashi » → « Lubumbashi ») ; la commune est cherchée dans cette ville
+            $a->city = Cities::normalize($a->city) ?? $a->city;
+            $a->commune = Communes::normalize($a->commune, $a->city) ?? Communes::guessIn($a->city, $a->district, $a->street);
         });
     }
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Currency;
+use App\Support\Cities;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -113,6 +114,12 @@ class Product extends Model
     }
 
     /** Visible et commandable : actif, non bloqué, catégorie active, vendeur actif et validé. */
+    /** Produits des boutiques d'une ville (aucun filtre si la ville est null : une seule ville ouverte). */
+    public function scopeInCity(Builder $query, ?string $city): Builder
+    {
+        return $city === null ? $query : $query->whereHas('vendor.vendorProfile', fn ($p) => Cities::whereCity($p, $city));
+    }
+
     public function scopePurchasable(Builder $query): Builder
     {
         $model = $query->getModel();

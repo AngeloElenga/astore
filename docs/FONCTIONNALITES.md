@@ -1,11 +1,12 @@
 # AStore : toutes les fonctionnalités
 
-Version du 26 novembre 2026. AStore est une place de marché pour Kinshasa : les boutiques vendent en ligne,
+Version du 27 novembre 2026. AStore est une place de marché pour Kinshasa : les boutiques vendent en ligne,
 les clients paient par mobile money (ou en espèces), et des livreurs indépendants livrent avec un suivi en direct.
 
 - **Site** : Next.js 16 (`astore-web`), installable sur téléphone comme une application.
 - **API** : Laravel 13 (`astore-api`), décrite dans `docs/API.md`.
-- **Langues** : français, lingala et swahili (site et messages envoyés).
+- **Langues** : français, lingala et swahili ; anglais, portugais et espagnol prêts, à allumer (site et messages envoyés).
+- **Villes** : Kinshasa ; d'autres villes de la RDC prêtes à ouvrir (couverture nationale).
 - **Devises** : dollar (USD) et franc congolais (CDF), avec un taux de change géré par AStore.
 
 La plupart des fonctions s'allument ou s'éteignent dans **Admin → Paramètres → Fonctionnalités**.
@@ -163,7 +164,18 @@ La colonne « Interrupteur » donne le nom technique ; « — » veut dire toujo
 
 ---
 
-## 10. Technique
+## 10. Langues et villes
+
+| Fonction | Détail | Interrupteur |
+|---|---|---|
+| Anglais, portugais, espagnol | site et messages envoyés (notifications, SMS, e-mails) ; portugais d'Angola et du Mozambique ; traductions à relire avant d'allumer | `lang_en`, `lang_pt`, `lang_es` |
+| Langue choisie automatiquement | à la première visite, la langue du téléphone ou du navigateur si elle est allumée ; le choix fait à la main et celui du compte passent avant ; langue éteinte = français | — |
+| Plusieurs villes | chaque boutique et chaque livreur choisit sa ville ; les clients voient les produits de leur ville (sélecteur en haut du site) ; une boutique ne livre que dans sa ville ; un livreur ne voit que les courses de sa ville | `multi_city` |
+| Villes ouvertes | Kinshasa, Lubumbashi, Goma, Bukavu, Kisangani, Mbuji-Mayi, Kananga, Matadi, Boma, Kolwezi, Likasi, Kikwit, Bunia, Mbandaka, Kindu, avec leurs communes (à vérifier sur place avant d'ouvrir) | réglage `cities.enabled` |
+
+---
+
+## 11. Technique
 
 | Élément | Détail |
 |---|---|

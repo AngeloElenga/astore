@@ -61,7 +61,7 @@ class DeliveryPassService
 
         $communes = (array) ($this->rules()['communes'] ?? []);
         if ($communes) {
-            $commune = $address->commune ?? Communes::guess($address->district, $address->street);
+            $commune = $address->commune ?? Communes::guessIn($address->city, $address->district, $address->street);
             if (! $commune || ! in_array($commune, $communes, true)) {
                 return null;
             }

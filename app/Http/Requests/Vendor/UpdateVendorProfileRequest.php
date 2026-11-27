@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Vendor;
 
+use App\Support\Cities;
 use App\Support\Communes;
 use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,15 +16,22 @@ class UpdateVendorProfileRequest extends FormRequest
 
     public function rules(): array
     {
+        $city = $this->input('city');
+
         return [
             'business_name' => ['required', 'string', 'max:255'],
             'business_description' => ['nullable', 'string', 'max:1000'],
             'street' => ['required', 'string', 'max:255'],
             'district' => ['nullable', 'string', 'max:100'],
-            'commune' => ['nullable', Communes::rule()],
+            'commune' => ['nullable', Communes::rule($city)],
             'delivery_communes' => ['nullable', 'array', 'max:24'],
-            'delivery_communes.*' => [Communes::rule()],
-            'city' => ['required', 'string', 'max:100'],
+            'delivery_communes.*' => [Communes::rule($city)],
+            'city' => ['required', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail) {
+                // Plusieurs villes ouvertes : la boutique choisit l'une d'elles
+                if (Cities::multi() && ! in_array(Cities::normalize((string) $value), Cities::enabled(), true)) {
+                    $fail('AStore n’est pas encore ouvert dans cette ville. Villes ouvertes : '.implode(', ', Cities::enabled()).'.');
+                }
+            }],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             // Vitrine

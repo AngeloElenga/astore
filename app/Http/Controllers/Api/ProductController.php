@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Services\EventRecorder;
 use App\Services\ExchangeRateService;
 use App\Services\SearchCorrector;
+use App\Support\Cities;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -58,6 +59,7 @@ class ProductController extends Controller
 
         $query = Product::query()
             ->purchasable()
+            ->inCity(Cities::requested($request))   // plusieurs villes ouvertes : les boutiques de la ville choisie
             ->select('products.*')
             ->with(['category', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images']);
 

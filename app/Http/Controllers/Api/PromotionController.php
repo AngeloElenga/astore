@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\PromoCode;
+use App\Support\Cities;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -27,7 +28,7 @@ class PromotionController extends Controller
     {
         $now = now();
 
-        return Product::purchasable()
+        return Product::purchasable()->inCity(Cities::requested())
             ->with(['images', 'vendor.vendorProfile:id,user_id,business_name'])
             ->whereNotNull('sale_price')
             ->whereColumn('sale_price', '<', 'price')

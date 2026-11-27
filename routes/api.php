@@ -149,7 +149,13 @@ Route::get('/vendors/{user}', [VendorPublicController::class, 'show']);
 Route::get('/vendors', [VendorPublicController::class, 'index']);   // toutes les boutiques
 
 Route::get('/features', fn (PlatformSettings $s) => response()->json($s->all()['features'] ?? []));
-Route::get('/communes', fn () => response()->json(['data' => Communes::KINSHASA]));
+Route::get('/communes', fn (Request $r) => response()->json(['data' => Communes::of($r->query('city'))]));
+// Villes ouvertes (couverture nationale) : une seule, Kinshasa, tant que l'interrupteur « multi_city » est éteint
+Route::get('/cities', fn (PlatformSettings $s) => response()->json([
+    'multiCity' => \App\Support\Cities::multi($s->all()),
+    'default' => \App\Support\Cities::DEFAULT,
+    'data' => \App\Support\Cities::publicList($s->all()),
+]));
 // Formules d'abonnement des boutiques (page « Vendre sur AStore »)
 Route::get('/subscription-plans', fn (SubscriptionService $s) => response()->json([
     'enabled' => $s->enabled(),

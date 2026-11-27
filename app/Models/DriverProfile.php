@@ -22,7 +22,14 @@ class DriverProfile extends Model
         'mobile_money_number',
         'zones',
         'schedule',
+        'city',
     ];
+
+    /** Ville où le livreur travaille (Kinshasa tant qu'il n'en a pas choisi d'autre). */
+    public function workCity(): string
+    {
+        return \App\Support\Cities::of($this->city);
+    }
 
     /** Course dans ses zones ? (départ OU arrivée dans une de ses communes ; aucune zone = partout) */
     public function worksFor(?string $pickupCommune, ?string $deliveryCommune): bool

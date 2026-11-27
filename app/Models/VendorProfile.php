@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Cities;
 use App\Support\Communes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,7 +21,9 @@ class VendorProfile extends Model
     protected static function booted(): void
     {
         static::saving(function (self $p) {
-            $p->commune = Communes::normalize($p->commune) ?? Communes::guess($p->district, $p->street);
+            // Nom de ville harmonisé (« lubumbashi » → « Lubumbashi ») ; la commune est cherchée dans cette ville
+            $p->city = Cities::normalize($p->city) ?? $p->city;
+            $p->commune = Communes::normalize($p->commune, $p->city) ?? Communes::guessIn($p->city, $p->district, $p->street);
         });
     }
 

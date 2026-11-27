@@ -24,7 +24,7 @@ class AddressRequest extends FormRequest
             'label' => [$presence, 'string', 'max:50'],
             'street' => [$presence, 'string', 'max:255'],
             'district' => ['nullable', 'string', 'max:100'],
-            'commune' => ['nullable', Communes::rule()],
+            'commune' => ['nullable', Communes::rule($this->input('city') ?? $this->route('address')?->city)],
             'city' => [$presence, 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:20'],
             'country' => ['sometimes', 'string', 'max:100'],

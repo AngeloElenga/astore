@@ -7,6 +7,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\UserEvent;
+use App\Support\Cities;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -34,7 +35,7 @@ class HomeFeed
 
         if ($products->count() < self::LIMIT) {
             $products = $products->concat(
-                Product::purchasable()->with(self::WITH)
+                Product::purchasable()->inCity(Cities::requested())->with(self::WITH)
                     ->whereNotIn('products.id', $products->pluck('id'))
                     ->orderByRaw('products.rating_average IS NULL')
                     ->orderByDesc('products.rating_average')
@@ -98,7 +99,7 @@ class HomeFeed
             ->where('orders.created_at', '>=', now()->subDays(30))
             ->pluck('order_items.product_id');
 
-        return Product::purchasable()->with(self::WITH)
+        return Product::purchasable()->inCity(Cities::requested())->with(self::WITH)
             ->whereIn('products.category_id', $categories)
             ->whereNotIn('products.id', $recentlyBought)
             ->orderByRaw('products.rating_average IS NULL')
@@ -133,7 +134,7 @@ class HomeFeed
                   .' + ((vendor_profiles.longitude - ?) * ?) * ((vendor_profiles.longitude - ?) * ?))';
         $bindings = [$lat, $lat, $lng, $cos, $lng, $cos];
 
-        return Product::purchasable()
+        return Product::purchasable()->inCity(Cities::requested())
             ->select('products.*')
             ->with(self::WITH)
             ->join('vendor_profiles', 'vendor_profiles.user_id', '=', 'products.vendor_id')
@@ -151,7 +152,7 @@ class HomeFeed
             return collect();
         }
 
-        $products = Product::purchasable()->with(self::WITH)->whereIn('products.id', $ids)->get()->keyBy('id');
+        $products = Product::purchasable()->inCity(Cities::requested())->with(self::WITH)->whereIn('products.id', $ids)->get()->keyBy('id');
 
         return collect($ids)->map(fn ($id) => $products->get($id))->filter()->take($limit)->values();
     }

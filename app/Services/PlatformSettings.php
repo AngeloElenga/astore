@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\Cache;
 
 class PlatformSettings
 {
-    private const KEYS = ['fees', 'fx', 'payment', 'cash', 'delivery', 'payout', 'driver', 'reviews', 'history', 'routing', 'otp', 'features', 'claims', 'notifications', 'company', 'ai', 'referral', 'offers', 'group_buy', 'loyalty', 'delivery_pass', 'driver_levels', 'surge', 'promo_popup', 'deposit'];
+    private const KEYS = ['fees', 'fx', 'payment', 'cash', 'delivery', 'payout', 'driver', 'reviews', 'history', 'routing', 'otp', 'features', 'claims', 'notifications', 'company', 'ai', 'referral', 'offers', 'group_buy', 'loyalty', 'delivery_pass', 'driver_levels', 'surge', 'promo_popup', 'deposit', 'cities'];
 
     /** Listes remplacées en entier (une fusion garderait les éléments supprimés par l'admin). */
-    private const LISTS = ['surge.windows', 'driver_levels.levels', 'delivery_pass.communes', 'delivery.size_classes.bulky.vehicles', 'delivery.size_classes.xl.vehicles'];
+    private const LISTS = ['surge.windows', 'driver_levels.levels', 'delivery_pass.communes', 'delivery.size_classes.bulky.vehicles', 'delivery.size_classes.xl.vehicles', 'cities.enabled'];
 
     /** Valeurs par défaut (config) recouvertes par celles enregistrées en base. */
     public function all(): array

@@ -30,8 +30,8 @@ Dernière mise à jour : 12 novembre 2026
 - [x] Messages d'erreur en français
 - [x] Suppression de compte et export des données
 - [x] Documentation de l'API pour le frontend
-- [ ] Brancher le frontend Next.js (`lib/api.ts`, puis les pages une par une)
-- [ ] Temps réel (Laravel Reverb), ou interrogation régulière en attendant
+- [x] Brancher le frontend Next.js (`lib/api.ts`, puis les pages une par une)
+- [x] Temps réel (Laravel Reverb), ou interrogation régulière en attendant
 - [ ] Hébergement : serveur, HTTPS, sauvegardes de la base, tâches planifiées, suivi des erreurs
 - [ ] Compte chez un fournisseur de paiement mobile money (devis, vérification de la société)
 - [ ] WhatsApp Business : vérification Meta, modèles de message, modèle d'authentification
@@ -50,8 +50,8 @@ Dernière mise à jour : 12 novembre 2026
 
 ## Après les premiers mois
 
-- [ ] IA : assistant de fiche produit, recherche intelligente, aide à la modération
-- [ ] Négociation du prix (offres)
-- [ ] Discussion client / vendeur
-- [ ] Abonnements vendeurs
-- [ ] Langues : lingala, swahili
+- [x] IA : assistant de fiche produit, recherche intelligente, aide à la modération
+- [x] Négociation du prix (offres)
+- [x] Discussion client / vendeur
+- [x] Abonnements vendeurs
+- [x] Langues : lingala, swahili

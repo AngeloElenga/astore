@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\Cities;
 use App\Support\Communes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -118,6 +119,9 @@ class UpdateSettingsRequest extends FormRequest
             'delivery_pass.discount_percent' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'delivery_pass.max_discount.USD' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'delivery_pass.max_discount.CDF' => ['sometimes', 'numeric', 'min:0', 'max:300000'],
+            'cities' => ['sometimes', 'array'],
+            'cities.enabled' => ['sometimes', 'array', 'min:1'],
+            'cities.enabled.*' => ['string', 'in:'.implode(',', array_keys(Cities::CATALOG))],
             'delivery_pass.communes' => ['sometimes', 'array'],
             'delivery_pass.communes.*' => [Communes::rule()],
             'driver_levels' => ['sometimes', 'array'],

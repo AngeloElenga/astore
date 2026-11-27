@@ -19,6 +19,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\VendorStaff;
+use App\Support\Cities;
 use App\Support\Realtime;
 use Illuminate\Support\Collection;
 
@@ -552,6 +553,8 @@ class Notifier
             // Ses communes et ses horaires de travail : pas d'alerte en dehors
             ->filter(fn ($row) => ! ($rules['features']['work_zones'] ?? true)
                 || ($row[0]->worksFor($order->pickup_commune, $order->delivery_commune) && $row[0]->onShift()))
+            // Plusieurs villes ouvertes : seulement les livreurs de la ville de la boutique
+            ->filter(fn ($row) => ! Cities::multi($rules) || Cities::of($order->pickup_city) === $row[0]->workCity())
             ->sortBy(fn ($row) => $row[1])
             // Niveaux des livreurs : les meilleurs sont prévenus d'abord (les autres voient la course un peu plus tard)
             ->pipe(function ($rows) {

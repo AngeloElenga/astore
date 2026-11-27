@@ -69,7 +69,7 @@ class User extends Authenticatable
         });
     }
 
-    /** fr, ln ou sw */
+    /** fr, ln, sw (et en, pt, es quand elles sont ouvertes) */
     public function messageLocale(): string
     {
         return Translate::normalize($this->locale);

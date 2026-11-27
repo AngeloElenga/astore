@@ -16,6 +16,7 @@ use App\Models\PriceOffer;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Support\Cities;
 use App\Support\Communes;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -351,7 +352,7 @@ class CheckoutService
             'postal' => null, 'country' => 'RDC', 'lat' => $profile->latitude, 'lng' => $profile->longitude,
         ] : [
             'street' => $address->street, 'district' => $address->district,
-            'commune' => $address->commune ?? Communes::guess($address->district, $address->street), 'city' => $address->city,
+            'commune' => $address->commune ?? Communes::guessIn($address->city, $address->district, $address->street), 'city' => $address->city,
             'postal' => $address->postal_code, 'country' => $address->country ?? 'RDC', 'lat' => $address->latitude, 'lng' => $address->longitude,
         ];
 
@@ -391,6 +392,7 @@ class CheckoutService
             'delivery_district' => $dest['district'],
             'delivery_commune' => $dest['commune'],
             'pickup_commune' => $profile->commune,
+            'pickup_city' => Cities::of($profile->city),
             'delivery_city' => $dest['city'],
             'delivery_postal_code' => $dest['postal'],
             'delivery_country' => $dest['country'],
@@ -807,12 +809,20 @@ class CheckoutService
     {
         $errors = [];
         $distances = [];
+        $multiCity = Cities::multi($this->settings->all());
 
         foreach ($products->pluck('vendor')->unique('id') as $vendor) {
             $profile = $vendor->vendorProfile;
 
             if (! $profile) {
                 $errors[] = "La boutique « {$vendor->name} » n'a pas encore renseigné sa localisation.";
+
+                continue;
+            }
+
+            // Plusieurs villes ouvertes : une boutique ne livre que dans sa ville
+            if ($multiCity && Cities::of($profile->city) !== Cities::of($address->city)) {
+                $errors[] = "« {$profile->business_name} » est à ".Cities::of($profile->city).' : elle ne livre pas à '.Cities::of($address->city).'.';
 
                 continue;
             }
@@ -831,7 +841,7 @@ class CheckoutService
 
             // Zones de livraison choisies par la boutique
             if (($this->settings->all()['features']['work_zones'] ?? true) && ! empty($profile->delivery_communes)) {
-                $commune = $address->commune ?? Communes::guess($address->district, $address->street);
+                $commune = $address->commune ?? Communes::guessIn($address->city, $address->district, $address->street);
                 if ($commune === null) {
                     $errors[] = "« {$profile->business_name} » ne livre que dans certaines communes : indiquez la commune de votre adresse.";
 

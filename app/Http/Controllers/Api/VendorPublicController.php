@@ -17,6 +17,7 @@ use App\Models\VendorSubscription;
 use App\Services\DistanceCalculator;
 use App\Services\StockAlertService;
 use App\Services\SubscriptionService;
+use App\Support\Cities;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -38,6 +39,8 @@ class VendorPublicController extends Controller
             ->where('role', UserRole::Vendeur->value)
             ->where('is_active', true)
             ->whereHas('vendorProfile', fn ($q) => $q->where('is_validated', true))
+            // Plusieurs villes ouvertes : les boutiques de la ville choisie
+            ->when(Cities::requested($request), fn ($q, $city) => $q->whereHas('vendorProfile', fn ($p) => Cities::whereCity($p, $city)))
             ->whereHas('products', fn ($q) => $q->purchasable())   // seulement les boutiques qui ont quelque chose à vendre
             ->with('vendorProfile')
             ->withCount(['products as products_count' => fn ($q) => $q->purchasable()])

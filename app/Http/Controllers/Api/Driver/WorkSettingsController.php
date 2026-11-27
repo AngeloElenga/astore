@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Driver;
 
 use App\Http\Controllers\Controller;
+use App\Support\Cities;
 use App\Support\Communes;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -14,8 +15,12 @@ class WorkSettingsController extends Controller
     {
         $p = $request->user()->driverProfile;
 
+        $city = $p?->workCity() ?? Cities::DEFAULT;
+
         return response()->json([
-            'communes' => Communes::KINSHASA,
+            'city' => $city,
+            'cities' => Cities::enabled(),
+            'communes' => Communes::of($city),
             'zones' => $p?->zones ?? [],
             'schedule' => (object) ($p?->schedule ?? []),
             'onShift' => $p?->onShift() ?? true,
@@ -24,9 +29,16 @@ class WorkSettingsController extends Controller
 
     public function update(Request $request)
     {
+        // Plusieurs villes ouvertes : le livreur choisit sa ville, ses communes sont celles de cette ville
+        $city = Cities::normalize($request->input('city')) ?? $request->user()->driverProfile?->workCity() ?? Cities::DEFAULT;
         $data = $request->validate([
+            'city' => ['sometimes', 'nullable', 'string', function (string $attribute, mixed $value, \Closure $fail) {
+                if ($value !== null && ! in_array(Cities::normalize((string) $value), Cities::enabled(), true)) {
+                    $fail('AStore n’est pas encore ouvert dans cette ville.');
+                }
+            }],
             'zones' => ['present', 'array', 'max:24'],
-            'zones.*' => [Communes::rule()],
+            'zones.*' => [Communes::rule($city)],
             'schedule' => ['present', 'array'],
             'schedule.*' => ['array', 'max:3'],
             'schedule.*.*' => ['array', 'size:2'],
@@ -50,7 +62,11 @@ class WorkSettingsController extends Controller
 
         $profile = $request->user()->driverProfile;
         abort_unless($profile, 409, 'Complétez d’abord votre profil livreur.');
-        $profile->update(['zones' => array_values(array_unique($data['zones'])) ?: null, 'schedule' => $schedule ?: null]);
+        $profile->update([
+            'zones' => array_values(array_unique($data['zones'])) ?: null,
+            'schedule' => $schedule ?: null,
+            'city' => $request->has('city') ? $city : $profile->city,
+        ]);
 
         return $this->show($request);
     }
