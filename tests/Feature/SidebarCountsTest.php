@@ -79,6 +79,9 @@ class SidebarCountsTest extends TestCase
 
     public function test_un_membre_de_l_equipe_ne_voit_que_ses_compteurs(): void
     {
+        // Rôles de l'équipe activés : sinon tout admin a tous les droits
+        $this->signIn($this->makeAdmin())->putJson('/api/admin/settings', ['features' => ['admin_roles' => true]])->assertOk();
+
         $counts = $this->signIn($this->makeAdmin(super: false, permissions: ['claims.manage']))
             ->getJson('/api/admin/counts')->assertOk()->json('counts');
 
