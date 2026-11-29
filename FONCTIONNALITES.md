@@ -122,6 +122,8 @@ La colonne « Interrupteur » donne le nom technique ; « — » veut dire toujo
 | IA pour la boutique | description, slogan et conseils de vente proposés | `ai_product_assistant` |
 | IA pour les fiches produit | à partir d'une photo et de quelques mots | `ai_product_assistant` |
 | Modération par IA | signale les fiches douteuses à l'équipe | `ai_moderation` |
+| Assistant IA | ouvert à tous, même sans compte : questions sur AStore (visiteur), ses commandes (client), sa boutique et ses conseils (vendeur), ses courses et gains (livreur), l'activité de la plateforme (admin). Limite par compte, par adresse IP pour les visiteurs et plafond commun aux visiteurs ; aucune donnée personnelle envoyée. Bouton déplaçable (glisser, ou flèches du clavier), place mémorisée sur l'appareil | `ai_assistant` |
+| Pastilles du menu | nombre de choses à traiter à côté de chaque page (admin : validations, vérifications, inscrits du jour, commandes, alertes, réclamations, messages, retraits échoués, fiches signalées ; vendeur : commandes, stock faible, avis, offres, réclamations). Rafraîchies à chaque page, chaque minute et en temps réel | toujours |
 | Commandes | accepter, préparer, prête, refuser ; bon de préparation à imprimer | `picking_slip` |
 | Import / export Excel | jusqu'à 500 produits par fichier | `product_import` |
 | Statistiques | ventes, panier moyen, meilleurs produits, jours actifs, fidélité ; graphiques | `sales_charts` |

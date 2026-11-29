@@ -10,13 +10,13 @@ const nextConfig = {
     remotePatterns: [
       { protocol: "http", hostname: "127.0.0.1", port: "8000" },
       { protocol: "http", hostname: "localhost", port: "8000" },
-      { protocol: "http", hostname: "192.168.0.21", port: "3000" },
+      { protocol: "http", hostname: "192.168.1.167", port: "3000" },
     ],
   },
 
   // Autorise les requêtes venant d'une IP LAN en développement (Next 15.3+)
   allowedDevOrigins: [
-    "192.168.0.21", // IP LAN de mon PC
+    "192.168.1.167", // IP LAN de mon PC
     "localhost",
     "127.0.0.1",
     // Tunnels Cloudflare : l'adresse change à chaque lancement, on les autorise toutes

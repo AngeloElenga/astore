@@ -7,6 +7,7 @@ import { CartProvider } from '@/components/providers/cart-provider'
 import { FavoritesProvider } from '@/components/providers/favorites-provider'
 import './globals.css'
 import { CityProvider } from "@/components/providers/city-provider"
+import { AssistantChat } from "@/components/ai/assistant-chat"
 import { FeaturesProvider } from "@/components/providers/features-provider"
 import { RealtimeProvider } from "@/components/providers/realtime-provider"
 import { PromoPopup } from "@/components/promo/promo-popup"
@@ -94,6 +95,7 @@ export default async function RootLayout({
               <WelcomeAppearance />
               <ReferralCapture />
               <PromoPopup />
+              <AssistantChat />
               <CommunesDatalist />
               </CurrencyProvider>
             </AuthProvider>

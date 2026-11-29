@@ -29,6 +29,7 @@ export const SETTINGS_SECTIONS: { id: string; title: string; fields: SettingFiel
       { path: 'features.ai_product_assistant', label: 'IA : rédaction des fiches produit', type: 'boolean', hint: 'Nécessite la clé du fournisseur d’IA' },
       { path: 'features.ai_search', label: 'IA : recherche tolérante aux fautes', type: 'boolean' },
       { path: 'features.ai_moderation', label: 'IA : aide à la modération', type: 'boolean' },
+      { path: 'features.ai_assistant', label: 'Assistant IA (questions-réponses)', type: 'boolean', hint: 'Ouvert à tous, même sans compte (visiteurs, clients, vendeurs, livreurs, admin). Nécessite la clé Gemini sur le serveur. Les questions sont traitées par le fournisseur d’IA' },
       { path: 'features.public_stats', label: 'Chiffres réels sur les pages publiques', type: 'boolean', hint: 'Seuls les chiffres au-dessus du seuil (onglet Entreprise) sont affichés' },
       { path: 'features.contact_form', label: 'Formulaire de contact', type: 'boolean' },
       { path: 'features.vendor_staff', label: 'Employés des boutiques', type: 'boolean', hint: 'Les vendeurs ajoutent des employés (Gérant, Préparateur, Catalogue), sans accès à l’argent' },
@@ -124,6 +125,9 @@ export const SETTINGS_SECTIONS: { id: string; title: string; fields: SettingFiel
   {
     id: 'ia', title: 'IA', fields: [
       { path: 'ai.daily_limit', label: 'Appels IA par jour au maximum', type: 'number', hint: 'Garde l’IA dans le quota gratuit. 0 = sans limite' },
+      { path: 'ai.chat_per_user_daily', label: 'Questions à l’assistant par personne et par jour', type: 'number', hint: '0 = sans limite' },
+      { path: 'ai.chat_per_guest_daily', label: 'Questions par visiteur sans compte et par jour', type: 'number', hint: 'Compté par adresse IP. 0 = sans limite' },
+      { path: 'ai.chat_guest_daily_total', label: 'Plafond commun à tous les visiteurs, par jour', type: 'number', hint: 'Garde le quota gratuit pour les comptes connectés. 0 = sans limite' },
       { path: 'ai.moderation_auto_hide', label: 'Masquer automatiquement les cas évidents', type: 'boolean', hint: 'Sinon l’IA signale seulement : l’équipe décide (recommandé au début)' },
     ],
   },

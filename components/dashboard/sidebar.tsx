@@ -15,6 +15,7 @@ import { adminCan } from "@/lib/admin-permissions"
 import { canUseVendorArea, vendorPageArea } from "@/lib/vendor-staff"
 import { useFeatures } from "@/components/providers/features-provider"
 import { useChatUnread } from "@/hooks/use-chat-unread"
+import { useSidebarCounts, type CountKey } from "@/hooks/use-sidebar-counts"
 
 interface SidebarProps {
   /** Anciennes propriétés, ignorées : tout vient du compte connecté. */
@@ -25,19 +26,39 @@ interface SidebarProps {
 
 /** perm : l'une de ces permissions suffit (équipe admin) */
 /** feature : « a|b » = l'une des deux suffit */
-type Item = { name: string; href: string; icon: typeof Store; perm?: string[]; feature?: string; badge?: "chat" }
+type Item = { name: string; href: string; icon: typeof Store; perm?: string[]; feature?: string; badge?: "chat" | CountKey }
+
+/** Ce que compte chaque pastille (infobulle) */
+const BADGE_HINT: Record<"chat" | CountKey, string> = {
+  chat: "Discussions non lues",
+  orders: "Commandes à traiter",
+  products: "Produits en stock faible ou épuisés",
+  reviews: "Avis du mois sans réponse",
+  offers: "Offres de prix en attente de votre réponse",
+  claims: "Réclamations à traiter",
+  validations: "Vendeurs et livreurs à valider",
+  verifications: "Dossiers officiels à examiner",
+  users: "Inscriptions des dernières 24 heures",
+  alerts: "Alertes pas encore prises en charge",
+  messages: "Messages de contact non traités",
+  finances: "Retraits échoués à relancer (30 jours)",
+  catalog: "Fiches signalées par l’IA à examiner",
+}
+
+/** Pastilles urgentes : en rouge */
+const URGENT: ReadonlySet<string> = new Set(["alerts"])
 
 const MENU: Record<UserRole, Item[]> = {
   vendeur: [
     { name: "Tableau de bord", href: "/vendeur", icon: LayoutDashboard },
-    { name: "Mes produits", href: "/vendeur/produits", icon: Package },
-    { name: "Commandes", href: "/vendeur/commandes", icon: ShoppingCart },
+    { name: "Mes produits", href: "/vendeur/produits", icon: Package, badge: "products" },
+    { name: "Commandes", href: "/vendeur/commandes", icon: ShoppingCart, badge: "orders" },
     { name: "Ventes", href: "/vendeur/statistiques", icon: BarChart3, feature: "sales_charts" },
-    { name: "Avis clients", href: "/vendeur/avis", icon: Star },
+    { name: "Avis clients", href: "/vendeur/avis", icon: Star, badge: "reviews" },
     { name: "Messages", href: "/vendeur/messages", icon: MessagesSquare, badge: "chat" },
-    { name: "Offres de prix", href: "/vendeur/offres", icon: HandCoins, feature: "price_offers" },
+    { name: "Offres de prix", href: "/vendeur/offres", icon: HandCoins, feature: "price_offers", badge: "offers" },
     { name: "Achats groupés", href: "/vendeur/groupes", icon: Users, feature: "group_buy" },
-    { name: "Réclamations", href: "/vendeur/reclamations", icon: MessageSquareWarning },
+    { name: "Réclamations", href: "/vendeur/reclamations", icon: MessageSquareWarning, badge: "claims" },
     { name: "Portefeuille", href: "/vendeur/portefeuille", icon: Wallet },
     { name: "Abonnement", href: "/vendeur/abonnement", icon: Crown, feature: "subscriptions" },
     { name: "Vérification", href: "/vendeur/verification", icon: BadgeCheck, feature: "vendor_kyb" },
@@ -58,16 +79,16 @@ const MENU: Record<UserRole, Item[]> = {
   ],    
   admin: [
     { name: "Tableau de bord", href: "/admin", icon: LayoutDashboard },
-    { name: "Validations", href: "/admin/validations", icon: Clock, perm: ["users.manage"] },
-    { name: "Vérification boutiques", href: "/admin/verifications", icon: BadgeCheck, perm: ["users.view", "users.manage"], feature: "vendor_kyb" },
-    { name: "Utilisateurs", href: "/admin/utilisateurs", icon: Users, perm: ["users.view", "users.manage"] },
-    { name: "Commandes", href: "/admin/commandes", icon: ShoppingCart, perm: ["orders.view", "orders.manage"] },
-    { name: "Alertes", href: "/admin/alertes", icon: Siren, perm: ["orders.manage"], feature: "team_alerts" },
-    { name: "Réclamations", href: "/admin/reclamations", icon: MessageSquareWarning, perm: ["claims.manage"] },
+    { name: "Validations", href: "/admin/validations", icon: Clock, perm: ["users.manage"], badge: "validations" },
+    { name: "Vérification boutiques", href: "/admin/verifications", icon: BadgeCheck, perm: ["users.view", "users.manage"], feature: "vendor_kyb", badge: "verifications" },
+    { name: "Utilisateurs", href: "/admin/utilisateurs", icon: Users, perm: ["users.view", "users.manage"], badge: "users" },
+    { name: "Commandes", href: "/admin/commandes", icon: ShoppingCart, perm: ["orders.view", "orders.manage"], badge: "orders" },
+    { name: "Alertes", href: "/admin/alertes", icon: Siren, perm: ["orders.manage"], feature: "team_alerts", badge: "alerts" },
+    { name: "Réclamations", href: "/admin/reclamations", icon: MessageSquareWarning, perm: ["claims.manage"], badge: "claims" },
     { name: "Discussions", href: "/admin/discussions", icon: MessagesSquare, feature: "chat_admin", badge: "chat" },
-    { name: "Messages", href: "/admin/messages", icon: Inbox, perm: ["messages.manage"] },
-    { name: "Finances", href: "/admin/finances", icon: Wallet, perm: ["finance.view", "finance.manage"] },
-    { name: "Catalogue", href: "/admin/catalogue", icon: Tag, perm: ["catalog.manage", "reviews.manage"] },
+    { name: "Messages", href: "/admin/messages", icon: Inbox, perm: ["messages.manage"], badge: "messages" },
+    { name: "Finances", href: "/admin/finances", icon: Wallet, perm: ["finance.view", "finance.manage"], badge: "finances" },
+    { name: "Catalogue", href: "/admin/catalogue", icon: Tag, perm: ["catalog.manage", "reviews.manage"], badge: "catalog" },
     { name: "Codes promo", href: "/admin/promotions", icon: TicketPercent, perm: ["promo.manage"] },
     { name: "Abonnements", href: "/admin/abonnements", icon: Crown, perm: ["finance.view", "finance.manage", "settings.manage"], feature: "subscriptions" },
     { name: "Bonus et niveaux livreurs", href: "/admin/bonus-livreurs", icon: CloudRain, perm: ["settings.manage", "orders.manage"], feature: "surge_bonus|driver_levels" },
@@ -95,6 +116,9 @@ export function DashboardSidebar(_props: SidebarProps) {
   const { user, logout } = useAuth()
   const features = useFeatures()
   const chatUnread = useChatUnread()
+  const counts = useSidebarCounts(
+    user?.role === "admin" ? "admin" : user?.role === "vendeur" || user?.staffOf ? "vendeur" : null,
+  )
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -189,12 +213,16 @@ export function DashboardSidebar(_props: SidebarProps) {
           {/* Navigation */}
           <nav className="flex-1 space-y-1 overflow-y-auto p-4">
             {items.map((item) => (
-              <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className={linkClass(isActive(item.href))}>
+              <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className={cn(linkClass(isActive(item.href)), "relative")}
+                title={collapsed ? item.name : undefined}>
                 <item.icon className="h-5 w-5 shrink-0" />
                 {!collapsed && <span className="flex-1">{item.name}</span>}
-                {item.badge === "chat" && chatUnread > 0 && (
-                  <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">{chatUnread}</span>
-                )}
+                <CountBadge
+                  count={item.badge === "chat" ? chatUnread : item.badge ? counts[item.badge] ?? 0 : 0}
+                  hint={item.badge ? BADGE_HINT[item.badge] : ""}
+                  urgent={!!item.badge && URGENT.has(item.badge)}
+                  collapsed={collapsed}
+                />
               </Link>
             ))}
           </nav>
@@ -213,5 +241,23 @@ export function DashboardSidebar(_props: SidebarProps) {
         </div>
       </aside>
     </>
+  )
+}
+
+/** Pastille du menu : rien à zéro, « 99+ » au-delà ; posée sur l'icône quand le menu est réduit. */
+function CountBadge({ count, hint, urgent, collapsed }: { count: number; hint: string; urgent: boolean; collapsed: boolean }) {
+  if (count <= 0) return null
+  return (
+    <span
+      title={`${hint} : ${count}`}
+      aria-label={`${hint} : ${count}`}
+      className={cn(
+        "flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold",
+        urgent ? "bg-destructive text-white" : "bg-primary text-primary-foreground",
+        collapsed ? "absolute right-1 top-1" : "ml-auto",
+      )}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
   )
 }

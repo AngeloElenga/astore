@@ -24,7 +24,7 @@ const NAVIGATION = [
   { name: "Catégories", href: "/categories" },
   { name: "Boutiques", href: "/vendeurs" },
   { name: "Comment ça marche", href: "/comment-ca-marche" },
-  { name: "Qui sommes-nous ?", href: "/a-propos" },
+  { name: "À propos", href: "/a-propos" },
 ]
 
 export function Header() {

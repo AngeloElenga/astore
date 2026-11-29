@@ -1,6 +1,7 @@
 "use client"
 
 import { useDataSaver } from "@/components/providers/data-saver-provider"
+import { useCities } from "@/components/providers/city-provider"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -18,6 +19,7 @@ const SLIDE_INTERVAL = 5000
 
 export function HeroSection({ images = [] }: { images?: string[] }) {
   const { saving } = useDataSaver()
+  const { city, multiCity } = useCities()
   const SLIDES = saving ? [] : images
   const router = useRouter()
   const [searchQuery, setSearchQuery] = useState("")
@@ -37,6 +39,13 @@ export function HeroSection({ images = [] }: { images?: string[] }) {
     const q = searchQuery.trim()
     router.push(q ? `/produits?search=${encodeURIComponent(q)}` : "/produits")
   }
+
+  // Texte du badge : « Livraison disponible partout à <ville> »
+  // — si multi-villes : la ville sélectionnée
+  // — si une seule ville : son nom (ou un texte générique si city est vide)
+  const deliveryLabel = city
+    ? `Livraison disponible partout à ${city}`
+    : "Livraison disponible dans votre ville"
 
   return (
     <section
@@ -71,9 +80,7 @@ export function HeroSection({ images = [] }: { images?: string[] }) {
           </div>
         ))}
 
-        {/* ⚠️ Overlay léger : image visible, texte lisible */}
         <div className="absolute inset-0 bg-black/30" />
-        {/* Dégradé subtil de gauche à droite pour renforcer le contraste côté texte */}
         <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/20 to-transparent" />
       </div>
 
@@ -82,7 +89,7 @@ export function HeroSection({ images = [] }: { images?: string[] }) {
           <div className="max-w-3xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm text-white ring-1 ring-white/30 backdrop-blur-sm">
               <MapPin className="h-4 w-4" aria-hidden="true" />
-              <span>Livraison disponible partout à Kinshasa</span>
+              <span>{deliveryLabel}</span>
             </div>
 
             <h1
