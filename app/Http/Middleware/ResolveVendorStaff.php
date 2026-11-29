@@ -31,6 +31,7 @@ class ResolveVendorStaff
         'wallet' => 'owner',
         'payouts' => 'owner',
         'staff' => 'owner',
+        'counts' => 'any',   // pastilles du menu : chaque employé ne reçoit que celles de son rôle
     ];
 
     public function handle(Request $request, Closure $next)
@@ -49,7 +50,7 @@ class ResolveVendorStaff
         $segment = explode('/', trim(preg_replace('#^api/vendor/?#', '', $request->path()), '/'))[0] ?? '';
         $area = self::AREAS[$segment] ?? 'owner';
 
-        if ($area === 'owner' || ! $staff->can($area)) {
+        if ($area === 'owner' || ($area !== 'any' && ! $staff->can($area))) {
             return response()->json([
                 'code' => 'staff_forbidden',
                 'message' => 'Votre rôle dans la boutique ne permet pas cette action.',

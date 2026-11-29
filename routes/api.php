@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\Admin\TeamController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\AiController;
+use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ChatController;
@@ -84,6 +85,7 @@ use App\Http\Controllers\Api\PromoCodeController;
 use App\Http\Controllers\Api\PublicInfoController;
 use App\Http\Controllers\Api\RatingController;
 use App\Http\Controllers\Api\ReferralController;
+use App\Http\Controllers\Api\SidebarCountsController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\StatsController;
 use App\Http\Controllers\Api\StockAlertController;
@@ -342,6 +344,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('/profile/banners', [ProfileController::class, 'uploadBanners'])->middleware('throttle:20,1,shop-images');
             Route::delete('/profile/banners/{index}', [ProfileController::class, 'deleteBanner'])->whereNumber('index');
             Route::get('/stats', [StatsController::class, 'vendor']);
+            Route::get('/counts', [SidebarCountsController::class, 'vendor']);   // pastilles du menu
             Route::get('/stats/sales', [StatsController::class, 'vendorSales'])->middleware(['feature:sales_charts', 'plan:sales_charts']);
 
             // --- 3.3 bis Avis des clients et réponses de la boutique ---
@@ -533,6 +536,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // --- 5.3 Statistiques ---
         Route::get('/stats', [StatsController::class, 'admin'])->middleware('perm:stats.view');
+        Route::get('/counts', [SidebarCountsController::class, 'admin']);   // pastilles du menu (selon les permissions)
 
         // --- 5.4 Commandes ---
         Route::middleware('perm:orders.view,orders.manage')->group(function () {
@@ -693,3 +697,16 @@ Route::middleware('auth:sanctum')->group(function () {
 if (app()->environment('local', 'testing')) {
     Route::post('/dev/payments/{payment}/simulate', [PaymentSimulatorController::class, 'simulate']);
 }
+
+/*
+|--------------------------------------------------------------------------
+| ASSISTANT IA — ouvert à tous : visiteurs, clients, vendeurs, livreurs, admin
+| (connexion facultative : le jeton, s'il est présent, donne accès à ses propres données)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['feature:ai_assistant', 'throttle:20,1,ai-chat'])
+    ->prefix('ai/assistant')
+    ->group(function () {
+        Route::get('/', [AssistantController::class, 'status']);
+        Route::post('/chat', [AssistantController::class, 'chat']);
+    });

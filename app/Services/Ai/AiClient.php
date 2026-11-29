@@ -155,6 +155,91 @@ class AiClient
         return (string) $response->json('choices.0.message.content', '');
     }
 
+    /**
+     * Conversation en texte libre (assistant) : historique court, réponse en français simple.
+     * Même chaîne de secours et même plafond quotidien que json().
+     *
+     * @param  list<array{role: string, content: string}>  $messages  role : user | assistant (la dernière est la question)
+     */
+    public function chat(string $system, array $messages, int $maxTokens = 700): string
+    {
+        $this->guardQuota();
+
+        $errors = [];
+        foreach (array_unique(array_filter([config('services.ai.provider'), config('services.ai.fallback')])) as $provider) {
+            if (! $this->configured($provider)) {
+                continue;
+            }
+            try {
+                $text = match ($provider) {
+                    'gemini' => $this->geminiChat($system, $messages, $maxTokens),
+                    'groq' => $this->openAiChat('https://api.groq.com/openai/v1', config('services.ai.groq.key'),
+                        config('services.ai.groq.model'), $system, $messages, $maxTokens),
+                    'openai' => $this->openAiChat(config('services.ai.openai.base_url'), config('services.ai.openai.key'),
+                        config('services.ai.openai.model'), $system, $messages, $maxTokens),
+                    default => throw new AiException("Fournisseur inconnu : {$provider}"),
+                };
+
+                $text = trim($text);
+                if ($text === '') {
+                    throw new AiException('Réponse vide.');
+                }
+
+                Cache::increment($this->quotaKey());
+
+                return $text;
+            } catch (\Throwable $e) {
+                $errors[] = "{$provider}: {$e->getMessage()}";
+                Log::warning('Assistant IA indisponible', ['provider' => $provider, 'error' => $e->getMessage()]);
+            }
+        }
+
+        throw new AiException($errors ? "L'assistant IA est indisponible pour le moment." : "L'assistant IA n'est pas configuré (clé manquante).");
+    }
+
+    private function geminiChat(string $system, array $messages, int $maxTokens): string
+    {
+        $contents = array_map(fn (array $m) => [
+            'role' => $m['role'] === 'assistant' ? 'model' : 'user',
+            'parts' => [['text' => $m['content']]],
+        ], $messages);
+
+        $model = config('services.ai.gemini.chat_model');
+        $response = Http::connectTimeout(8)->timeout(25)
+            ->retry(2, 1500, fn ($e) => $e instanceof RequestException && in_array($e->response->status(), [429, 503], true), throw: false)
+            ->withHeaders(['x-goog-api-key' => config('services.ai.gemini.key')])
+            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
+                'systemInstruction' => ['parts' => [['text' => $system]]],
+                'contents' => $contents,
+                'generationConfig' => ['temperature' => 0.3, 'maxOutputTokens' => $maxTokens],
+            ]);
+
+        if (! $response->successful()) {
+            throw new AiException('Gemini '.$response->status().' : '.mb_substr($response->body(), 0, 200));
+        }
+
+        return (string) collect($response->json('candidates.0.content.parts', []))->pluck('text')->implode('');
+    }
+
+    private function openAiChat(string $baseUrl, ?string $key, ?string $model, string $system, array $messages, int $maxTokens): string
+    {
+        $reasoning = str_contains((string) $model, 'gpt-oss');
+
+        $response = Http::connectTimeout(8)->timeout(30)->withToken((string) $key)->post(rtrim($baseUrl, '/').'/chat/completions', array_filter([
+            'model' => $model,
+            'temperature' => 0.3,
+            'max_tokens' => $reasoning ? $maxTokens + 1500 : $maxTokens,
+            'reasoning_effort' => $reasoning ? 'low' : null,
+            'messages' => array_merge([['role' => 'system', 'content' => $system]], $messages),
+        ], fn ($v) => $v !== null));
+
+        if (! $response->successful()) {
+            throw new AiException("{$baseUrl} ".$response->status().' : '.mb_substr($response->body(), 0, 200));
+        }
+
+        return (string) $response->json('choices.0.message.content', '');
+    }
+
     /** Extrait le JSON, même entouré de texte ou de ```json. */
     private function decode(string $text): array
     {

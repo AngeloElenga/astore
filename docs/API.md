@@ -341,6 +341,9 @@ Un employé de la boutique utilise les mêmes routes, limitées à son rôle (G�
 |---|---|---|
 | GET / PUT | `/vendor/profile` | `business_name`, `business_description`?, `street`, `district`?, `commune`?, `city`, `latitude`, `longitude`, vitrine (`slogan`, `opening_hours`, `whatsapp`, `socials`, `is_temporarily_closed`, `closed_message`), `delivery_communes`, `offers_pickup`, `pickup_instructions`, `offers_own_delivery`, `own_delivery_fee: { USD, CDF }` |
 | POST / DELETE | `/vendor/profile/logo` · `/profile/banners` · `/profile/banners/{index}` | logo, images de vitrine (5 max) |
+| GET | `/ai/assistant` | — → `{ remaining, dailyLimit }` : questions restantes aujourd'hui. **Sans connexion obligatoire** : un visiteur est compté par adresse IP ; avec un jeton, par compte. Interrupteur `ai_assistant` |
+| POST | `/ai/assistant/chat` | `question` (2 à 500 car.), `history`? (20 échanges max ; seuls les 6 derniers sont utilisés ; non conservés) → `{ answer, remaining }`. Données selon la personne : visiteur = informations publiques d'AStore ; client = + ses commandes ; vendeur = + sa boutique (30 jours) ; livreur = + ses courses et gains ; admin = + agrégats de la plateforme. Téléphones et e-mails retirés. 429 si la limite journalière est atteinte, 503 si le fournisseur est indisponible |
+| GET | `/vendor/counts` | pastilles du menu → `{ counts: { orders, products, reviews?, offers?, claims } }` : commandes à accepter ou préparer, stock faible, avis du mois sans réponse, offres en attente, réclamations sans réponse. Un employé ne reçoit que celles de son rôle |
 | POST | `/vendor/ai/shop-draft` | `business_name`, `sells`?, `district`?, `current`? → `{ description, slogan, tips }` |
 | GET / POST | `/vendor/products` | liste ; création : `category_id`, `name`, `description`, `price`, `currency`, `stock`, `is_active`, `sale_price`?, `sale_starts_at`?, `sale_ends_at`?, `specs`?, `search_keywords`?, `variants`?, `negotiable`?, `auto_accept_price`?, `low_stock_alert`?, `group_price`/`group_size`/`group_hours`?, `size_class`?, `deposit_percent`? |
 | GET / PUT / DELETE | `/vendor/products/{id}` | |
@@ -397,6 +400,7 @@ Admin avec double authentification. Si les rôles de l'équipe sont activés, ch
 
 | Permission | Routes |
 |---|---|
+| — (selon les permissions) | GET `/admin/counts` → pastilles du menu `{ counts: { validations, verifications, users, orders, alerts, claims, messages, finances, catalog } }` ; chaque compteur n'est présent que si la permission de la page est accordée |
 | `settings.manage` | GET/PUT `/admin/settings` (blocs `fees`, `fx`, `payment`, `cash`, `delivery`, `payout`, `driver`, `reviews`, `history`, `routing`, `otp`, `features`, `claims`, `notifications`, `company`, `ai`, `referral`, `offers`, `group_buy`, `loyalty`, `delivery_pass`, `driver_levels`, `surge`, `promo_popup`, `deposit`) ; `/admin/system/health` ; POST `/admin/legal` (`type`, `content` en HTML) ; `/admin/ai/status` ; GET/PUT `/admin/subscription-plans` |
 | `settings.manage` ou `orders.manage` | GET `/admin/surge` ; POST `/admin/surge/rain` (`hours`, 0 = arrêter) |
 | `users.view` / `users.manage` | `/admin/users`, `/admin/users/{id}`, `/users/{id}/id-document`, PATCH `/users/{id}` (`is_active`, `is_validated`) ; `/admin/verifications`, `/verifications/{id}` + `approve`, `reject` (`reason`), `location` ; `/admin/kyb/files/{user}/{key}` (lien signé 10 min) |

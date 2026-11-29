@@ -154,6 +154,7 @@ return [
         'ai_product_assistant' => false,  // IA : rédaction des fiches produit
         'ai_search' => false,  // IA : recherche tolérante aux fautes
         'ai_moderation' => false,  // IA : aide à la modération
+        'ai_assistant' => false,  // Assistant IA : questions-réponses (clients), conseils (vendeurs), aide à l'équipe (admin)
         'public_stats' => false,  // Chiffres réels sur les pages publiques (au-dessus du seuil)
         'contact_form' => true,   // Formulaire de contact
         'admin_roles' => false,  // Rôles de l'équipe admin (Super Admin + sous-admins aux droits limités)
@@ -226,6 +227,9 @@ return [
 
     'ai' => [
         'daily_limit' => 500,    // appels IA par jour au maximum (reste dans le quota gratuit)
+        'chat_per_user_daily' => 20,  // questions à l'assistant par personne et par jour (0 = sans limite)
+        'chat_per_guest_daily' => 10,  // questions par visiteur non connecté (par adresse IP) et par jour
+        'chat_guest_daily_total' => 200,  // plafond commun à tous les visiteurs, pour garder le quota aux comptes
         'moderation_auto_hide' => false,  // masquer automatiquement les cas évidents en attendant l'équipe
     ],
 

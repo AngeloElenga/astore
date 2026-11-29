@@ -70,6 +70,7 @@ return [
         'gemini' => [
             'key' => env('GEMINI_API_KEY'),
             'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),   // « lite » : plus rapide, moins souvent saturé
+            'chat_model' => env('GEMINI_CHAT_MODEL', 'gemini-3.8-flash'),   // assistant (conversation)
         ],
         'groq' => [
             'key' => env('GROQ_API_KEY'),
