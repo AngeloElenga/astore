@@ -41,6 +41,8 @@ class VendorProfileResource extends JsonResource
             'socials' => (object) ($this->socials ?? []),
             'isTemporarilyClosed' => (bool) $this->is_temporarily_closed,
             'closedMessage' => $this->closed_message,
+            'isProducer' => (bool) $this->is_producer,
+            'productionPlace' => $this->production_place,
         ];
     }
 }

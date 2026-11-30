@@ -259,7 +259,7 @@ Le devis (`POST /checkouts/quote`) renvoie le même objet sans `id` ni `payment`
 | POST | `/contact` | `name`, `email`/`phone`, `subject`, `message` (`contact_form`) |
 | POST | `/client-errors` | erreurs du site (surveillance) |
 
-Paramètres de `GET /products` : `search`, `category`, `vendor`, `currency` + `min_price`/`max_price`, `in_stock`, `on_sale`,
+Paramètres de `GET /products` : `search`, `category`, `vendor`, `currency` + `min_price`/`max_price`, `in_stock`, `on_sale`, `producer` (boutiques de producteurs),
 `min_rating`, `lat`/`lng`/`radius_km`, `sort` (`newest`, `price_asc`, `price_desc`, `rating`, `popular`, `nearest`), `city`, `page`.
 
 ---

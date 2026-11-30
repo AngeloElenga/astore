@@ -42,6 +42,16 @@ class ProductResource extends JsonResource
             // Unité de vente, ex. « 3 $ / caisse »
             'unit' => $this->unit?->value ?? 'piece',
             'unitLabel' => $this->unit?->label() ?? 'pièce',
+            // Produits frais et saison
+            'harvestedAt' => $this->harvested_at?->toDateString(),
+            'freshToday' => $this->resource->isFreshToday(),
+            'seasonMonths' => $this->resource->seasonMonths(),
+            'inSeason' => $this->resource->inSeason(),
+            // Vente en gros
+            'minOrderQty' => $this->min_order_qty,
+            'bulk' => $this->bulk_price !== null && $this->bulk_min_qty
+                ? ['price' => (float) $this->bulk_price, 'minQty' => (int) $this->bulk_min_qty]
+                : null,
             'isLowStock' => $this->resource->lowStockThreshold() > 0 && $this->stock > 0 && $this->stock <= $this->resource->lowStockThreshold(),
             'lowStockAlert' => $this->when((int) $request->user()?->id === (int) $this->vendor_id, fn () => $this->low_stock_alert),
             'isActive' => $this->is_active,
@@ -72,6 +82,9 @@ class ProductResource extends JsonResource
                 'name' => $this->vendor->vendorProfile?->business_name ?? $this->vendor->name,
                 // Badge de confiance : simplified (« Vendeur Approuvé ») ou official (« Vendeur Vérifié »)
                 'verification' => $this->vendor->vendorProfile?->verification_tier ?? 'unverified',
+                // Producteur (agriculteur, éleveur…) qui vend sa propre production
+                'isProducer' => (bool) ($this->vendor->vendorProfile?->is_producer ?? false),
+                'productionPlace' => $this->vendor->vendorProfile?->production_place,
                 'rating' => [
                     'average' => $this->vendor->rating_average !== null ? (float) $this->vendor->rating_average : null,
                     'count' => (int) $this->vendor->rating_count,

@@ -23,6 +23,7 @@ class Product extends Model
         'negotiable', 'auto_accept_price', 'low_stock_alert',
         'group_price', 'group_size', 'group_hours',
         'size_class', 'deposit_percent',
+        'harvested_at', 'season_months', 'min_order_qty', 'bulk_price', 'bulk_min_qty',
     ];
 
     protected function casts(): array
@@ -32,6 +33,10 @@ class Product extends Model
             'currency' => Currency::class,
             'stock' => 'integer',
             'unit' => ProductUnit::class,
+            'harvested_at' => 'date',
+            'min_order_qty' => 'integer',
+            'bulk_price' => 'decimal:2',
+            'bulk_min_qty' => 'integer',
             'is_active' => 'boolean',
             'negotiable' => 'boolean',
             'auto_accept_price' => 'decimal:2',
@@ -75,6 +80,46 @@ class Product extends Model
     public function currentPrice(): string
     {
         return $this->isOnSale() ? (string) $this->sale_price : (string) $this->price;
+    }
+
+    /** Prix unitaire pour une quantité : le prix de gros à partir du seuil, s'il est plus bas. */
+    public function priceFor(int $quantity): string
+    {
+        $price = $this->currentPrice();
+        if ($this->bulk_price !== null && $this->bulk_min_qty && $quantity >= $this->bulk_min_qty) {
+            return (string) min((float) $price, (float) $this->bulk_price);
+        }
+
+        return $price;
+    }
+
+    /**
+     * Mois de saison (1 à 12) ; liste vide = toute l'année.
+     * Gardés sous la forme « ,3,4,5, » pour rester lisibles et filtrables en SQL simple.
+     */
+    public function seasonMonths(): array
+    {
+        return array_values(array_map('intval', array_filter(explode(',', (string) $this->season_months))));
+    }
+
+    public function setSeasonMonthsAttribute($value): void
+    {
+        $months = collect((array) $value)->map(fn ($m) => (int) $m)->filter(fn ($m) => $m >= 1 && $m <= 12)->unique()->sort()->values();
+        $this->attributes['season_months'] = $months->isEmpty() ? null : ','.$months->implode(',').',';
+    }
+
+    /** Le produit est-il de saison ce mois-ci ? */
+    public function inSeason(?int $month = null): bool
+    {
+        $months = $this->seasonMonths();
+
+        return $months === [] || in_array($month ?? (int) now()->month, $months, true);
+    }
+
+    /** Récolté aujourd'hui ou hier : « frais du jour ». */
+    public function isFreshToday(): bool
+    {
+        return $this->harvested_at !== null && $this->harvested_at->gte(now()->subDay()->startOfDay());
     }
 
     public function variants(): HasMany

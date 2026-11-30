@@ -38,6 +38,7 @@ class ProductController extends Controller
             'max_price' => array_values(array_filter(['nullable', 'numeric', 'min:0', $request->filled('min_price') ? 'gte:min_price' : null])),
             'in_stock' => ['nullable', 'boolean'],
             'on_sale' => ['nullable', 'boolean'],
+            'producer' => ['nullable', 'boolean'],   // « Direct producteur »
             'min_rating' => ['nullable', 'numeric', 'between:1,5'],
             'lat' => ['nullable', 'required_with:lng', 'required_if:sort,nearest', 'numeric', 'between:-90,90'],
             'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
@@ -61,7 +62,7 @@ class ProductController extends Controller
             ->purchasable()
             ->inCity(Cities::requested($request))   // plusieurs villes ouvertes : les boutiques de la ville choisie
             ->select('products.*')
-            ->with(['category', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images']);
+            ->with(['category', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city,is_producer,production_place', 'images']);
 
         $query
             ->when($f['category'] ?? null, fn ($q, $v) => ctype_digit((string) $v)
@@ -81,6 +82,7 @@ class ProductController extends Controller
                 ->whereColumn('products.sale_price', '<', 'products.price')
                 ->where(fn ($w) => $w->whereNull('products.sale_starts_at')->orWhere('products.sale_starts_at', '<=', now()))
                 ->where(fn ($w) => $w->whereNull('products.sale_ends_at')->orWhere('products.sale_ends_at', '>', now())))
+            ->when($request->boolean('producer'), fn ($q) => $q->whereHas('vendor.vendorProfile', fn ($p) => $p->where('is_producer', true)))
             ->when($f['min_rating'] ?? null, fn ($q, $v) => $q->where('products.rating_average', '>=', $v));
 
         // « Près de moi » : distance approchée, calculée en simple arithmétique (fonctionne sur MySQL comme sur SQLite)
@@ -191,7 +193,7 @@ class ProductController extends Controller
             }
         }
 
-        $product->load(['category.attributeDefinitions', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city', 'images']);
+        $product->load(['category.attributeDefinitions', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city,is_producer,production_place', 'images']);
 
         return new ProductResource($product);
     }

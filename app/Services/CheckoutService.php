@@ -788,13 +788,26 @@ class CheckoutService
                 continue;
             }
 
+            if (! $product->inSeason()) {
+                $errors[] = "« {$product->name} » est hors saison en ce moment.";
+
+                continue;
+            }
+
+            if ($product->min_order_qty && $w['quantity'] < $product->min_order_qty) {
+                $errors[] = "Commande minimum pour « {$name} » : {$product->min_order_qty}.";
+
+                continue;
+            }
+
             $variant?->setRelation('product', $product);
 
             $lines->push([
                 'product' => $product,
                 'variant' => $variant,
                 'quantity' => $w['quantity'],
-                'unit' => $variant ? $variant->currentPrice() : $product->currentPrice(),
+                // Prix de gros à partir du seuil (produits sans variantes)
+                'unit' => $variant ? $variant->currentPrice() : $product->priceFor((int) $w['quantity']),
             ]);
         }
 

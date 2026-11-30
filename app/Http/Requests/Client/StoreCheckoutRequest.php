@@ -38,7 +38,7 @@ class StoreCheckoutRequest extends FormRequest
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.product_id' => ['required', 'integer'],
             'items.*.variant_id' => ['nullable', 'integer'],
-            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
+            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000'],   // commandes en gros
             'items.*.offer_id' => ['nullable', 'integer'],
             'items.*.group_buy' => ['nullable', 'string', 'max:12', 'regex:/^(new|[A-Za-z0-9]{6,12})$/'],
             'items.*.wishlist_item_id' => ['nullable', 'integer'],

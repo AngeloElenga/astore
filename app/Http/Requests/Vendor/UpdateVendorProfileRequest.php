@@ -47,6 +47,9 @@ class UpdateVendorProfileRequest extends FormRequest
             'opening_hours.*.close' => ['nullable', 'date_format:H:i'],
             'is_temporarily_closed' => ['sometimes', 'boolean'],
             'closed_message' => ['nullable', 'string', 'max:200'],
+            // Producteur : vend sa propre production (champ, élevage, pêche…)
+            'is_producer' => ['sometimes', 'boolean'],
+            'production_place' => ['nullable', 'string', 'max:120'],
             // Retrait en boutique et livraison par la boutique
             'offers_pickup' => ['sometimes', 'boolean'],
             'pickup_instructions' => ['sometimes', 'nullable', 'string', 'max:300'],

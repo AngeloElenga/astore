@@ -188,3 +188,12 @@ La colonne « Interrupteur » donne le nom technique ; « — » veut dire toujo
 | Sauvegardes | base chaque nuit, fichiers chaque semaine, copie hors du serveur |
 | Surveillance | Sentry (erreurs), contrôle avant ouverture (`php artisan astore:preflight`) |
 | Tâches automatiques | liste dans `docs/API.md`, section 13 |
+
+## Producteurs agricoles
+
+| Fonction | Détail |
+|---|---|
+| Unités de vente | pièce, kg, g, litre, botte, caisse, sac, lot ; le prix s'applique à une unité |
+| Produits frais | date de récolte (« Frais du jour » si récolté aujourd'hui ou hier), mois de saison ; hors saison, le produit reste visible mais ne peut pas être commandé |
+| Vente en gros | quantité minimale par commande, prix de gros dès une quantité (appliqué au paiement), jusqu'à 1 000 unités par article |
+| Profil producteur | la boutique se déclare producteur avec son lieu de production : badge « Direct producteur » et filtre du catalogue (`producer=1`) |

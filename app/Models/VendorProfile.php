@@ -16,6 +16,7 @@ class VendorProfile extends Model
         'slogan', 'opening_hours', 'whatsapp', 'socials', 'is_temporarily_closed', 'closed_message',
         'commune', 'delivery_communes',
         'offers_pickup', 'pickup_instructions', 'offers_own_delivery', 'own_delivery_fee',
+        'is_producer', 'production_place',
     ];
 
     protected static function booted(): void
@@ -43,6 +44,7 @@ class VendorProfile extends Model
             'latitude' => 'float',
             'longitude' => 'float',
             'banners' => 'array',
+            'is_producer' => 'boolean',
             'opening_hours' => 'array',
             'socials' => 'array',
             'is_temporarily_closed' => 'boolean',

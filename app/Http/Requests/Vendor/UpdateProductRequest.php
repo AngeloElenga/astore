@@ -26,6 +26,14 @@ class UpdateProductRequest extends FormRequest
             'stock' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
             // Unité de vente : pièce, kg, botte, caisse… (le prix s'applique à une unité)
             'unit' => ['sometimes', Rule::enum(ProductUnit::class)],
+            // Produits frais : date de récolte et mois de saison (vide = toute l'année)
+            'harvested_at' => ['sometimes', 'nullable', 'date', 'before_or_equal:today'],
+            'season_months' => ['sometimes', 'nullable', 'array', 'max:12'],
+            'season_months.*' => ['integer', 'between:1,12', 'distinct'],
+            // Vente en gros : quantité minimale par commande, prix de gros à partir d'une quantité
+            'min_order_qty' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000'],
+            'bulk_min_qty' => ['sometimes', 'nullable', 'integer', 'min:2', 'max:1000', 'required_with:bulk_price'],
+            'bulk_price' => ['sometimes', 'nullable', 'numeric', 'min:0.01', 'required_with:bulk_min_qty'],
             'is_active' => ['sometimes', 'boolean'],
             'negotiable' => ['sometimes', 'boolean'],
             // Objets lourds et réservation avec acompte (véhicules…)
@@ -62,6 +70,11 @@ class UpdateProductRequest extends FormRequest
             $group = $this->input('group_price');
             if ($group !== null && $group !== '' && (float) $group >= (float) $this->input('price', $this->route('product')?->price)) {
                 $validator->errors()->add('group_price', 'Le prix de groupe doit être inférieur au prix normal.');
+            }
+
+            $bulk = $this->input('bulk_price');
+            if ($bulk !== null && $bulk !== '' && (float) $bulk >= (float) $this->input('price', $this->route('product')?->price)) {
+                $validator->errors()->add('bulk_price', 'Le prix de gros doit être inférieur au prix normal.');
             }
 
             $sale = $this->input('sale_price');
