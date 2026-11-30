@@ -17,7 +17,7 @@ import { ProductDetailsEditor, type VariantRow } from '@/components/vendor/produ
 import { compressImage } from '@/lib/image'
 import { AiProductHelper } from '@/components/vendor/ai-product-helper'
 import { useFeature } from '@/components/providers/features-provider'
-import { PRODUCT_UNITS, SIZE_CLASSES } from '@/lib/labels'
+import { MONTHS, PRODUCT_UNITS, SIZE_CLASSES } from '@/lib/labels'
 import { PlanUpsell } from '@/components/subscription/plan-gate'
 import { usePlan } from '@/hooks/use-plan'
 
@@ -35,6 +35,13 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
     currency: (product?.currency ?? 'USD') as Currency,
     stock: product ? String(product.stock) : '1',
     unit: (product?.unit ?? 'piece') as ProductUnit,
+    // Produits frais et vente en gros
+    harvested_at: product?.harvestedAt ?? '',
+    season_months: (product?.seasonMonths ?? []) as number[],
+    min_order_qty: product?.minOrderQty != null ? String(product.minOrderQty) : '',
+    bulk_on: product?.bulk != null,
+    bulk_price: product?.bulk ? String(product.bulk.price) : '',
+    bulk_min_qty: product?.bulk ? String(product.bulk.minQty) : '10',
     category_id: product?.category?.id ? String(product.category.id) : '',
     is_active: product?.isActive ?? true,
     sale_price: product?.salePrice != null ? String(product.salePrice) : '',
@@ -140,6 +147,11 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
       sale_starts_at: form.sale_price.trim() && form.sale_starts_at ? form.sale_starts_at : null,
       sale_ends_at: form.sale_price.trim() && form.sale_ends_at ? `${form.sale_ends_at} 23:59:59` : null,
       low_stock_alert: form.low_stock_alert.trim() === '' ? null : Number(form.low_stock_alert),
+      harvested_at: form.harvested_at || null,
+      min_order_qty: form.min_order_qty.trim() === '' ? null : Number(form.min_order_qty),
+      bulk_on: undefined,
+      bulk_price: form.bulk_on && form.bulk_price.trim() ? Number(form.bulk_price.replace(',', '.')) : null,
+      bulk_min_qty: form.bulk_on && form.bulk_price.trim() ? Number(form.bulk_min_qty) : null,
       auto_accept_price: form.negotiable && form.auto_accept_price.trim() ? Number(form.auto_accept_price.replace(',', '.')) : null,
       group_on: undefined,
       deposit_on: undefined,
@@ -360,6 +372,60 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
               <Input id="low_stock_alert" type="number" min={0} inputMode="numeric" placeholder="5" value={form.low_stock_alert} onChange={field('low_stock_alert')} />
               <p className="text-xs text-muted-foreground">Vous (et vos employés « Catalogue ») êtes prévenus à ce seuil, puis à la rupture. 0 = pas d’alerte.</p>
               {error('low_stock_alert')}
+            </div>
+            <div className="space-y-3 rounded-lg border p-3">
+              <p className="text-sm font-medium">Produit frais (facultatif)</p>
+              <div className="space-y-2">
+                <Label htmlFor="harvested_at">Date de récolte</Label>
+                <Input id="harvested_at" type="date" max={new Date().toISOString().slice(0, 10)} value={form.harvested_at} onChange={field('harvested_at')} />
+                <p className="text-xs text-muted-foreground">Récolté aujourd’hui ou hier : badge « Frais du jour ».</p>
+                {error('harvested_at')}
+              </div>
+              <div className="space-y-2">
+                <Label>Mois de saison</Label>
+                <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
+                  {MONTHS.map((name, i) => {
+                    const m = i + 1
+                    const on = form.season_months.includes(m)
+                    return (
+                      <button key={m} type="button" aria-pressed={on}
+                        onClick={() => setForm({ ...form, season_months: on ? form.season_months.filter((x) => x !== m) : [...form.season_months, m].sort((a, b) => a - b) })}
+                        className={`rounded-md border px-1 py-1 text-xs ${on ? 'border-primary bg-primary/5 font-medium text-primary' : 'hover:bg-muted'}`}>
+                        {name.slice(0, 4)}
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground">Aucun mois choisi : disponible toute l’année. Hors saison, le produit reste visible mais ne peut pas être commandé.</p>
+                {error('season_months')}
+              </div>
+            </div>
+            <div className="space-y-3 rounded-lg border p-3">
+              <p className="text-sm font-medium">Vente en gros (facultatif)</p>
+              <div className="space-y-2">
+                <Label htmlFor="min_order_qty">Commande minimum</Label>
+                <Input id="min_order_qty" type="number" min={1} inputMode="numeric" placeholder="1" value={form.min_order_qty} onChange={field('min_order_qty')} />
+                {error('min_order_qty')}
+              </div>
+              <label className="flex items-center justify-between gap-4 text-sm">
+                <span>Prix de gros à partir d’une quantité</span>
+                <Switch checked={form.bulk_on} onCheckedChange={(v) => setForm({ ...form, bulk_on: v })} />
+              </label>
+              {form.bulk_on && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="bulk_min_qty">À partir de</Label>
+                    <Input id="bulk_min_qty" type="number" min={2} inputMode="numeric" value={form.bulk_min_qty} onChange={field('bulk_min_qty')} />
+                    {error('bulk_min_qty')}
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="bulk_price">Prix de gros</Label>
+                    <Input id="bulk_price" inputMode="decimal" placeholder={form.currency === 'USD' ? '8,00' : '20000'} value={form.bulk_price} onChange={field('bulk_price')} />
+                    {error('bulk_price')}
+                  </div>
+                  <p className="col-span-2 text-xs text-muted-foreground">Prix par unité, plus bas que le prix normal. Appliqué automatiquement au panier.</p>
+                </div>
+              )}
             </div>
             {heavyOn && (
               <div className="space-y-2 border-t pt-4">

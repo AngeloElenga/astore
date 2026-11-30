@@ -79,6 +79,8 @@ export function CatalogProductCard({ product }: { product: Product }) {
             >
               <Store className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{product.vendor.name}</span>
+              {product.vendor.isProducer && <span className="shrink-0 rounded bg-green-100 px-1.5 text-[11px] font-medium text-green-800 dark:bg-green-950/40 dark:text-green-300">Producteur</span>}
+              {product.freshToday && <span className="shrink-0 rounded bg-emerald-600 px-1.5 text-[11px] font-medium text-white">Frais du jour</span>}
             </Link>
           ) : (
             <span className="text-sm text-muted-foreground">&nbsp;</span>

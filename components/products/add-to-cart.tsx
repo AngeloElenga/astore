@@ -7,6 +7,7 @@ import { useCart } from '@/components/providers/cart-provider'
 import type { Product, ProductVariant } from '@/lib/api-types'
 import { useCurrency } from '@/components/providers/currency-provider'
 import { StockAlertButton } from './stock-alert-button'
+import { nextSeasonMonth } from '@/lib/labels'
 
 const COLORS: Record<string, string> = {
   Noir: '#111827', Blanc: '#ffffff', Gris: '#9ca3af', Rouge: '#dc2626', Bleu: '#2563eb', Vert: '#16a34a',
@@ -17,7 +18,11 @@ const COLORS: Record<string, string> = {
 export function AddToCart({ product, initialVariant = null, onVariantChange }: { product: Product; initialVariant?: ProductVariant | null; onVariantChange?: (v: ProductVariant | null) => void }) {
   const { add } = useCart()
   const { price } = useCurrency()
-  const [quantity, setQuantity] = useState(1)
+  // Vente en gros : la boutique peut fixer une quantité minimale par commande
+  const minQty = product.minOrderQty ?? 1
+  const [quantity, setQuantity] = useState(minQty)
+  const [draft, setDraft] = useState<string | null>(null)
+  const outOfSeason = product.inSeason === false
 
   const axes = useMemo(
     () => (product.variantAttributes ?? []).filter((a) => product.variants?.some((v) => v.options[a.key])),
@@ -44,12 +49,18 @@ export function AddToCart({ product, initialVariant = null, onVariantChange }: {
     : null
   const complete = !product.hasVariants || selected !== null
   const stock = product.hasVariants ? (selected?.stock ?? 0) : product.stock
-  const max = Math.min(stock, 100)
+  const max = Math.min(stock, 1000)
+  const commit = (text: string) => {
+    const n = Math.floor(Number(text.replace(',', '.')))
+    setQuantity(Number.isFinite(n) ? Math.max(minQty, Math.min(n, Math.max(max, minQty))) : minQty)
+    setDraft(null)
+  }
+  const bulkActive = !!product.bulk && quantity >= product.bulk.minQty
 
   function pick(key: string, value: string) {
     const next = { ...choice, [key]: choice[key] === value ? '' : value }
     setChoice(next)
-    setQuantity(1)
+    setQuantity(minQty)
     const match = variants.find((v) => axes.every((a) => v.options[a.key] === next[a.key])) ?? null
     onVariantChange?.(match)
   }
@@ -95,19 +106,35 @@ export function AddToCart({ product, initialVariant = null, onVariantChange }: {
       <div className="flex items-center gap-4">
         <span className="text-sm font-medium text-foreground">Quantité :</span>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={() => setQuantity((q) => q - 1)} disabled={quantity <= 1} aria-label="Moins">
+          <Button variant="outline" size="icon" onClick={() => setQuantity((q) => q - 1)} disabled={quantity <= minQty} aria-label="Moins">
             <Minus className="h-4 w-4" />
           </Button>
-          <span className="w-12 text-center font-medium">{quantity}</span>
+          <input
+            type="number" inputMode="numeric" min={minQty} max={max} aria-label="Quantité"
+            value={draft ?? String(quantity)}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={(e) => commit(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') commit((e.target as HTMLInputElement).value) }}
+            className="h-9 w-16 rounded-md border bg-background text-center font-medium [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+          />
           <Button variant="outline" size="icon" onClick={() => setQuantity((q) => q + 1)} disabled={!complete || quantity >= max} aria-label="Plus">
             <Plus className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      <Button size="lg" className="w-full gap-2" disabled={!complete || stock <= 0} onClick={() => add(product, quantity, selected)}>
+      {(product.bulk || minQty > 1) && (
+        <p className="text-sm text-muted-foreground">
+          {minQty > 1 && <>Commande minimum : <strong className="text-foreground">{minQty}</strong>. </>}
+          {product.bulk && (bulkActive
+            ? <span className="font-medium text-success">Prix de gros appliqué : {price(product.bulk.price, product.currency).text} l’unité.</span>
+            : <>Prix de gros : {price(product.bulk.price, product.currency).text} l’unité dès {product.bulk.minQty}.</>)}
+        </p>
+      )}
+
+      <Button size="lg" className="w-full gap-2" disabled={!complete || stock <= 0 || outOfSeason} onClick={() => add(product, quantity, selected)}>
         <ShoppingCart className="h-5 w-5" />
-        {!complete ? `Choisissez : ${axes.filter((a) => !choice[a.key]).map((a) => a.name.toLowerCase()).join(', ')}` : stock <= 0 ? 'Rupture de stock' : 'Ajouter au panier'}
+        {outOfSeason ? `Hors saison${nextSeasonMonth(product.seasonMonths) ? ` · de retour en ${nextSeasonMonth(product.seasonMonths)}` : ''}` : !complete ? `Choisissez : ${axes.filter((a) => !choice[a.key]).map((a) => a.name.toLowerCase()).join(', ')}` : stock <= 0 ? 'Rupture de stock' : 'Ajouter au panier'}
       </Button>
       {product.stock <= 0 && <StockAlertButton productId={product.id} />}
     </div>

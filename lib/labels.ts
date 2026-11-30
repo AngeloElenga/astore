@@ -155,3 +155,19 @@ export function unitSuffix(unit?: ProductUnit | null, label?: string | null): st
   if (!unit || unit === 'piece') return ''
   return ` / ${label ?? PRODUCT_UNITS.find((u) => u.value === unit)?.label.toLowerCase() ?? unit}`
 }
+
+export const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+
+/** « mars, avril, mai » ; rien quand le produit est disponible toute l'année. */
+export function seasonText(months?: number[] | null): string {
+  if (!months || months.length === 0 || months.length === 12) return ''
+  return months.map((m) => MONTHS.at(m - 1)?.toLowerCase()).filter(Boolean).join(', ')
+}
+
+/** Prochain mois de saison, pour « De retour en mars ». */
+export function nextSeasonMonth(months?: number[] | null, now = new Date()): string | null {
+  if (!months || months.length === 0) return null
+  const current = now.getMonth() + 1
+  const next = [...months].sort((a, b) => a - b).find((m) => m > current) ?? Math.min(...months)
+  return MONTHS.at(next - 1)?.toLowerCase() ?? null
+}

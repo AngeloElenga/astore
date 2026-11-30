@@ -25,6 +25,8 @@ export interface StorefrontValue {
   hours: OpeningHours
   closed: boolean
   closedMessage: string
+  isProducer: boolean
+  productionPlace: string
 }
 
 export function storefrontFrom(p: VendorProfileData | null): StorefrontValue {
@@ -37,6 +39,8 @@ export function storefrontFrom(p: VendorProfileData | null): StorefrontValue {
     hours: p?.openingHours ?? {},
     closed: p?.isTemporarilyClosed ?? false,
     closedMessage: p?.closedMessage ?? '',
+    isProducer: p?.isProducer ?? false,
+    productionPlace: p?.productionPlace ?? '',
   }
 }
 
@@ -49,6 +53,8 @@ export function storefrontPayload(v: StorefrontValue) {
     opening_hours: v.hours,
     is_temporarily_closed: v.closed,
     closed_message: v.closed ? v.closedMessage.trim() || null : null,
+    is_producer: v.isProducer,
+    production_place: v.isProducer ? v.productionPlace.trim() || null : null,
   }
 }
 
@@ -190,6 +196,26 @@ export function StorefrontEditor({ value, onChange, profile, onProfile, errors }
               <Input maxLength={200} placeholder="Ex. : Fermé jusqu'au 2 janvier, bonne fête !" value={value.closedMessage} onChange={(e) => set({ closedMessage: e.target.value })} />
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Producteur</CardTitle>
+          <CardDescription>Vous vendez ce que vous cultivez, élevez ou pêchez ? Vos produits portent le badge « Direct producteur » et apparaissent dans ce filtre.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <label className="flex items-center justify-between gap-4 text-sm">
+            <span className="font-medium">Je suis producteur</span>
+            <Switch checked={value.isProducer} onCheckedChange={(v) => set({ isProducer: v })} />
+          </label>
+          {value.isProducer && (
+            <div className="space-y-1">
+              <Label htmlFor="production_place">Lieu de production</Label>
+              <Input id="production_place" maxLength={120} placeholder="Ex. : Kinkole, Nsele" value={value.productionPlace} onChange={(e) => set({ productionPlace: e.target.value })} />
+              {err('production_place')}
+            </div>
+          )}
         </CardContent>
       </Card>
 

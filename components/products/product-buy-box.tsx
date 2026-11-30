@@ -8,6 +8,7 @@ import { ShareButton } from '@/components/products/share-button'
 import { PriceTag } from '@/components/products/price-tag'
 import { formatMoney } from '@/lib/format'
 import { AddToWishlist } from '@/components/products/add-to-wishlist'
+import { seasonText } from '@/lib/labels'
 
 /** Prix + choix des options + panier : le prix affiché est toujours celui de l'option choisie. */
 export function ProductBuyBox({ product }: { product: Product }) {
@@ -29,6 +30,24 @@ export function ProductBuyBox({ product }: { product: Product }) {
           </p>
         )}
       </div>
+
+      {(product.vendor?.isProducer || product.freshToday || product.harvestedAt || seasonText(product.seasonMonths)) && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {product.vendor?.isProducer && (
+            <span className="rounded-full bg-green-100 px-2.5 py-0.5 font-medium text-green-800 dark:bg-green-950/40 dark:text-green-300">
+              Direct producteur{product.vendor.productionPlace ? ` · ${product.vendor.productionPlace}` : ''}
+            </span>
+          )}
+          {product.freshToday
+            ? <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 font-medium text-white">Frais du jour</span>
+            : product.harvestedAt && <span className="text-muted-foreground">Récolté le {new Date(`${product.harvestedAt}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>}
+          {seasonText(product.seasonMonths) && (
+            <span className={product.inSeason === false ? 'font-medium text-destructive' : 'text-muted-foreground'}>
+              {product.inSeason === false ? 'Hors saison' : 'De saison'} · {seasonText(product.seasonMonths)}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="flex items-end gap-2">
         <div className="flex-1"><AddToCart product={product} initialVariant={initial} onVariantChange={setVariant} /></div>

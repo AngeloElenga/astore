@@ -108,6 +108,14 @@ export interface Product {
   /** Unité de vente (pièce par défaut) et son libellé, ex. « caisse » */
   unit?: ProductUnit
   unitLabel?: string
+  /** Produits frais : date de récolte (AAAA-MM-JJ), récolté aujourd'hui ou hier, mois de saison (vide = toute l'année) */
+  harvestedAt?: string | null
+  freshToday?: boolean
+  seasonMonths?: number[]
+  inSeason?: boolean
+  /** Vente en gros : quantité minimale par commande, prix de gros dès « minQty » unités */
+  minOrderQty?: number | null
+  bulk?: { price: number; minQty: number } | null
   isActive: boolean
   /** Caractéristiques : valeurs brutes et liste lisible (fiche produit) */
   specs?: Record<string, string | number>
@@ -126,7 +134,7 @@ export interface Product {
   thumbnails: string[]
   gallery?: { id: number; url: string }[]
   category?: Category
-  vendor?: { id: number; name: string; rating: Rating; verification?: VerificationTier }
+  vendor?: { id: number; name: string; rating: Rating; verification?: VerificationTier; isProducer?: boolean; productionPlace?: string | null }
   rating: Rating
   blocked: boolean
   blockedReason?: string | null
@@ -309,7 +317,7 @@ export interface HomeFeed {
 
 export type ProductFilterKey =
   | 'search' | 'category' | 'vendor' | 'currency' | 'price_currency' | 'min_price' | 'max_price'
-  | 'in_stock' | 'min_rating' | 'lat' | 'lng' | 'radius_km' | 'sort' | 'page' | 'on_sale'
+  | 'in_stock' | 'min_rating' | 'lat' | 'lng' | 'radius_km' | 'sort' | 'page' | 'on_sale' | 'producer'
 
 export type ProductFilterValues = Partial<Record<ProductFilterKey, string>>
 
@@ -450,6 +458,9 @@ export interface VendorProfileData {
   socials?: Socials
   isTemporarilyClosed?: boolean
   closedMessage?: string | null
+  /** Producteur qui vend sa propre production, et où il produit */
+  isProducer?: boolean
+  productionPlace?: string | null
 }
 
 export interface PickupPoint {

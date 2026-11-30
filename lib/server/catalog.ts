@@ -9,7 +9,7 @@ export const EMPTY_HOME: HomeFeed = { forYou: [], nearYou: [], popular: [], rece
 
 const FILTER_KEYS: ProductFilterKey[] = [
   'search', 'category', 'vendor', 'currency', 'price_currency', 'min_price', 'max_price',
-  'in_stock', 'on_sale', 'min_rating', 'lat', 'lng', 'radius_km', 'sort', 'page',
+  'in_stock', 'on_sale', 'producer', 'min_rating', 'lat', 'lng', 'radius_km', 'sort', 'page',
 ]
 
 async function getJson<T>(path: string, fallback: T): Promise<T> {

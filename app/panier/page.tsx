@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { useAuth } from "@/components/providers/auth-provider"
 import { useFeature } from "@/components/providers/features-provider"
-import { useCart, type CartLine } from "@/components/providers/cart-provider"
+import { linePrice, useCart, type CartLine } from "@/components/providers/cart-provider"
 import type { Currency } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { useCurrency } from "@/components/providers/currency-provider"
@@ -45,7 +45,7 @@ export default function CartPage() {
 
   // Sous-totaux par devise
   const subtotals = available.reduce<Partial<Record<Currency, number>>>((totals, line) => {
-    totals[line.currency] = (totals[line.currency] ?? 0) + line.price * line.quantity
+    totals[line.currency] = (totals[line.currency] ?? 0) + linePrice(line) * line.quantity
     return totals
   }, {})
 
@@ -142,10 +142,10 @@ export default function CartPage() {
                             </Link>
                             {line.variantLabel && <p className="text-sm text-muted-foreground">{line.variantLabel}</p>}
                             <p className="mt-2 text-lg font-semibold text-primary">
-                              {price(line.price, line.currency).text}
+                              {price(linePrice(line), line.currency).text}
                             </p>
-                            {price(line.price, line.currency).original && (
-                              <p className="text-xs text-muted-foreground">{price(line.price, line.currency).original} en boutique</p>
+                            {price(linePrice(line), line.currency).original && (
+                              <p className="text-xs text-muted-foreground">{price(linePrice(line), line.currency).original} en boutique</p>
                             )}
                             {line.offerId && <p className="text-xs font-medium text-green-700">🤝 Prix négocié (× {line.offerQuantity} max.)</p>}
                             {line.unavailable && <p className="text-sm text-destructive">Plus disponible</p>}
@@ -164,7 +164,7 @@ export default function CartPage() {
                                 <Button
                                   variant="outline" size="icon" className="h-8 w-8 bg-transparent"
                                   onClick={() => setQuantity(line.key, line.quantity - 1)}
-                                  disabled={line.quantity <= 1}
+                                  disabled={line.quantity <= (line.minQty ?? 1)}
                                   aria-label="Moins"
                                 >
                                   <Minus className="h-3 w-3" />

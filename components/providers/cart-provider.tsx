@@ -9,7 +9,7 @@ import type { Currency, PriceOffer, Product, ProductVariant } from '@/lib/api-ty
 
 const STORAGE_KEY = 'astore_cart_v1'
 const MAX_LINES = 50     // limite de l'API par commande
-const MAX_QUANTITY = 100
+const MAX_QUANTITY = 1000   // commandes en gros (producteurs)
 
 export interface CartLine {
   /** Identifiant de la ligne : produit + variante (« 12:0 », « 12:45 ») */
@@ -32,6 +32,14 @@ export interface CartLine {
   deposit?: { percent: number; amount: number } | null
   offerId?: number | null
   offerQuantity?: number | null
+  /** Vente en gros : prix de gros dès « minQty » unités, et quantité minimale par commande */
+  bulk?: { price: number; minQty: number } | null
+  minQty?: number | null
+}
+
+/** Prix unitaire réel de la ligne : le prix de gros s'applique à partir du seuil. */
+export function linePrice(line: CartLine): number {
+  return line.bulk && line.quantity >= line.bulk.minQty ? Math.min(line.price, line.bulk.price) : line.price
 }
 
 interface CartContextValue {
@@ -83,6 +91,8 @@ function toLine(product: Product, quantity: number, variant?: ProductVariant | n
     vendorName: product.vendor?.name ?? 'Boutique',
     unavailable: stock <= 0 || (variant ? !variant.isActive : false),
     deposit: product.deposit ?? null,
+    bulk: variant ? null : product.bulk ?? null,
+    minQty: product.minOrderQty ?? null,
   }
 }
 
@@ -178,7 +188,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
           return current.map((l) => (l.key === key ? { ...l, quantity: capped } : l))
         }
 
-        const wanted = (existing?.quantity ?? 0) + quantity
+        // Quantité minimale de la boutique (vente en gros)
+        const wanted = Math.max((existing?.quantity ?? 0) + quantity, product.minOrderQty ?? 1)
         const allowed = Math.min(wanted, stock, MAX_QUANTITY)
 
         if (allowed <= 0) {
@@ -248,7 +259,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       current.map((line) => {
         if (line.key !== key) return line
         const max = Math.max(1, Math.min(line.stock || 1, MAX_QUANTITY, line.offerQuantity ?? MAX_QUANTITY))
-        return { ...line, quantity: Math.max(1, Math.min(quantity, max)) }
+        return { ...line, quantity: Math.max(Math.min(line.minQty ?? 1, max), Math.min(quantity, max)) }
       }),
     )
   }, [])

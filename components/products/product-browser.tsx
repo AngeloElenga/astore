@@ -214,6 +214,15 @@ export function ProductBrowser({
             />
             <Label htmlFor="in_stock" className="cursor-pointer text-sm font-normal">En stock uniquement</Label>
           </div>
+
+          <div className="flex items-center gap-3 px-1">
+            <Checkbox
+              id="producer"
+              checked={current.producer === '1'}
+              onCheckedChange={(checked) => update({ producer: checked === true ? '1' : undefined })}
+            />
+            <Label htmlFor="producer" className="cursor-pointer text-sm font-normal">Direct producteur</Label>
+          </div>
         </div>
       </div>
 
@@ -248,6 +257,7 @@ export function ProductBrowser({
     ...(current.min_price || current.max_price ? [{ label: `Prix : ${current.min_price ?? '0'} – ${current.max_price ?? '∞'} ${(current.price_currency ?? current.currency) === 'CDF' ? 'FC' : '$'}`, clear: { min_price: undefined, max_price: undefined, price_currency: undefined } }] : []),
     ...(current.min_rating ? [{ label: `${current.min_rating} étoiles et plus`, clear: { min_rating: undefined } }] : []),
     ...(current.in_stock ? [{ label: 'En stock', clear: { in_stock: undefined } }] : []),
+    ...(current.producer ? [{ label: 'Direct producteur', clear: { producer: undefined } }] : []),
     ...(isNear ? [{ label: `À moins de ${current.radius_km ?? 10} km`, clear: { lat: undefined, lng: undefined, radius_km: undefined, sort: undefined } }] : []),
   ]
 
