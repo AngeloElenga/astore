@@ -1,4 +1,4 @@
-import type { MobileOperator, OrderPaymentStatus, OrderStatus, TrafficLevel } from '@/lib/api-types'
+import type { ProductUnit, MobileOperator, OrderPaymentStatus, OrderStatus, TrafficLevel } from '@/lib/api-types'
 
 export const OPERATORS: { value: MobileOperator; label: string }[] = [
   { value: 'mpesa', label: 'M-Pesa (Vodacom)' },
@@ -136,4 +136,22 @@ export const CLAIM_STATUS: Record<string, { label: string; className: string }> 
   open: { label: 'En cours d’examen', className: 'bg-amber-100 text-amber-900' },
   resolved: { label: 'Fondée', className: 'bg-green-100 text-green-800' },
   rejected: { label: 'Non fondée', className: 'bg-muted text-muted-foreground' },
+}
+
+/** Unités de vente proposées au vendeur. Le prix s'applique à une unité. */
+export const PRODUCT_UNITS: { value: ProductUnit; label: string; hint: string }[] = [
+  { value: 'piece', label: 'Pièce', hint: 'À l’unité' },
+  { value: 'kg', label: 'Kilo', hint: 'Prix au kg' },
+  { value: 'g', label: 'Gramme', hint: 'Prix au gramme' },
+  { value: 'litre', label: 'Litre', hint: 'Huile, lait, jus…' },
+  { value: 'bunch', label: 'Botte', hint: 'Légumes, feuilles' },
+  { value: 'crate', label: 'Caisse', hint: 'Tomates, fruits…' },
+  { value: 'bag', label: 'Sac', hint: 'Riz, farine, maïs…' },
+  { value: 'pack', label: 'Lot', hint: 'Paquet, régime…' },
+]
+
+/** « / caisse » après un prix ; rien pour une pièce. */
+export function unitSuffix(unit?: ProductUnit | null, label?: string | null): string {
+  if (!unit || unit === 'piece') return ''
+  return ` / ${label ?? PRODUCT_UNITS.find((u) => u.value === unit)?.label.toLowerCase() ?? unit}`
 }

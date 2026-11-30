@@ -2,6 +2,7 @@
 
 import type { Product, ProductVariant } from '@/lib/api-types'
 import { useCurrency } from '@/components/providers/currency-provider'
+import { unitSuffix } from '@/lib/labels'
 
 /**
  * Prix affiché au client.
@@ -17,6 +18,9 @@ export function PriceTag({ product, variant, size = 'md' }: { product: Product; 
     <span className={`basis-full text-muted-foreground ${big ? 'text-sm' : 'text-[11px]'}`}>{text} en boutique</span>
   )
   const main = `font-bold text-primary ${big ? 'text-4xl' : 'truncate text-lg'}`
+  // « / caisse », « / kg » : unité de vente, rien pour une pièce
+  const per = unitSuffix(product.unit, product.unitLabel)
+  const unitTag = per && <span className={`text-muted-foreground ${big ? 'text-base' : 'text-xs'}`}>{per.trim()}</span>
 
   // Produit à variantes, aucune choisie : fourchette
   if (product.hasVariants && !variant && product.priceFrom !== undefined) {
@@ -26,6 +30,7 @@ export function PriceTag({ product, variant, size = 'md' }: { product: Product; 
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
         {range && <span className={`text-muted-foreground ${big ? 'text-base' : 'text-xs'}`}>dès</span>}
         <span className={main}>{from.text}</span>
+        {unitTag}
         {origin(from.original)}
       </span>
     )
@@ -41,6 +46,7 @@ export function PriceTag({ product, variant, size = 'md' }: { product: Product; 
   return (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
       <span className={main}>{now.text}</span>
+      {unitTag}
       {discounted && (
         <>
           <span className={`text-muted-foreground line-through ${big ? 'text-lg' : 'text-xs'}`}>{before.text.replace('≈ ', '')}</span>

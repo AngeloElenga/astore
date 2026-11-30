@@ -12,12 +12,12 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError } from '@/lib/api'
-import type { Category, CategoryAttribute, Currency, SizeClass, VendorProduct } from '@/lib/api-types'
+import type { Category, CategoryAttribute, Currency, ProductUnit, SizeClass, VendorProduct } from '@/lib/api-types'
 import { ProductDetailsEditor, type VariantRow } from '@/components/vendor/product-details-editor'
 import { compressImage } from '@/lib/image'
 import { AiProductHelper } from '@/components/vendor/ai-product-helper'
 import { useFeature } from '@/components/providers/features-provider'
-import { SIZE_CLASSES } from '@/lib/labels'
+import { PRODUCT_UNITS, SIZE_CLASSES } from '@/lib/labels'
 import { PlanUpsell } from '@/components/subscription/plan-gate'
 import { usePlan } from '@/hooks/use-plan'
 
@@ -34,6 +34,7 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
     price: product ? String(product.price) : '',
     currency: (product?.currency ?? 'USD') as Currency,
     stock: product ? String(product.stock) : '1',
+    unit: (product?.unit ?? 'piece') as ProductUnit,
     category_id: product?.category?.id ? String(product.category.id) : '',
     is_active: product?.isActive ?? true,
     sale_price: product?.salePrice != null ? String(product.salePrice) : '',
@@ -330,13 +331,26 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
               {error('currency')}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="price">Prix</Label>
+              <Label>Vendu par</Label>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {PRODUCT_UNITS.map((u) => (
+                  <button key={u.value} type="button" title={u.hint} onClick={() => setForm({ ...form, unit: u.value })}
+                    className={`rounded-md border p-2 text-sm font-medium ${form.unit === u.value ? 'border-primary bg-primary/5 text-primary' : 'hover:bg-muted'}`}>
+                    {u.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">Le prix et le stock comptent cette unité. Pour de petites quantités, créez par exemple « Sachet 500 g » vendu à la pièce.</p>
+              {error('unit')}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="price">{form.unit === 'piece' ? 'Prix' : `Prix par ${(PRODUCT_UNITS.find((u) => u.value === form.unit)?.label ?? '').toLowerCase()}`}</Label>
               <Input id="price" inputMode="decimal" placeholder={form.currency === 'USD' ? '35,00' : '25000'} value={form.price} onChange={field('price')} />
               <p className="text-xs text-muted-foreground">Une commission de 5 % est prélevée sur chaque vente livrée.</p>
               {error('price')}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="stock">Quantité en stock</Label>
+              <Label htmlFor="stock">Quantité en stock{form.unit !== 'piece' && ` (${(PRODUCT_UNITS.find((u) => u.value === form.unit)?.label ?? '').toLowerCase()}s)`}</Label>
               <Input id="stock" type="number" min={0} inputMode="numeric" value={useVariants ? String(variantRows.filter((r) => r.is_active).reduce((s, r) => s + (Number(r.stock) || 0), 0)) : form.stock} onChange={field('stock')} disabled={useVariants} />
               {useVariants && <p className="text-xs text-muted-foreground">Calculé à partir des variantes.</p>}
               {error('stock')}

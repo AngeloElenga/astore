@@ -1,6 +1,8 @@
 export type FulfillmentMode = 'driver' | 'pickup' | 'vendor'
 export type SizeClass = 'standard' | 'bulky' | 'xl'
 export type Currency = 'USD' | 'CDF'
+/** Unité de vente : le prix s'applique à une unité (pièce, kg, botte, caisse…) */
+export type ProductUnit = 'piece' | 'kg' | 'g' | 'litre' | 'bunch' | 'crate' | 'bag' | 'pack'
 export type UserRole = 'client' | 'vendeur' | 'livreur' | 'admin'
 export type OrderStatus = 'en_attente' | 'acceptee' | 'en_preparation' | 'prete' | 'en_livraison' | 'livree' | 'annulee'
 export type OrderPaymentStatus = 'unpaid' | 'paid' | 'cash_due' | 'refunded'
@@ -103,6 +105,9 @@ export interface Product {
   saleEndsAt?: string | null
   currency: Currency
   stock: number
+  /** Unité de vente (pièce par défaut) et son libellé, ex. « caisse » */
+  unit?: ProductUnit
+  unitLabel?: string
   isActive: boolean
   /** Caractéristiques : valeurs brutes et liste lisible (fiche produit) */
   specs?: Record<string, string | number>
