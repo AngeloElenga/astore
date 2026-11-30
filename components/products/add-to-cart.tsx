@@ -134,7 +134,7 @@ export function AddToCart({ product, initialVariant = null, onVariantChange }: {
 
       <Button size="lg" className="w-full gap-2" disabled={!complete || stock <= 0 || outOfSeason} onClick={() => add(product, quantity, selected)}>
         <ShoppingCart className="h-5 w-5" />
-        {outOfSeason ? `Hors saison${nextSeasonMonth(product.seasonMonths) ? ` · de retour en ${nextSeasonMonth(product.seasonMonths)}` : ''}` : !complete ? `Choisissez : ${axes.filter((a) => !choice[a.key]).map((a) => a.name.toLowerCase()).join(', ')}` : stock <= 0 ? 'Rupture de stock' : 'Ajouter au panier'}
+        {outOfSeason ? <><span>Hors saison</span>{nextSeasonMonth(product.seasonMonths) && <><span> · de retour en </span><span>{nextSeasonMonth(product.seasonMonths)}</span></>}</> : !complete ? `Choisissez : ${axes.filter((a) => !choice[a.key]).map((a) => a.name.toLowerCase()).join(', ')}` : stock <= 0 ? 'Rupture de stock' : 'Ajouter au panier'}
       </Button>
       {product.stock <= 0 && <StockAlertButton productId={product.id} />}
     </div>

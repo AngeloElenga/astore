@@ -17,7 +17,7 @@ import { ProductDetailsEditor, type VariantRow } from '@/components/vendor/produ
 import { compressImage } from '@/lib/image'
 import { AiProductHelper } from '@/components/vendor/ai-product-helper'
 import { useFeature } from '@/components/providers/features-provider'
-import { MONTHS, PRODUCT_UNITS, SIZE_CLASSES } from '@/lib/labels'
+import { MONTHS_SHORT, PRODUCT_UNITS, SIZE_CLASSES } from '@/lib/labels'
 import { PlanUpsell } from '@/components/subscription/plan-gate'
 import { usePlan } from '@/hooks/use-plan'
 
@@ -384,14 +384,14 @@ export function ProductForm({ product }: { product?: VendorProduct }) {
               <div className="space-y-2">
                 <Label>Mois de saison</Label>
                 <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
-                  {MONTHS.map((name, i) => {
+                  {MONTHS_SHORT.map((name, i) => {
                     const m = i + 1
                     const on = form.season_months.includes(m)
                     return (
                       <button key={m} type="button" aria-pressed={on}
                         onClick={() => setForm({ ...form, season_months: on ? form.season_months.filter((x) => x !== m) : [...form.season_months, m].sort((a, b) => a - b) })}
                         className={`rounded-md border px-1 py-1 text-xs ${on ? 'border-primary bg-primary/5 font-medium text-primary' : 'hover:bg-muted'}`}>
-                        {name.slice(0, 4)}
+                        {name}
                       </button>
                     )
                   })}

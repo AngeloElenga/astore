@@ -157,6 +157,13 @@ export function unitSuffix(unit?: ProductUnit | null, label?: string | null): st
 }
 
 export const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
+export const MONTHS_SHORT = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.']
+
+/** Mois de saison à afficher (chaque nom est traduit séparément) ; vide = toute l'année. */
+export function seasonList(months?: number[] | null): string[] {
+  if (!months || months.length === 0 || months.length === 12) return []
+  return months.map((m) => MONTHS.at(m - 1) ?? '').filter(Boolean)
+}
 
 /** « mars, avril, mai » ; rien quand le produit est disponible toute l'année. */
 export function seasonText(months?: number[] | null): string {
@@ -169,5 +176,5 @@ export function nextSeasonMonth(months?: number[] | null, now = new Date()): str
   if (!months || months.length === 0) return null
   const current = now.getMonth() + 1
   const next = [...months].sort((a, b) => a - b).find((m) => m > current) ?? Math.min(...months)
-  return MONTHS.at(next - 1)?.toLowerCase() ?? null
+  return MONTHS.at(next - 1) ?? null
 }

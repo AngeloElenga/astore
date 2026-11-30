@@ -8,7 +8,7 @@ import { ShareButton } from '@/components/products/share-button'
 import { PriceTag } from '@/components/products/price-tag'
 import { formatMoney } from '@/lib/format'
 import { AddToWishlist } from '@/components/products/add-to-wishlist'
-import { seasonText } from '@/lib/labels'
+import { seasonList } from '@/lib/labels'
 
 /** Prix + choix des options + panier : le prix affiché est toujours celui de l'option choisie. */
 export function ProductBuyBox({ product }: { product: Product }) {
@@ -31,19 +31,21 @@ export function ProductBuyBox({ product }: { product: Product }) {
         )}
       </div>
 
-      {(product.vendor?.isProducer || product.freshToday || product.harvestedAt || seasonText(product.seasonMonths)) && (
+      {(product.vendor?.isProducer || product.freshToday || product.harvestedAt || seasonList(product.seasonMonths).length > 0) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {product.vendor?.isProducer && (
             <span className="rounded-full bg-green-100 px-2.5 py-0.5 font-medium text-green-800 dark:bg-green-950/40 dark:text-green-300">
-              Direct producteur{product.vendor.productionPlace ? ` · ${product.vendor.productionPlace}` : ''}
+              <span>Direct producteur</span>{product.vendor.productionPlace && <span translate="no"> · {product.vendor.productionPlace}</span>}
             </span>
           )}
           {product.freshToday
             ? <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 font-medium text-white">Frais du jour</span>
-            : product.harvestedAt && <span className="text-muted-foreground">Récolté le {new Date(`${product.harvestedAt}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>}
-          {seasonText(product.seasonMonths) && (
+            : product.harvestedAt && <span className="text-muted-foreground">Récolté le <span>{product.harvestedAt.slice(8, 10)}/{product.harvestedAt.slice(5, 7)}</span></span>}
+          {seasonList(product.seasonMonths).length > 0 && (
             <span className={product.inSeason === false ? 'font-medium text-destructive' : 'text-muted-foreground'}>
-              {product.inSeason === false ? 'Hors saison' : 'De saison'} · {seasonText(product.seasonMonths)}
+              <span>{product.inSeason === false ? 'Hors saison' : 'De saison'}</span>
+              {' · '}
+              {seasonList(product.seasonMonths).map((m, i) => <span key={m}>{i > 0 && ', '}<span>{m}</span></span>)}
             </span>
           )}
         </div>
