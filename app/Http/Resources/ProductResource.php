@@ -39,6 +39,9 @@ class ProductResource extends JsonResource
             'saleStartsAt' => $this->sale_starts_at?->toIso8601String(),
             'saleEndsAt' => $this->sale_ends_at?->toIso8601String(),
             'stock' => $this->stock,
+            // Unité de vente, ex. « 3 $ / caisse »
+            'unit' => $this->unit?->value ?? 'piece',
+            'unitLabel' => $this->unit?->label() ?? 'pièce',
             'isLowStock' => $this->resource->lowStockThreshold() > 0 && $this->stock > 0 && $this->stock <= $this->resource->lowStockThreshold(),
             'lowStockAlert' => $this->when((int) $request->user()?->id === (int) $this->vendor_id, fn () => $this->low_stock_alert),
             'isActive' => $this->is_active,

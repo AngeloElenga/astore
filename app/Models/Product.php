@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Currency;
+use App\Enums\ProductUnit;
 use App\Support\Cities;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,7 @@ class Product extends Model
     /** 'vendor_id' absent : il vient toujours de l'utilisateur connecté, jamais de la requête. */
     protected $fillable = [
         'category_id', 'name', 'description',
-        'price', 'currency', 'stock', 'is_active',
+        'price', 'currency', 'stock', 'unit', 'is_active',
         'sale_price', 'sale_starts_at', 'sale_ends_at', 'specs', 'search_keywords',
         'negotiable', 'auto_accept_price', 'low_stock_alert',
         'group_price', 'group_size', 'group_hours',
@@ -30,6 +31,7 @@ class Product extends Model
             'price' => 'decimal:2',
             'currency' => Currency::class,
             'stock' => 'integer',
+            'unit' => ProductUnit::class,
             'is_active' => 'boolean',
             'negotiable' => 'boolean',
             'auto_accept_price' => 'decimal:2',

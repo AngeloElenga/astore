@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Vendor;
 
 use App\Enums\Currency;
+use App\Enums\ProductUnit;
 use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -24,6 +25,8 @@ class StoreProductRequest extends FormRequest
             'price' => ['required', 'numeric', 'min:0.01', 'max:9999999999'],
             'currency' => ['required', Rule::enum(Currency::class)],
             'stock' => ['required', 'integer', 'min:0', 'max:1000000'],
+            // Unité de vente : pièce, kg, botte, caisse… (le prix s'applique à une unité)
+            'unit' => ['sometimes', Rule::enum(ProductUnit::class)],
             'is_active' => ['sometimes', 'boolean'],
             'negotiable' => ['sometimes', 'boolean'],
             // Objets lourds et réservation avec acompte (véhicules…)
