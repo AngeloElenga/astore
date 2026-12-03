@@ -3,10 +3,11 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import {
-  CalendarDays, ChevronLeft, ChevronRight, Clock, Facebook, Instagram, MapPin, MessageCircle, Navigation, Package, Star, Tag,
+  CalendarDays, ChevronLeft, ChevronRight, Clock, Facebook, Heart, Instagram, MapPin, MessageCircle, Navigation, Package, Star, Tag,
 } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { ContactShopButton } from "@/components/chat/contact-shop-button"
+import { FavoriteShopButton } from "@/components/storefront/favorite-shop-button"
 import { Footer } from "@/components/layout/footer"
 import { MapEmbed } from "@/components/maps/map-embed"
 import { CatalogProductCard } from "@/components/products/catalog-product-card"
@@ -128,6 +129,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
               </div>
             </div>
             <div className="flex flex-wrap gap-2 pb-1">
+              <FavoriteShopButton vendorId={vendor.id} variant="button" />
               <ContactShopButton vendorId={vendor.id} variant="default" />
               {whatsapp && (
                 <Button asChild className="gap-2 bg-green-600 hover:bg-green-700">
@@ -145,11 +147,12 @@ export default async function VendorPage({ params, searchParams }: Props) {
           )}
 
           {/* Chiffres de confiance */}
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {[
               { icon: Package, label: "Produits en ligne", value: vendor.productsCount },
               { icon: Star, label: "Note des clients", value: vendor.rating.count > 0 ? `${vendor.rating.average?.toFixed(1)} / 5` : "—" },
               { icon: Navigation, label: "Commandes livrées", value: vendor.deliveredOrders ?? 0 },
+              { icon: Heart, label: "Clients qui suivent", value: vendor.followersCount ?? 0 },
               { icon: CalendarDays, label: "Sur AStore depuis", value: since ?? "—" },
             ].map(({ icon: Icon, label, value }) => (
               <Card key={label}>

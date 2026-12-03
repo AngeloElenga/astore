@@ -366,6 +366,10 @@ export interface VendorPublic {
   deliveredOrders?: number
   categories?: { id: number; name: string; count: number }[]
   onSaleCount?: number
+  /** Cœur de la page boutique, pour la personne connectée */
+  isFavorite?: boolean
+  /** Clients qui suivent la boutique */
+  followersCount?: number
 }
 
 /** Horaires par jour ISO (1 = lundi … 7 = dimanche) ; null = fermé ce jour-là */
@@ -545,11 +549,37 @@ export interface DriverMoney {
   history: { id: number; account: string; kind: string; currency: Currency; amount: number; note: string | null; createdAt: string }[]
 }
 
+/**
+ * D'où vient le revenu d'AStore et ce qu'elle prend en charge dessus.
+ * La somme de gross, gatewayFees, commercialCosts, losses et other
+ * égale net, qui égale le solde du compte « plateforme ».
+ */
+export interface RevenueBreakdown {
+  /** Commissions, frais de service, abonnements */
+  gross: number
+  /** Frais du fournisseur de paiement, absorbés par AStore (négatif) */
+  gatewayFees: number
+  /** Promotions, abonnements livraison, bonus livreurs (négatif) */
+  commercialCosts: number
+  /** Remboursements, livraisons ratées, colis perdus (négatif) */
+  losses: number
+  /** Types d'écriture non classés, gardés pour que les totaux se recoupent */
+  other: number
+  net: number
+  /** Part du brut mangée par les frais de passerelle, en pourcentage */
+  gatewayFeeRatio: number | null
+  byKind: Record<string, number>
+  /** Vrai tant que les frais viennent des taux configurés et non du fournisseur */
+  feesAreEstimated: boolean
+}
+
 export interface AdminFinance {
   currencies: Record<Currency, {
     escrowHeld: number; platformRevenue: number; owedToVendors: number
     owedToDrivers: number; driverCashOwed: number; driverDeposits: number
   }>
+  revenue: Record<Currency, RevenueBreakdown>
+  revenuePeriod: { from: string | null; to: string | null }
   driversOwingCash: {
     driverId: number; name: string | null; phone: string | null; currency: Currency
     owed: number; limit: number; percentUsed: number; isWarning: boolean; isBlocked: boolean
@@ -709,4 +739,31 @@ export interface SubscriptionSummary {
   wallet: Record<Currency, number>
   plans: SubscriptionPlan[]
   history: VendorSubscription[]
+}
+
+/**
+ * Carte d'une boutique dans une liste : annuaire (`GET /vendors`) et
+ * boutiques favorites (`GET /me/favorite-vendors`) renvoient cette forme.
+ * Côté API : App\Support\VendorCard.
+ */
+export interface ShopCard {
+  id: number
+  businessName: string
+  slogan: string | null
+  description: string
+  logo: string | null
+  banner: string | null
+  district: string | null
+  city: string
+  rating: { average: number | null; count: number }
+  productsCount: number
+  /** Formule d'abonnement « mise en avant » */
+  featured?: boolean
+  verification?: VerificationTier
+  /** Producteur qui vend sa propre production */
+  isProducer: boolean
+  productionPlace: string | null
+  isOpenNow: boolean | null
+  isTemporarilyClosed: boolean
+  distanceKm: number | null
 }

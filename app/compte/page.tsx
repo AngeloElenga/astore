@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
 import {
   Camera, CheckCircle2, ChevronRight, CreditCard, Edit, Heart, Loader2, Mail, MapPin, Package, Phone, Save,
-  Settings, Shield, ShoppingBag, Truck, User as UserIcon, XCircle,
+  Settings, Shield, ShoppingBag, Store, Truck, User as UserIcon, XCircle,
 } from "lucide-react"
 import { Header } from "@/components/layout/header"
 import { Footer } from "@/components/layout/footer"
@@ -20,9 +20,10 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/components/providers/auth-provider"
-import { useFavorites } from "@/components/providers/favorites-provider"
+import { useFavorites, useFavoriteShops } from "@/components/providers/favorites-provider"
+import { ShopCard } from "@/components/storefront/shop-card"
 import { api, ApiError } from "@/lib/api"
-import type { ClientStats, Currency, Order, OrderStatus, Paginated, Product } from "@/lib/api-types"
+import type { ClientStats, Currency, Order, OrderStatus, Paginated, Product, ShopCard as Shop } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { ORDER_STATUS } from "@/lib/labels"
 import { compressImage } from "@/lib/image"
@@ -47,6 +48,7 @@ function AccountContent() {
   const searchParams = useSearchParams()
   const { user, loading, refresh } = useAuth()
   const { has } = useFavorites()
+  const { has: followsShop } = useFavoriteShops()
   const fileInput = useRef<HTMLInputElement>(null)
 
   const requestedTab = searchParams.get("tab") ?? "profil"
@@ -60,6 +62,7 @@ function AccountContent() {
   const [stats, setStats] = useState<ClientStats | null>(null)
   const [orders, setOrders] = useState<Order[] | null>(null)
   const [favorites, setFavorites] = useState<Product[] | null>(null)
+  const [favoriteShops, setFavoriteShops] = useState<Shop[] | null>(null)
 
   // L'onglet suit l'adresse (lien « Mes favoris » de l'en-tête)
   useEffect(() => {
@@ -82,6 +85,7 @@ function AccountContent() {
     api.get<ClientStats>("/me/stats").then(setStats).catch(() => null)
     api.get<Paginated<Order>>("/orders").then((r) => setOrders(r.data.slice(0, 3))).catch(() => setOrders([]))
     api.get<Paginated<Product>>("/me/favorites").then((r) => setFavorites(r.data)).catch(() => setFavorites([]))
+    api.get<{ data: Shop[] }>("/me/favorite-vendors").then((r) => setFavoriteShops(r.data)).catch(() => setFavoriteShops([]))
   }, [user?.id, user?.role])
 
   async function saveName() {
@@ -128,7 +132,9 @@ function AccountContent() {
   }
 
   const spent = stats ? (Object.entries(stats.spent) as [Currency, number][]).filter(([, amount]) => amount > 0) : []
-  const shownFavorites = favorites?.filter((product) => has(product.id)) ?? null   // un cœur retiré disparaît tout de suite
+  // Un cœur retiré fait disparaître la carte tout de suite, sans recharger
+  const shownFavorites = favorites?.filter((product) => has(product.id)) ?? null
+  const shownShops = favoriteShops?.filter((shop) => followsShop(shop.id)) ?? null
 
   const verified = (ok: boolean) => ok
     ? <Badge variant="secondary" className="gap-1"><CheckCircle2 className="h-3 w-3" />Vérifié</Badge>
@@ -303,24 +309,49 @@ function AccountContent() {
               </Card>
             </TabsContent>
 
-            {/* Favoris */}
+            {/* Favoris : produits et boutiques */}
             <TabsContent value="favoris">
               <Card>
-                <CardHeader><CardTitle>Mes produits favoris</CardTitle></CardHeader>
+                <CardHeader><CardTitle>Mes favoris</CardTitle></CardHeader>
                 <CardContent>
-                  {shownFavorites === null ? (
-                    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-64 w-full" />)}</div>
-                  ) : shownFavorites.length === 0 ? (
-                    <div className="py-8 text-center">
-                      <Heart className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
-                      <p className="text-muted-foreground">Aucun favori. Touchez le cœur d'un produit pour le retrouver ici.</p>
-                      <Button className="mt-4" asChild><Link href="/produits">Parcourir les produits</Link></Button>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-                      {shownFavorites.map((product) => <CatalogProductCard key={product.id} product={product} />)}
-                    </div>
-                  )}
+                  <Tabs defaultValue="produits">
+                    <TabsList className="mb-4">
+                      <TabsTrigger value="produits"><Heart className="mr-2 h-4 w-4" />Produits{shownFavorites ? ` (${shownFavorites.length})` : ""}</TabsTrigger>
+                      <TabsTrigger value="boutiques"><Store className="mr-2 h-4 w-4" />Boutiques{shownShops ? ` (${shownShops.length})` : ""}</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="produits">
+                      {shownFavorites === null ? (
+                        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-64 w-full" />)}</div>
+                      ) : shownFavorites.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <Heart className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
+                          <p className="text-muted-foreground">Aucun produit favori. Touchez le cœur d&apos;un produit pour le retrouver ici.</p>
+                          <Button className="mt-4" asChild><Link href="/produits">Parcourir les produits</Link></Button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+                          {shownFavorites.map((product) => <CatalogProductCard key={product.id} product={product} />)}
+                        </div>
+                      )}
+                    </TabsContent>
+
+                    <TabsContent value="boutiques">
+                      {shownShops === null ? (
+                        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-56 w-full" />)}</div>
+                      ) : shownShops.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <Store className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
+                          <p className="text-muted-foreground">Aucune boutique suivie. Touchez le cœur d&apos;une boutique pour la retrouver ici.</p>
+                          <Button className="mt-4" asChild><Link href="/vendeurs">Parcourir les boutiques</Link></Button>
+                        </div>
+                      ) : (
+                        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                          {shownShops.map((shop) => <ShopCard key={shop.id} shop={shop} />)}
+                        </div>
+                      )}
+                    </TabsContent>
+                  </Tabs>
                 </CardContent>
               </Card>
             </TabsContent>
