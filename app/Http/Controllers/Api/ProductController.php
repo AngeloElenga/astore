@@ -62,7 +62,7 @@ class ProductController extends Controller
             ->purchasable()
             ->inCity(Cities::requested($request))   // plusieurs villes ouvertes : les boutiques de la ville choisie
             ->select('products.*')
-            ->with(['category', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city,is_producer,production_place', 'images']);
+            ->with(['category', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city,is_producer,production_place,verification_tier', 'images']);
 
         $query
             ->when($f['category'] ?? null, fn ($q, $v) => ctype_digit((string) $v)
@@ -193,7 +193,7 @@ class ProductController extends Controller
             }
         }
 
-        $product->load(['category.attributeDefinitions', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city,is_producer,production_place', 'images']);
+        $product->load(['category.attributeDefinitions', 'variants', 'vendor:id,name,rating_average,rating_count', 'vendor.vendorProfile:id,user_id,business_name,street,district,city,is_producer,production_place,verification_tier', 'images']);
 
         return new ProductResource($product);
     }
