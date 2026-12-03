@@ -62,7 +62,25 @@ export const LEDGER_KIND: Record<string, string> = {
   payout_reversal: 'Retrait annulé (recrédité)',
   refund: 'Remboursement client',
   adjustment: 'Ajustement',
+  adjustment_refund: 'Ajustement (remboursement)',
   subscription: 'Abonnement',
+  // Compte de la plateforme
+  order_commission: 'Commission sur la vente',
+  order_delivery_commission: 'Part AStore sur la livraison',
+  order_service: 'Frais de service client',
+  order_release: 'Sortie du séquestre',
+  order_delivery: 'Gain de livraison',
+  cash_owed: 'Espèces dues par le livreur',
+  payment_fee: 'Frais de paiement pris en charge',
+  payout_fee: 'Frais de versement pris en charge',
+  promo_cost: 'Coût d\'une promotion',
+  delivery_pass_cost: 'Coût de l\'abonnement livraison',
+  delivery_pass: 'Abonnement livraison vendu',
+  driver_bonus: 'Bonus livreur',
+  failed_delivery_fee: 'Livraison ratée (part gardée)',
+  failed_delivery_driver: 'Livraison ratée (part livreur)',
+  lost_parcel_vendor: 'Colis perdu (remboursé au vendeur)',
+  deposit_deduction: 'Retenue sur caution',
 }
 
 export const operatorLabel = (value: string) => OPERATORS.find((op) => op.value === value)?.label ?? value

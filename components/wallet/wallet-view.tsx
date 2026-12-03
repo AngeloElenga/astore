@@ -3,7 +3,7 @@
 import { liveInterval } from '@/lib/data-saver'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDownToLine, ArrowUpFromLine, ChevronLeft, ChevronRight, Clock, Info, Loader2, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ChevronLeft, ChevronRight, Clock, Info, Loader2, ShieldCheck, Wallet as WalletIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -119,6 +119,19 @@ export function WalletView({ role }: { role: 'vendor' | 'driver' }) {
             </Card>
           )
         })}
+      </div>
+
+      {/* Ce qu'AStore prend en charge : à dire, sinon personne ne le sait */}
+      <div className="mb-6 flex items-start gap-3 rounded-lg border bg-muted/40 p-4 text-sm">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+        <div className="space-y-1">
+          <p className="font-medium text-foreground">Les frais de paiement sont à la charge d&apos;AStore</p>
+          <p className="text-muted-foreground">
+            Mobile money ou carte : les frais du fournisseur de paiement et ceux du retrait sont payés par AStore.
+            Les montants ci-dessus sont ce que vous recevez, commission AStore déjà déduite. Rien d&apos;autre ne
+            sera retiré.
+          </p>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">

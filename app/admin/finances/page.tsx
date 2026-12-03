@@ -9,13 +9,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { api, ApiError } from "@/lib/api"
-import type { AdminFinance, AdminPayout, Currency, LaravelPage, PaymentToReview } from "@/lib/api-types"
+import type { AdminFinance, AdminPayout, Currency, LaravelPage, PaymentToReview, RevenueBreakdown } from "@/lib/api-types"
 import { formatMoney } from "@/lib/format"
 import { PAYOUT_STATUS, PAYOUT_TYPE, formatDateTime, operatorLabel } from "@/lib/labels"
 
 const ROWS: { key: keyof AdminFinance["currencies"]["USD"]; label: string; hint: string }[] = [
   { key: "escrowHeld", label: "Argent bloqué des clients", hint: "Payé, en attente de livraison" },
-  { key: "platformRevenue", label: "Revenus AStore", hint: "Commissions, frais de service, part livraison" },
+  { key: "platformRevenue", label: "Revenus AStore, nets", hint: "Après les frais de paiement pris en charge" },
   { key: "owedToVendors", label: "Dû aux vendeurs", hint: "Solde de leurs portefeuilles" },
   { key: "owedToDrivers", label: "Dû aux livreurs", hint: "Solde de leurs portefeuilles" },
   { key: "driverCashOwed", label: "Espèces chez les livreurs", hint: "À reverser à AStore" },
@@ -87,6 +87,9 @@ export default function AdminFinancePage() {
           </table>
         </CardContent>
       </Card>
+
+      {/* D'où vient le revenu, et ce qu'AStore prend en charge dessus */}
+      <RevenueCard revenue={summary.revenue} currencies={currencies} />
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         {/* Espèces chez les livreurs */}
@@ -168,5 +171,78 @@ export default function AdminFinancePage() {
         </CardContent>
       </Card>
     </DashboardShell>
+  )
+}
+
+/** Les postes du revenu : du brut au net, en passant par ce qu'AStore absorbe. */
+const REVENUE_ROWS: { key: keyof RevenueBreakdown; label: string; hint: string }[] = [
+  { key: "gross", label: "Commissions encaissées", hint: "Vendeurs, frais de service client, part livraison, abonnements" },
+  { key: "gatewayFees", label: "Frais de paiement absorbés", hint: "Mobile money et carte : à la charge d'AStore, jamais du vendeur" },
+  { key: "commercialCosts", label: "Coûts commerciaux", hint: "Promotions, abonnements livraison, bonus livreurs" },
+  { key: "losses", label: "Remboursements et pertes", hint: "Ajustements, livraisons ratées, colis perdus" },
+  { key: "other", label: "Autres", hint: "Écritures non classées, gardées pour que les totaux se recoupent" },
+]
+
+function RevenueCard({ revenue, currencies }: { revenue: AdminFinance["revenue"]; currencies: Currency[] }) {
+  const estimated = currencies.some((c) => revenue[c]?.feesAreEstimated)
+
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle className="text-lg">D&apos;où vient le revenu</CardTitle>
+      </CardHeader>
+      <CardContent className="overflow-x-auto p-0">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left">
+              <th className="p-4 font-medium">Poste</th>
+              {currencies.map((c) => <th key={c} className="p-4 text-right font-medium">{c === "USD" ? "Dollars" : "Francs"}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {REVENUE_ROWS.map((row) => {
+              // « Autres » n'a de sens que s'il contient quelque chose
+              if (row.key === "other" && currencies.every((c) => !revenue[c]?.other)) return null
+
+              return (
+                <tr key={row.key} className="border-b">
+                  <td className="p-4"><p className="font-medium">{row.label}</p><p className="text-xs text-muted-foreground">{row.hint}</p></td>
+                  {currencies.map((c) => {
+                    const value = revenue[c]?.[row.key] as number | undefined
+                    return (
+                      <td key={c} className={`p-4 text-right font-semibold ${(value ?? 0) < 0 ? "text-destructive" : ""}`}>
+                        {formatMoney(value ?? 0, c)}
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+            <tr className="bg-muted/40">
+              <td className="p-4"><p className="font-semibold">Revenu net</p><p className="text-xs text-muted-foreground">Ce qui reste réellement à AStore</p></td>
+              {currencies.map((c) => (
+                <td key={c} className="p-4 text-right text-base font-bold text-primary">{formatMoney(revenue[c]?.net ?? 0, c)}</td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+
+        <div className="space-y-2 border-t p-4 text-xs text-muted-foreground">
+          {currencies.map((c) => revenue[c]?.gatewayFeeRatio != null && (
+            <p key={c}>
+              En {c === "USD" ? "dollars" : "francs"}, les frais de paiement mangent{" "}
+              <span className="font-semibold text-foreground">{revenue[c].gatewayFeeRatio} %</span> des commissions encaissées.
+            </p>
+          ))}
+          {estimated && (
+            <p className="flex items-start gap-2 text-amber-700">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              Ces frais sont estimés depuis les taux configurés, pas renvoyés par le fournisseur. Tant que les grilles
+              des opérateurs ne sont pas confirmées, le montant réel est probablement plus élevé.
+            </p>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   )
 }
