@@ -23,6 +23,7 @@ class PaymentService
         private LedgerService $ledger,
         private Notifier $notifier,
         private EmailNotifier $emails,
+        private GatewayFeeService $fees,
     ) {}
 
     /** Démarre (ou relance) un paiement mobile money pour un panier. */
@@ -144,6 +145,23 @@ class PaymentService
                 'completed_at' => now(),
                 'provider_payload' => $payload,
             ]);
+
+            // Frais du fournisseur, à la charge d'AStore : le client a payé le
+            // prix affiché et le vendeur touchera sa part entière. Sans cette
+            // ligne, le revenu de la plateforme serait compté brut.
+            $fee = $this->fees->forPayment($payment->refresh());
+            $payment->update([
+                'fee_amount' => number_format($fee['cents'] / 100, 2, '.', ''),
+                'fee_source' => $fee['source'],
+                'net_amount' => number_format($this->fees->netOf($payment, $fee['cents']) / 100, 2, '.', ''),
+            ]);
+
+            if ($fee['cents'] > 0) {
+                $this->ledger->add(
+                    LedgerAccount::Platform, null, $payment->currency, -$fee['cents'],
+                    'payment_fee', note: 'Frais '.$payment->provider.' pris en charge par AStore'
+                );
+            }
 
             $checkout->update(['status' => CheckoutStatus::Paid, 'paid_at' => now()]);
 

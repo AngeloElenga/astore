@@ -21,6 +21,7 @@ class PayoutService
         private LedgerService $ledger,
         private PlatformSettings $settings,
         private Notifier $notifier,
+        private GatewayFeeService $fees,
     ) {}
 
     /** Un vendeur ou un livreur demande à retirer de l'argent vers son mobile money. */
@@ -166,11 +167,25 @@ class PayoutService
             }
 
             if ($result['status'] === 'succeeded') {
+                // Le fournisseur facture aussi le versement. Le vendeur ou le
+                // livreur reçoit son montant entier : le frais est pour AStore.
+                $fee = $this->fees->forPayout($payout);
+
                 $payout->update([
                     'status' => PayoutStatus::Succeeded,
                     'provider_reference' => $result['reference'],
                     'completed_at' => now(),
+                    'fee_amount' => number_format($fee['cents'] / 100, 2, '.', ''),
+                    'fee_source' => $fee['source'],
                 ]);
+
+                if ($fee['cents'] > 0) {
+                    $this->ledger->add(
+                        LedgerAccount::Platform, null, $payout->currency, -$fee['cents'],
+                        'payout_fee', null, $payout->id,
+                        note: 'Frais de versement pris en charge par AStore'
+                    );
+                }
 
                 $this->notifier->payoutFinished($payout->refresh());
 

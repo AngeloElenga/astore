@@ -17,18 +17,32 @@ use App\Models\User;
 use App\Services\DepositService;
 use App\Services\LedgerService;
 use App\Services\PayoutService;
+use App\Services\PlatformRevenue;
 use App\Services\PlatformSettings;
 use App\Services\RefundService;
 use App\Services\SettlementService;
 use App\Support\AdminLimits;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class FinanceController extends Controller
 {
-    public function summary(LedgerService $ledger, PlatformSettings $settings)
-    {
+    public function summary(
+        Request $request,
+        LedgerService $ledger,
+        PlatformSettings $settings,
+        PlatformRevenue $revenue,
+    ) {
         $config = $settings->all();
+
+        // Période du rapport de revenus ; par défaut, depuis le début.
+        $period = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+        $from = isset($period['from']) ? Carbon::parse($period['from'])->startOfDay() : null;
+        $to = isset($period['to']) ? Carbon::parse($period['to'])->endOfDay() : null;
 
         $currencies = collect(Currency::cases())->mapWithKeys(fn (Currency $c) => [$c->value => [
             'escrowHeld' => $ledger->total(LedgerAccount::Escrow, $c) / 100,        // Argent des clients en attente de livraison
@@ -57,6 +71,12 @@ class FinanceController extends Controller
 
         return response()->json([
             'currencies' => $currencies,
+            // D'où vient le revenu, et ce qu'AStore prend en charge dessus
+            'revenue' => $revenue->all($from, $to),
+            'revenuePeriod' => [
+                'from' => $from?->toIso8601String(),
+                'to' => $to?->toIso8601String(),
+            ],
             'driversOwingCash' => $owing->map(function ($r) use ($drivers, $maxHoldingConfig, $warnPercent) {
                 $owedAmount = round(((float) $r->owed) / 100, 2); // Correction : conversion centimes -> montant réel
                 $limit = (float) ($maxHoldingConfig[$r->currency] ?? 0);

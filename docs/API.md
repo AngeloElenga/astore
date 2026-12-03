@@ -244,7 +244,7 @@ Le devis (`POST /checkouts/quote`) renvoie le même objet sans `id` ni `payment`
 | GET | `/categories` · `/categories/{id}` · `/categories/{id}/attributes` | catégories actives, caractéristiques à remplir |
 | GET | `/products` | voir ci-dessous ; paginé (12) |
 | GET | `/products/{id}` · `/products/{id}/reviews` · `/products/{id}/share.jpg` | fiche, avis, image de partage |
-| GET | `/vendors` · `/vendors/{id}` | boutiques (`verification`, `featured`), page boutique |
+| GET | `/vendors` · `/vendors/{id}` | boutiques (`verification`, `featured`, `isProducer`), page boutique (`isFavorite` pour la personne connectée, `followersCount`) |
 | GET | `/home` | `lat`, `lng`? → `forYou`, `nearYou`, `popular`, `recentlyViewed` |
 | GET | `/features` | interrupteurs des fonctionnalités |
 | GET | `/communes` | `city`? → `{ data: [communes de la ville] }` (Kinshasa par défaut) |
@@ -307,7 +307,8 @@ Paramètres de `GET /products` : `search`, `category`, `vendor`, `currency` + `m
 | GET | `/checkouts/{id}` · POST `/checkouts/{id}/payments` | suivi du paiement ; relance (`operator`, `phone`) |
 | GET | `/orders` · `/orders/{id}` · POST `/orders/{id}/cancel` | commandes ; annulation (avant acceptation) |
 | GET | `/me/stats` | résumé de ses achats |
-| GET / PUT / DELETE | `/me/favorites`, `/me/favorites/ids`, `/me/favorites/{productId}` | favoris |
+| GET / PUT / DELETE | `/me/favorites`, `/me/favorites/ids`, `/me/favorites/{productId}` | favoris (produits) |
+| GET / PUT / DELETE | `/me/favorite-vendors`, `/me/favorite-vendors/ids`, `/me/favorite-vendors/{vendorId}` | boutiques favorites : `{ data: [cartes boutique], meta }`, `{ ids: [...] }` ; 200 maximum |
 | GET / PUT / DELETE | `/me/stock-alerts/ids`, `/products/{id}/stock-alert` | alerte de retour en stock |
 | GET / POST | `/orders/{id}/claim` · `/orders/{id}/claims` | réclamation (`reason`, `description`, photos ; `claims`) |
 | POST | `/products/{id}/offers` · GET `/products/{id}/my-offer` · GET `/me/offers` · POST `/offers/{id}/respond` | négociation du prix (`price_offers`) |
@@ -429,6 +430,27 @@ Admin avec double authentification. Si les rôles de l'équipe sont activés, ch
 Références de paiement pawaPay : `CHK-` (panier), `SUB-` (abonnement boutique), `PASS-` (abonnement livraison).
 
 ---
+
+### Frais de paiement pris en charge par AStore
+
+Le client paie le prix affiché, le vendeur touche sa part entière et le livreur garde 95 % de la livraison :
+les frais du fournisseur de paiement sortent de la marge d'AStore. Ils sont enregistrés pour que le revenu
+de la plateforme soit net.
+
+| Où | Quoi |
+|---|---|
+| `payments.fee_amount`, `fee_source`, `net_amount` | frais d'un encaissement, son origine, et ce qui reste |
+| `payouts.fee_amount`, `fee_source` | frais d'un versement vers un vendeur ou un livreur |
+| Registre, compte `platform` | `payment_fee` et `payout_fee`, en négatif |
+| `GET /admin/finance` → `revenue` | `gross`, `gatewayFees`, `commercialCosts`, `losses`, `other`, `net`, `gatewayFeeRatio`, `byKind`, `feesAreEstimated` (paramètres `from` et `to`) |
+
+`fee_source` vaut `provider` quand le fournisseur a renvoyé le frais réel, `estimated` quand il vient des taux
+de `config/payment.php`. Tant que les grilles des opérateurs ne sont pas confirmées, les frais sont estimés et
+plutôt sous-estimés : `feesAreEstimated` le signale dans le rapport.
+
+La somme de `gross`, `gatewayFees`, `commercialCosts`, `losses` et `other` égale toujours `net`, qui égale le
+solde du compte `platform` : un type d'écriture inconnu tombe dans `other` plutôt que d'être ignoré.
+
 
 ## 12. Temps réel (Laravel Reverb)
 

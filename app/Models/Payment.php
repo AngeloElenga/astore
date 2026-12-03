@@ -22,6 +22,8 @@ class Payment extends Model
             'operator' => MobileOperator::class,
             'currency' => Currency::class,
             'amount' => 'decimal:2',
+            'fee_amount' => 'decimal:2',
+            'net_amount' => 'decimal:2',
             'provider_payload' => 'array',
             'completed_at' => 'datetime',
         ];

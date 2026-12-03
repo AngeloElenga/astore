@@ -24,6 +24,7 @@ class Payout extends Model
             'operator' => MobileOperator::class,
             'currency' => Currency::class,
             'amount' => 'decimal:2',
+            'fee_amount' => 'decimal:2',
             'completed_at' => 'datetime',
         ];
     }
