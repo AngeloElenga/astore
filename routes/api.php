@@ -68,6 +68,7 @@ use App\Http\Controllers\Api\EmailVerificationController;
 use App\Http\Controllers\Api\ExchangeRateController;
 use App\Http\Controllers\Api\ExpressCheckoutController;
 use App\Http\Controllers\Api\FavoriteController;
+use App\Http\Controllers\Api\FavoriteVendorController;
 use App\Http\Controllers\Api\GroupBuyController;
 use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\Api\LegalController;
@@ -469,6 +470,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me/favorites/ids', [FavoriteController::class, 'ids']);
         Route::put('/me/favorites/{product}', [FavoriteController::class, 'store']);
         Route::delete('/me/favorites/{productId}', [FavoriteController::class, 'destroy'])->whereNumber('productId');
+
+        // Boutiques favorites : mêmes gestes que les favoris produits
+        Route::get('/me/favorite-vendors', [FavoriteVendorController::class, 'index']);
+        Route::get('/me/favorite-vendors/ids', [FavoriteVendorController::class, 'ids']);
+        Route::put('/me/favorite-vendors/{vendor}', [FavoriteVendorController::class, 'store'])->whereNumber('vendor');
+        Route::delete('/me/favorite-vendors/{vendorId}', [FavoriteVendorController::class, 'destroy'])->whereNumber('vendorId');
 
         Route::get('/me/stock-alerts/ids', [StockAlertController::class, 'ids']);
         Route::put('/products/{product}/stock-alert', [StockAlertController::class, 'store']);

@@ -182,4 +182,18 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Product::class, 'favorites')->withPivot('created_at');
     }
+
+    /** Boutiques suivies par ce client. */
+    public function favoriteVendors(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'favorite_vendors', 'user_id', 'vendor_id')
+            ->withPivot('created_at');
+    }
+
+    /** Clients qui ont mis cette boutique en favori. */
+    public function followers(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'favorite_vendors', 'vendor_id', 'user_id')
+            ->withPivot('created_at');
+    }
 }

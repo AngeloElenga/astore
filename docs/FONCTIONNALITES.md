@@ -52,7 +52,7 @@ La colonne « Interrupteur » donne le nom technique ; « — » veut dire toujo
 | Fiche produit | photos, variantes (taille, couleur…) avec prix et stock propres, caractéristiques par catégorie, avis | — |
 | Promotions | prix barré avec dates de début et de fin | — |
 | Nombre de vues | affiché à partir de 10 vues | `product_views` |
-| Favoris, alerte de retour en stock | | — |
+| Favoris (produits et boutiques), alerte de retour en stock | | — |
 | Accueil personnalisé | « Pour vous », « Près de vous », « Populaires », récemment vus | — |
 | Boutiques | page vitrine (logo, bannières, slogan, horaires, contacts), liste des boutiques | `storefront` |
 | Partage | lien et image de partage WhatsApp | — |

@@ -18,7 +18,9 @@ use App\Services\DistanceCalculator;
 use App\Services\StockAlertService;
 use App\Services\SubscriptionService;
 use App\Support\Cities;
+use App\Support\VendorCard;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class VendorPublicController extends Controller
@@ -78,28 +80,19 @@ class VendorPublicController extends Controller
         $featured = $featuredIds ? VendorSubscription::whereIn('vendor_id', $page->getCollection()->pluck('id'))
             ->whereIn('plan_id', $featuredIds)->whereIn('status', VendorSubscription::CURRENT)
             ->where('starts_at', '<=', now())->where('ends_at', '>', now())->pluck('vendor_id')->flip() : collect();
-        $items = $page->getCollection()->map(function (User $u) use ($f, $distance, $featured) {
-            $p = $u->vendorProfile;
-
-            return [
-                'id' => $u->id,
-                'businessName' => $p->business_name,
-                'slogan' => $p->slogan,
-                'description' => Str::limit((string) $p->business_description, 140),
-                'logo' => $p->logoUrl(),
-                'banner' => $p->bannerUrls()[0] ?? null,
-                'district' => $p->district,
-                'city' => $p->city,
-                'rating' => ['average' => $u->rating_average !== null ? (float) $u->rating_average : null, 'count' => (int) $u->rating_count],
-                'productsCount' => (int) $u->products_count,
-                'featured' => $featured->has($u->id),
-                'verification' => $p->verification_tier ?? 'unverified',
-                'isOpenNow' => $p->isOpenNow(),
-                'isTemporarilyClosed' => (bool) $p->is_temporarily_closed,
-                'distanceKm' => isset($f['lat']) && $p->latitude !== null
-                    ? round($distance->km((float) $f['lat'], (float) $f['lng'], $p->latitude, $p->longitude), 1) : null,
-            ];
-        });
+        $items = $page->getCollection()->map(fn (User $u) => VendorCard::make(
+            $u,
+            featured: $featured->has($u->id),
+            // Distance à vol d'oiseau, seulement quand la position est envoyée
+            distanceKm: isset($f['lat']) && $u->vendorProfile?->latitude !== null
+                ? round($distance->km(
+                    (float) $f['lat'],
+                    (float) $f['lng'],
+                    $u->vendorProfile->latitude,
+                    $u->vendorProfile->longitude,
+                ), 1)
+                : null,
+        ));
 
         return response()->json([
             'data' => $items,
@@ -162,6 +155,11 @@ class VendorPublicController extends Controller
             'street' => $profile->street,
             'location' => $profile->latitude !== null ? ['latitude' => $profile->latitude, 'longitude' => $profile->longitude] : null,
             'memberSince' => $user->created_at?->toIso8601String(),
+            // Cœur de la page boutique : évite un appel séparé aux favoris
+            'isFavorite' => ($viewer = auth('sanctum')->id())
+                ? DB::table('favorite_vendors')->where('user_id', $viewer)->where('vendor_id', $user->id)->exists()
+                : false,
+            'followersCount' => DB::table('favorite_vendors')->where('vendor_id', $user->id)->count(),
             'deliveredOrders' => Order::where('vendor_id', $user->id)->where('status', OrderStatus::Livree->value)->count(),
             // Rayons de la boutique, pour filtrer ses produits
             'categories' => Category::query()
