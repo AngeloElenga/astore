@@ -162,7 +162,7 @@ export const SETTINGS_SECTIONS: { id: string; title: string; fields: SettingFiel
       { path: 'fees.client_minimum.USD', label: 'Frais client minimum (dollars)', unit: 'USD', type: 'number' },
       { path: 'fees.client_minimum.CDF', label: 'Frais client minimum (francs)', unit: 'FC', type: 'number' },
       { path: 'fees.vendor_percent', label: 'Commission sur les ventes', unit: '%', type: 'number', hint: 'Prélevée sur chaque vente livrée' },
-      { path: 'fees.delivery_commision_percent', label: 'Part AStore sur la livraison', unit: '%', type: 'number', hint: 'Le reste revient au livreur' },
+      { path: 'fees.delivery_commission_percent', label: 'Part AStore sur la livraison', unit: '%', type: 'number', hint: 'Le reste revient au livreur' },
     ],
   },
   {

@@ -128,7 +128,7 @@ export default function AdminSettingsPage() {
   const clientFee = Math.max(50 * n("fees.client_percent") / 100, n("fees.client_minimum.USD"))
   const deliveryFee = n("delivery.base_fee.USD")
   const commission = 50 * n("fees.vendor_percent") / 100
-  const deliveryShare = deliveryFee * n("fees.delivery_commision_percent") / 100
+  const deliveryShare = deliveryFee * n("fees.delivery_commission_percent") / 100
   const currentRate = rates[0]
   const rateAgeHours = currentRate ? (Date.now() - new Date(currentRate.createdAt).getTime()) / 3600000 : Infinity
 
