@@ -73,7 +73,7 @@ class UpdateSettingsRequest extends FormRequest
             'otp.channel' => ['sometimes', Rule::in(['whatsapp', 'sms'])],
             'otp.fallback' => ['sometimes', 'boolean'],
             'otp.daily_sms_cap' => ['sometimes', 'integer', 'min:0', 'max:100000'],
-            'fees.delivery_commision_percent' => ['sometimes', 'numeric', 'min:0', 'max:50'],
+            'fees.delivery_commission_percent' => ['sometimes', 'numeric', 'min:0', 'max:50'],
             'delivery' => ['sometimes', 'array'],
             'delivery.base_fee.USD' => ['sometimes', 'numeric', 'min:0'],
             'delivery.base_fee.CDF' => ['sometimes', 'numeric', 'min:0'],

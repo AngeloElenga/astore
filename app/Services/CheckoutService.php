@@ -289,7 +289,7 @@ class CheckoutService
         $rate = $this->subscriptions->commissionPercent((int) $first->vendor_id, $settings);
         $commission = (int) round($subtotal * $rate / 100);
         $deliveryCommission = $mode === FulfillmentService::DRIVER ? $this->fx->roundFor(
-            (int) round($delivery * $settings['fees']['delivery_commision_percent'] / 100),
+            (int) round($delivery * $settings['fees']['delivery_commission_percent'] / 100),
             $currency
         ) : 0;
 
@@ -730,7 +730,7 @@ class CheckoutService
             if ($wanted) {
                 $d['delivery'] = $reduced;
                 $d['deliveryCommission'] = $this->fx->roundFor(
-                    (int) round($reduced * $settings['fees']['delivery_commision_percent'] / 100),
+                    (int) round($reduced * $settings['fees']['delivery_commission_percent'] / 100),
                     $d['currency']
                 );
             }

@@ -68,7 +68,7 @@ class PublicInfoController extends Controller
                 'clientFeePercent' => (float) $s['fees']['client_percent'],
                 'clientFeeMinimum' => $s['fees']['client_minimum'],
                 'vendorCommission' => (float) $s['fees']['vendor_percent'],
-                'driverSharePercent' => round(100 - (float) $s['fees']['delivery_commision_percent'], 2),
+                'driverSharePercent' => round(100 - (float) $s['fees']['delivery_commission_percent'], 2),
                 'deliveryBaseFee' => $s['delivery']['base_fee'],
                 'deliveryPerKm' => $s['delivery']['per_km_fee'],
                 'maxDistanceKm' => (float) $s['delivery']['max_distance_km'],

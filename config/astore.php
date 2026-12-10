@@ -5,7 +5,7 @@ return [
         'client_percent' => 2,                                  // par panier
         'client_minimum' => ['USD' => 0.3, 'CDF' => 800],       // minimum par panier
         'vendor_percent' => 5,                                  // commission sur le sous-total
-        'delivery_commision_percent' => 5,                      // commission sur le livreur
+        'delivery_commission_percent' => 5,                      // commission sur le livreur
     ],
 
     'fx' => [
