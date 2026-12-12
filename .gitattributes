@@ -1,0 +1,29 @@
+# Fins de ligne : LF dans le dépôt comme sur le disque, sur toutes les
+# machines. Sans cette règle, Git voyait les 350 fichiers du site et de
+# l'application mobile comme modifiés alors que seules leurs fins de ligne
+# différaient : l'API avait déjà la règle (celle de Laravel), les deux autres
+# non. C'est aussi ce que le serveur Linux attend.
+* text=auto eol=lf
+
+# Scripts Windows : eux ont besoin de CRLF pour s'exécuter.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binaires : jamais convertis, même si Git croit y voir du texte.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.svgz binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
+*.jar binary
+*.keystore binary
+*.jks binary
