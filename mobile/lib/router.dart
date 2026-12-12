@@ -18,6 +18,10 @@ import 'features/catalog/product_detail_screen.dart';
 import 'features/catalog/product_list_screen.dart';
 import 'features/catalog/shops_screen.dart';
 import 'features/catalog/vendor_screen.dart';
+import 'features/driver/active_delivery_screen.dart';
+import 'features/driver/available_orders_screen.dart';
+import 'features/driver/driver_deliveries_screen.dart';
+import 'features/driver/driver_shell.dart';
 import 'features/favorites/favorites_screen.dart';
 import 'features/orders/order_detail_screen.dart';
 import 'features/orders/orders_screen.dart';
@@ -35,6 +39,13 @@ const Set<String> _protectedPrefixes = {
 /// Écrans d'authentification : inutiles quand on est déjà connecté.
 const Set<String> _authPrefixes = {'/connexion', '/inscription'};
 
+/// L'espace livreur. Un client n'y a rien à faire, et inversement.
+const String _driverHome = '/livreur';
+
+/// Écrans ouverts aux deux rôles : la vérification du numéro concerne
+/// tout le monde, et un livreur doit pouvoir se déconnecter.
+const Set<String> _sharedPrefixes = {'/verification-numero', '/notifications'};
+
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _AuthRefresh(ref);
   ref.onDispose(refresh.dispose);
@@ -51,9 +62,22 @@ final routerProvider = Provider<GoRouter>((ref) {
           _protectedPrefixes.any((prefix) => path.startsWith(prefix));
       if (needsAuth && !signedIn) return '/connexion';
 
+      final isDriver = ref.read(currentUserProvider)?.isDriver ?? false;
       final isAuthScreen =
           _authPrefixes.any((prefix) => path.startsWith(prefix));
-      if (isAuthScreen && signedIn) return '/';
+
+      // Après connexion, chacun arrive chez lui.
+      if (isAuthScreen && signedIn) return isDriver ? _driverHome : '/';
+
+      final isShared = _sharedPrefixes.any((prefix) => path.startsWith(prefix));
+      final inDriverSpace = path.startsWith(_driverHome);
+
+      // Un livreur n'a pas de catalogue ni de panier : son application
+      // sert à prendre des courses et à les mener au bout.
+      if (isDriver && !inDriverSpace && !isShared) return _driverHome;
+
+      // Et un client n'a rien à faire dans l'espace livreur.
+      if (!isDriver && inDriverSpace) return '/';
 
       return null;
     },
@@ -94,6 +118,45 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+
+      // Espace livreur
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => DriverShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/livreur',
+                builder: (context, state) => const AvailableOrdersScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/livreur/livraisons',
+                builder: (context, state) => const DriverDeliveriesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/livreur/compte',
+                builder: (context, state) => const AccountScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/livreur/course/:id',
+        builder: (context, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '');
+          if (id == null) return const AvailableOrdersScreen();
+          return ActiveDeliveryScreen(deliveryId: id);
+        },
       ),
 
       // Catalogue

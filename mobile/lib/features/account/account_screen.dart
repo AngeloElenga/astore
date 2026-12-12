@@ -3,10 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/config.dart';
+import '../../core/formats.dart';
 import '../../core/theme.dart';
+import '../../models/user.dart';
 import '../../widgets/state_views.dart';
 import '../auth/auth_controller.dart';
 import '../cart/checkout_providers.dart';
+import '../driver/driver_controller.dart';
+import '../driver/driver_models.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -44,6 +48,12 @@ class AccountScreen extends ConsumerWidget {
           ),
         ),
       );
+    }
+
+    // Un livreur n'a ni carnet d'adresses, ni favoris, ni catalogue :
+    // on ne lui montre pas des liens qui le renverraient chez lui.
+    if (user.isDriver) {
+      return _DriverAccount(user: user, onSignOut: () => _signOut(context, ref));
     }
 
     final addresses = ref.watch(addressesProvider);
@@ -343,6 +353,219 @@ class _Notice extends StatelessWidget {
             child: Text(actionLabel),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Compte d'un livreur : qui il est, ce qu'il doit, et la déconnexion.
+class _DriverAccount extends ConsumerWidget {
+  const _DriverAccount({required this.user, required this.onSignOut});
+
+  final User user;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final money = ref.watch(driverMoneyProvider);
+    final online = ref.watch(driverOnlineProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mon compte')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  user.initials,
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.name,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Livreur${online ? ' · en ligne' : ''}',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: online
+                            ? AppColors.success
+                            : scheme.onSurfaceVariant,
+                        fontWeight: online ? FontWeight.w600 : null,
+                      ),
+                    ),
+                    if (user.phone != null)
+                      Text(
+                        user.phone!,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          money.when(
+            loading: () => const Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
+                ),
+              ),
+            ),
+            error: (_, _) => const SizedBox.shrink(),
+            data: (data) => _CashCard(money: data),
+          ),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: onSignOut,
+            icon: const Icon(Icons.logout_rounded, size: 20),
+            label: const Text('Se déconnecter'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.destructive,
+              side: const BorderSide(color: AppColors.destructive),
+            ),
+          ),
+          const SizedBox(height: 28),
+          Center(
+            child: Text(
+              'Serveur : ${AppConfig.apiBaseUrl}',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11.5, color: scheme.outline),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Espèces détenues et caution. Au-delà du plafond, l'API refuse les
+/// nouvelles courses payées en espèces : autant le voir venir.
+class _CashCard extends StatelessWidget {
+  const _CashCard({required this.money});
+
+  final DriverMoney money;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final currencies = {...money.cashOwed.keys, ...money.deposit.keys}.toList();
+
+    if (currencies.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Mon argent',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            for (final currency in currencies) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Espèces à reverser',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                  Text(
+                    Formats.money(money.cashOwed[currency] ?? 0, currency),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: money.isOverLimit(currency)
+                          ? AppColors.destructive
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+              if ((money.maxHolding[currency] ?? 0) > 0) ...[
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: money.usage(currency),
+                    minHeight: 6,
+                    backgroundColor: scheme.surfaceContainerHighest,
+                    color: money.isOverLimit(currency)
+                        ? AppColors.destructive
+                        : AppColors.warning,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  money.isOverLimit(currency)
+                      ? 'Plafond atteint : reversez vos espèces pour reprendre des courses payées en espèces.'
+                      : 'Plafond : ${Formats.money(money.maxHolding[currency], currency)}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.35,
+                    color: money.isOverLimit(currency)
+                        ? AppColors.destructive
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if ((money.deposit[currency] ?? 0) > 0) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Caution bloquée',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                    Text(
+                      Formats.money(money.deposit[currency], currency),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
+            ],
+          ],
+        ),
       ),
     );
   }

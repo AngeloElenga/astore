@@ -170,6 +170,7 @@ class Delivery {
     this.completedAt,
     this.driver,
     this.currentLocation,
+    this.order,
   });
 
   final int id;
@@ -186,10 +187,25 @@ class Delivery {
   /// Position du livreur : envoyée seulement pendant la course.
   final DriverLocation? currentLocation;
 
+  /// La commande transportée. Chargée côté livreur, où elle porte les
+  /// adresses, les articles et le gain ; absente côté client, qui part
+  /// déjà de la commande.
+  final Order? order;
+
   bool get isActive =>
       status == 'acceptee' || status == 'en_cours' || status == 'arrivee';
 
   bool get hasArrived => status == 'arrivee';
+
+  /// Le colis est pris : on ne peut plus se désister.
+  bool get hasPickedUp => startedAt != null || hasArrived;
+
+  /// Prochaine action du livreur, dans l'ordre de la course.
+  String get nextStepLabel {
+    if (!hasPickedUp) return 'Récupérer le colis';
+    if (!hasArrived) return 'Je suis arrivé';
+    return 'Confirmer la remise';
+  }
 
   factory Delivery.fromJson(Map<String, dynamic> json) {
     final driverJson = Json.map(json['driver']);
@@ -202,6 +218,9 @@ class Delivery {
       completedAt: Json.date(json['completedAt']),
       driver: driverJson.isEmpty ? null : OrderDriver.fromJson(driverJson),
       currentLocation: DriverLocation.tryFromJson(json['currentLocation']),
+      order: Json.map(json['order']).isEmpty
+          ? null
+          : Order.fromJson(Json.map(json['order'])),
     );
   }
 }
@@ -247,6 +266,28 @@ class TrafficInfo {
   }
 }
 
+/// Bonus proposé ou acquis sur une course.
+class DriverBonus {
+  const DriverBonus({required this.amount, this.reason, this.fixed = false});
+
+  final double amount;
+  final String? reason;
+
+  /// Acquis (la course est prise) plutôt que simplement proposé.
+  final bool fixed;
+
+  static DriverBonus? tryFromJson(Object? raw) {
+    final json = Json.map(raw);
+    final amount = Json.decimal(json['amount']);
+    if (amount == null || amount <= 0) return null;
+    return DriverBonus(
+      amount: amount,
+      reason: Json.text(json['reason']),
+      fixed: Json.boolean(json['fixed']),
+    );
+  }
+}
+
 /// Commande (`GET /orders`, `GET /orders/{id}`).
 class Order {
   const Order({
@@ -275,6 +316,10 @@ class Order {
     this.statusHistory = const [],
     this.traffic,
     this.deliveryCode,
+    this.driverEarning,
+    this.bonus,
+    this.lockedReason,
+    this.pickupDistanceKm,
     this.estimatedDelivery,
     this.createdAt,
     this.updatedAt,
@@ -321,6 +366,20 @@ class Order {
   /// Code à donner au livreur : visible du client seulement.
   final String? deliveryCode;
 
+  /// Ce que la course rapporte au livreur, bonus non compris.
+  /// Envoyé aux livreurs et à l'admin seulement.
+  final double? driverEarning;
+
+  /// Bonus proposé sur la course, ou acquis une fois prise.
+  final DriverBonus? bonus;
+
+  /// Pourquoi la course n'est pas prenable : véhicule inadapté,
+  /// trop d'espèces détenues, commande de grande valeur…
+  final String? lockedReason;
+
+  /// Distance du livreur jusqu'à la boutique.
+  final double? pickupDistanceKm;
+
   final DateTime? estimatedDelivery;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -343,6 +402,12 @@ class Order {
       !isPickup &&
       (status == 'en_livraison' || status == 'prete') &&
       !isCancelled;
+
+  /// La course ne peut pas être prise, et [lockedReason] dit pourquoi.
+  bool get isLocked => lockedReason != null;
+
+  /// Gain total de la course, bonus compris.
+  double get driverTotal => (driverEarning ?? 0) + (bonus?.amount ?? 0);
 
   /// Position actuelle du livreur, si l'API la donne.
   DriverLocation? get driverLocation => delivery?.currentLocation;
@@ -400,6 +465,10 @@ class Order {
           Json.objects(json['statusHistory'], OrderStatusEntry.fromJson),
       traffic: TrafficInfo.tryFromJson(json['traffic']),
       deliveryCode: Json.text(json['deliveryCode']),
+      driverEarning: Json.decimal(json['driverEarning']),
+      bonus: DriverBonus.tryFromJson(json['bonus']),
+      lockedReason: Json.text(json['lockedReason']),
+      pickupDistanceKm: Json.decimal(json['pickupDistanceKm']),
       estimatedDelivery: Json.date(json['estimatedDelivery']),
       createdAt: Json.date(json['createdAt']),
       updatedAt: Json.date(json['updatedAt']),
