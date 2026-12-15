@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { AdvancedMarker, APIProvider, Map, Pin, useMap, type MapMouseEvent } from "@vis.gl/react-google-maps"
 import { LocateFixed, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useCities } from "@/components/providers/city-provider"
+import { FullscreenMap, FullscreenMapResizeSync } from "@/components/maps/fullscreen-map"
 
 type Point = { latitude: number; longitude: number }
 
@@ -23,8 +24,12 @@ function Recenter({ point, center }: { point: Point | null; center: { lat: numbe
 }
 
 /** Recherche d'un lieu par son nom (quartier, avenue, repère connu). */
-function PlaceSearch({ onFound, city }: { onFound: (p: Point) => void; city: string }) {
-  const [query, setQuery] = useState("")
+function PlaceSearch({ onFound, city, query, onQueryChange }: {
+  onFound: (p: Point) => void
+  city: string
+  query: string
+  onQueryChange: (query: string) => void
+}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,7 +53,7 @@ function PlaceSearch({ onFound, city }: { onFound: (p: Point) => void; city: str
   return (
     <div className="space-y-1">
       <div className="flex gap-2">
-        <Input placeholder="Rechercher : quartier, avenue, repère…" value={query} onChange={(e) => setQuery(e.target.value)}
+        <Input placeholder="Rechercher : quartier, avenue, repère…" value={query} onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); search() } }} />
         <Button type="button" variant="outline" size="icon" className="shrink-0 bg-transparent" onClick={search} disabled={busy} aria-label="Rechercher">
           <Search className="h-4 w-4" />
@@ -69,6 +74,9 @@ export function MapPicker({ value, onChange, city }: { value: Point | null; onCh
   const center = cities.centerFor(cityName)
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ""
   const [locating, setLocating] = useState(false)
+  const [query, setQuery] = useState("")
+  const [resizeNonce, setResizeNonce] = useState(0)
+  const requestMapResize = useCallback(() => setResizeNonce((n) => n + 1), [])
 
   function locate() {
     if (!("geolocation" in navigator)) return
@@ -92,8 +100,22 @@ export function MapPicker({ value, onChange, city }: { value: Point | null; onCh
   return (
     <APIProvider apiKey={apiKey} region="CD" language="fr">
       <div className="space-y-2">
-        <PlaceSearch onFound={onChange} city={cityName} />
-        <div className="overflow-hidden rounded-lg border">
+        <PlaceSearch onFound={onChange} city={cityName} query={query} onQueryChange={setQuery} />
+        <FullscreenMap
+          className="rounded-lg border"
+          height={280}
+          label="Choisir la position sur la carte"
+          headerContent={<PlaceSearch onFound={onChange} city={cityName} query={query} onQueryChange={setQuery} />}
+          footerContent={(
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">{value ? "Faites glisser le repère pour l'ajuster." : "Touchez la carte pour choisir le point."}</p>
+              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-2 bg-transparent" onClick={locate} disabled={locating}>
+                <LocateFixed className="h-4 w-4" />{locating ? "Localisation…" : "Ma position"}
+              </Button>
+            </div>
+          )}
+          onResize={requestMapResize}
+        >
           <Map
             mapId={process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID"}
             defaultCenter={value ? { lat: value.latitude, lng: value.longitude } : center}
@@ -103,7 +125,7 @@ export function MapPicker({ value, onChange, city }: { value: Point | null; onCh
             streetViewControl={false}
             mapTypeControl={false}
             onClick={pick}
-            style={{ width: "100%", height: 280 }}
+            style={{ width: "100%", height: "100%" }}
           >
             {value && (
               <AdvancedMarker
@@ -119,8 +141,9 @@ export function MapPicker({ value, onChange, city }: { value: Point | null; onCh
               </AdvancedMarker>
             )}
             <Recenter point={value} center={center} />
+            <FullscreenMapResizeSync nonce={resizeNonce} />
           </Map>
-        </div>
+        </FullscreenMap>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
             {value ? "Faites glisser le repère pour l'ajuster au portail exact." : "Touchez la carte à l'endroit de la livraison."}

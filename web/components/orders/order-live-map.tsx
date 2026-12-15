@@ -54,6 +54,7 @@ export function OrderLiveMap({ order, viewer }: { order: Order; viewer: "vendor"
             destinationKind={toClient ? "home" : "shop"}
             destinationTitle={toClient ? "Adresse de livraison" : shopName}
             extraMarkers={extras}
+            fullscreenTitle={title}
             height={300}
           />
         ) : (
@@ -65,6 +66,7 @@ export function OrderLiveMap({ order, viewer }: { order: Order; viewer: "vendor"
             destination={home ?? undefined}
             destinationTitle="Adresse de livraison"
             showTraffic={false}
+            fullscreenTitle={title}
             height={260}
           />
         )}

@@ -38,13 +38,13 @@ const baseMetadata: Metadata = {
   applicationName: 'AStore',
   appleWebApp: { capable: true, title: 'AStore', statusBarStyle: 'default' },
   formatDetection: { telephone: false },
-  // Le sac AStore (même dessin que l'application installée)
   icons: {
     icon: [
-      { url: '/icons/astore.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico', sizes: '16x16 32x32 48x48', type: 'image/x-icon' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
       { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
     ],
-    apple: '/icons/icon-192.png',
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
   },
 }
 

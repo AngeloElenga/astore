@@ -22,6 +22,7 @@ import { applyFieldErrors } from "@/lib/forms";
 import { CodeLogin } from "@/components/auth/code-login";
 import type { User } from "@/lib/api-types";
 import { TwoFactorRequired } from "@/lib/auth";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 // --- Validation : seulement l'email et le mot de passe (les conditions s'acceptent à l'inscription) ---
 const loginSchema = z.object({
@@ -137,6 +138,7 @@ function LoginForm() {
 
           <Card className="w-full max-w-md">
             <CardHeader className="text-center">
+              <BrandLogo variant="horizontal" size={26} className="mx-auto mb-4" />
               <CardTitle className="text-2xl font-bold">Connexion</CardTitle>
               <p className="text-muted-foreground">Connectez-vous à votre compte AStore</p>
             </CardHeader>

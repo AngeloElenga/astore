@@ -1,4 +1,6 @@
 import { ImageResponse } from "next/og"
+import { readFile } from "node:fs/promises"
+import path from "node:path"
 import { getProduct } from "@/lib/server/catalog"
 import { priceLine } from "@/lib/share"
 
@@ -6,11 +8,14 @@ import { priceLine } from "@/lib/share"
 export const alt = "Produit sur AStore"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
+export const runtime = "nodejs"
 
 const LARAVEL = (process.env.API_URL ?? "http://127.0.0.1:8000/api").replace(/\/+$/, "")
 
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const product = await getProduct((await params).id)
+  const logo = await readFile(path.join(process.cwd(), "public", "logo-horizontal-500.png"))
+  const logoData = "data:image/png;base64," + logo.toString("base64")
 
   // Photo en JPEG (le WebP n'est pas lu par le générateur d'image)
   let photo: string | null = null
@@ -31,7 +36,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photo} width={630} height={630} style={{ objectFit: "cover" }} alt="" />
           ) : (
-            <div style={{ display: "flex", fontSize: 64, color: "#9ca3af" }}>AStore</div>
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoData} width={400} height={173} style={{ objectFit: "contain" }} alt="AStore" />
           )}
         </div>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 48, width: 570 }}>
@@ -49,7 +55,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 26, color: "#374151" }}>
             <div style={{ display: "flex" }}>🚚 Livraison suivie à Kinshasa</div>
-            <div style={{ display: "flex", fontWeight: 700, color: "#2563eb" }}>AStore</div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logoData} width={170} height={74} style={{ objectFit: "contain" }} alt="AStore" />
           </div>
         </div>
       </div>

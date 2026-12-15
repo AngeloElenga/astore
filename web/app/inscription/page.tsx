@@ -20,6 +20,7 @@ import { ApiError } from "@/lib/api";
 import { applyFieldErrors } from "@/lib/forms";
 import { SocialLogin } from "@/components/auth/social-login";
 import { homeFor } from "@/lib/auth";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 // --- Validation ---
 const registerSchema = z
@@ -149,6 +150,7 @@ function RegisterForm() {
       <main className="container mx-auto flex flex-1 items-center justify-center px-4 py-8">
         <Card className="w-full max-w-2xl">
           <CardHeader className="text-center">
+            <BrandLogo variant="horizontal" size={26} className="mx-auto mb-4" />
             <CardTitle className="text-2xl font-bold">Inscription</CardTitle>
             <p className="text-muted-foreground">Créez votre compte AStore</p>
           </CardHeader>

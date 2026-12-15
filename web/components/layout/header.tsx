@@ -89,10 +89,8 @@ export function Header() {
             className="flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="AStore — Accueil"
           >
-            <BrandLogo size={36} />
-            <span className="hidden text-xl font-bold text-foreground min-[380px]:block">
-              AStore
-            </span>
+            <BrandLogo variant="horizontal" size={26} className="hidden min-[380px]:inline-flex" />
+            <BrandLogo variant="icon" size={32} className="min-[380px]:hidden" />
           </Link>
 
           {/* Recherche (desktop) */}

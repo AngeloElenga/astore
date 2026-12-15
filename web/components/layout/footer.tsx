@@ -48,8 +48,7 @@ export function Footer() {
           {/* Marque */}
           <div className="sm:col-span-2 lg:col-span-2">
             <Link href="/" className="mb-4 inline-flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={`${company.name} — Accueil`}>
-              <BrandLogo size={40} />
-              <span className="text-2xl font-bold">{company.name}</span>
+              <BrandLogo variant="horizontal" size={36} />
             </Link>
 
             <p className="mb-6 max-w-sm text-sm leading-relaxed text-sidebar-foreground/70">

@@ -1,4 +1,5 @@
 import { WifiOff } from "lucide-react"
+import { BrandLogo } from "@/components/brand/brand-logo"
 
 export const metadata = { title: "Hors connexion | AStore" }
 
@@ -6,6 +7,7 @@ export const metadata = { title: "Hors connexion | AStore" }
 export default function OfflinePage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background px-6 text-center">
+      <BrandLogo variant="horizontal" size={30} className="mb-8" />
       <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-primary">
         <WifiOff className="h-10 w-10" />
       </div>

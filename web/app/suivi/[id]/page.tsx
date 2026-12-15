@@ -176,6 +176,16 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
   // Adresse de livraison : on peut afficher l'itinéraire livreur → client
   const dest = order.deliveryAddress.location
   const shopPoint = order.pickup?.location ? { lat: order.pickup.location.latitude, lng: order.pickup.location.longitude } : null
+  const trackingMapTitle = order.status === "en_livraison" ? "Suivi du livreur" : "Suivi de la commande"
+  const trackingMapStatus = (order.driver || (order.status === "en_livraison" && (order.estimatedDelivery || order.traffic?.level))) ? (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      {order.driver && <span>Livreur : <strong className="text-foreground">{order.driver.name}</strong></span>}
+      {order.status === "en_livraison" && order.estimatedDelivery && <span>Arrivée estimée : <strong className="text-foreground">{formatTime(order.estimatedDelivery)}</strong></span>}
+      {order.status === "en_livraison" && order.traffic?.level && (
+        <span className={`rounded-full px-2 py-0.5 font-medium ${TRAFFIC[order.traffic.level].className}`}>{TRAFFIC[order.traffic.level].label}</span>
+      )}
+    </div>
+  ) : null
 
   return (
     <Page>
@@ -373,6 +383,8 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                     latitude={position.latitude}
                     longitude={position.longitude}
                     title="Votre livreur"
+                    fullscreenTitle={trackingMapTitle}
+                    fullscreenHeader={trackingMapStatus}
                     originKind="driver"
                     destination={
                       order.status === "en_livraison"
@@ -393,6 +405,8 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                     latitude={shopPoint.lat}
                     longitude={shopPoint.lng}
                     title={order.pickup?.businessName ?? "Boutique"}
+                    fullscreenTitle={trackingMapTitle}
+                    fullscreenHeader={trackingMapStatus}
                     originKind="shop"
                     destination={dest ? { lat: dest.latitude, lng: dest.longitude } : undefined}
                     destinationTitle="Votre adresse"
@@ -400,7 +414,7 @@ export default function TrackingPage({ params }: { params: Promise<{ id: string 
                     showTraffic={false}
                   />
                 ) : dest ? (
-                  <MapEmbed latitude={dest.latitude} longitude={dest.longitude} title="Votre adresse" originKind="home" showTraffic={false} />
+                  <MapEmbed latitude={dest.latitude} longitude={dest.longitude} title="Votre adresse" fullscreenTitle={trackingMapTitle} fullscreenHeader={trackingMapStatus} originKind="home" showTraffic={false} />
                 ) : null}
 
                 {order.status === "en_livraison" && !position && (

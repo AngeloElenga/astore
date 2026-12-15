@@ -179,8 +179,7 @@ export function DashboardSidebar(_props: SidebarProps) {
           {/* Logo */}
           <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
             <Link href="/" className={cn("flex items-center gap-2", collapsed && "mx-auto")}>
-              <BrandLogo size={36} />
-              {!collapsed && <span className="text-lg font-bold">AStore</span>}
+              <BrandLogo variant={collapsed ? "icon" : "horizontal"} size={collapsed ? 32 : 24} />
             </Link>
             <Button
               variant="ghost" size="icon"

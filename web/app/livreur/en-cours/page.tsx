@@ -201,6 +201,51 @@ export default function ActiveDeliveryPage() {
   const cash = cashToCollect(order)
   const stepIndex = Math.max(0, STEPS.findIndex((s) => s.key === delivery.status))
   const target = delivery.status === "acceptee" || delivery.status === "retour" ? shop?.location : client.location
+  const fullscreenMapHeader = (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <span>Étape : <strong className="text-foreground">{STEP_LABEL[delivery.status] ?? delivery.status}</strong></span>
+      {delivery.status === "en_cours" && order.estimatedDelivery && <span>Arrivée prévue : <strong className="text-foreground">{formatTime(order.estimatedDelivery)}</strong></span>}
+      {delivery.status === "en_cours" && order.traffic?.level && (
+        <span className={`rounded-full px-2 py-0.5 font-medium ${TRAFFIC[order.traffic.level].className}`}>{TRAFFIC[order.traffic.level].label}</span>
+      )}
+    </div>
+  )
+  const fullscreenNextAction = (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-muted-foreground">Prochaine action</p>
+      {delivery.status === "acceptee" && (
+        <div className="flex gap-2">
+          <Input inputMode="text" autoCapitalize="characters" autoComplete="off" maxLength={12} placeholder="Code du vendeur"
+            className="text-center tracking-[0.2em]" value={code} onChange={(e) => setCode(cleanCode(e.target.value))} />
+          <Button className="shrink-0" onClick={pickup} disabled={busy || code.length < 4}><KeyRound className="h-4 w-4" />Valider le retrait</Button>
+        </div>
+      )}
+      {delivery.status === "en_cours" && (
+        <Button size="lg" className="w-full gap-2" disabled={busy} onClick={arrived}>
+          <MapPin className="h-5 w-5" />Je suis arrivé chez le client
+        </Button>
+      )}
+      {delivery.status === "arrivee" && (
+        <div className="space-y-2">
+          <Button variant={delivery.hasProofPhoto ? "outline" : "default"} className="w-full gap-2" onClick={() => photoInput.current?.click()} disabled={busy}>
+            <Camera className="h-4 w-4" />{busy ? "Envoi…" : delivery.hasProofPhoto ? "Photo enregistrée (refaire)" : "Prendre la photo du colis remis"}
+          </Button>
+          <div className="flex gap-2">
+            <Input inputMode="text" autoCapitalize="characters" autoComplete="off" maxLength={12} placeholder="Code du client"
+              className="text-center tracking-[0.2em]" value={code} onChange={(e) => setCode(cleanCode(e.target.value))} />
+            <Button onClick={confirm} disabled={busy || code.length < 4}>Terminer</Button>
+          </div>
+          <FailDeliveryDialog busy={busy} onSubmit={fail} />
+        </div>
+      )}
+      {delivery.status === "retour" && <p className="text-sm">Rapportez le colis à la boutique.</p>}
+      {target && (
+        <Button variant="outline" className="w-full gap-2 bg-transparent" asChild>
+          <a href={directionsUrl(target)} target="_blank" rel="noopener noreferrer"><Navigation className="h-4 w-4" />Itinéraire dans Google Maps</a>
+        </Button>
+      )}
+    </div>
+  )
 
   return (
     <DashboardShell role="livreur" title="Livraison en cours" description={`${deliveries.length} livraison${deliveries.length > 1 ? "s" : ""} en cours`}
@@ -368,6 +413,9 @@ export default function ActiveDeliveryPage() {
                     latitude={myPosition.latitude}
                     longitude={myPosition.longitude}
                     title="Vous"
+                    fullscreenTitle={`${order.orderNumber} · ${STEP_LABEL[delivery.status] ?? delivery.status}`}
+                    fullscreenHeader={fullscreenMapHeader}
+                    fullscreenFooter={fullscreenNextAction}
                     originKind="driver"
                     destination={{ lat: target.latitude, lng: target.longitude }}
                     destinationTitle={(delivery.status === "acceptee" || delivery.status === "retour") ? "Boutique" : "Client"}
@@ -386,6 +434,9 @@ export default function ActiveDeliveryPage() {
                     latitude={target.latitude}
                     longitude={target.longitude}
                     title={(delivery.status === "acceptee" || delivery.status === "retour") ? "Boutique" : "Client"}
+                    fullscreenTitle={`${order.orderNumber} · ${STEP_LABEL[delivery.status] ?? delivery.status}`}
+                    fullscreenHeader={fullscreenMapHeader}
+                    fullscreenFooter={fullscreenNextAction}
                     originKind={(delivery.status === "acceptee" || delivery.status === "retour") ? "shop" : "home"}
                     showRoute={false}
                     extraMarkers={

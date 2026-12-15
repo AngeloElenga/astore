@@ -1,9 +1,10 @@
 "use client";
 
 import { useDataSaver } from "@/components/providers/data-saver-provider";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AdvancedMarker, APIProvider, Map, Pin, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { distanceKm } from "@/lib/geo";
+import { FullscreenMap, FullscreenMapResizeSync } from "@/components/maps/fullscreen-map";
 
 /** Type de lieu : chaque type a sa couleur et son symbole, partout dans l'application. */
 export type MarkerKind = "driver" | "shop" | "home" | "office" | "me" | "place";
@@ -217,6 +218,9 @@ interface MapEmbedProps {
   locateViewer?: boolean;
   /** Légende des repères sous la carte */
   legend?: boolean;
+  fullscreenTitle?: string;
+  fullscreenHeader?: ReactNode;
+  fullscreenFooter?: ReactNode;
 }
 
 export function MapEmbed({
@@ -236,15 +240,20 @@ export function MapEmbed({
   extraMarkers = [],
   locateViewer = true,
   legend = true,
+  fullscreenTitle,
+  fullscreenHeader,
+  fullscreenFooter,
 }: MapEmbedProps) {
   const origin = { lat: latitude, lng: longitude };
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
   const shouldShowRoute = showRoute ?? Boolean(destination);
   const [routeInfo, setRouteInfo] = useState<{ distance: string; duration: string } | null>(null);
   const [fitNonce, setFitNonce] = useState(0);
+  const [resizeNonce, setResizeNonce] = useState(0);
   const { saving } = useDataSaver();
   const [showAnyway, setShowAnyway] = useState(false);
   const viewer = useViewerPosition(locateViewer);
+  const requestMapResize = useCallback(() => setResizeNonce((n) => n + 1), []);
 
   const markers: ExtraMarker[] = [
     ...extraMarkers,
@@ -282,7 +291,14 @@ export function MapEmbed({
 
   return (
     <div className={className}>
-      <div className="relative w-full overflow-hidden rounded-lg border" style={{ height }}>
+      <FullscreenMap
+        className="rounded-lg border"
+        height={height}
+        label={fullscreenTitle ?? "Carte en plein écran"}
+        headerContent={fullscreenHeader}
+        footerContent={fullscreenFooter}
+        onResize={requestMapResize}
+      >
         <APIProvider apiKey={apiKey} region="CD" language="fr">
           <Map
             mapId={process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID"}
@@ -296,6 +312,7 @@ export function MapEmbed({
             <KindMarker position={origin} kind={originKind} title={title} />
             {destination && <KindMarker position={destination} kind={destinationKind} title={destinationTitle} />}
             <TrafficLayerManager show={showTraffic} />
+            <FullscreenMapResizeSync nonce={resizeNonce} />
             {markers.map((m) => (
               <KindMarker key={`${m.kind}-${m.title}`} position={{ lat: m.lat, lng: m.lng }} kind={m.kind} title={m.title} />
             ))}
@@ -312,7 +329,7 @@ export function MapEmbed({
             </div>
           )}
 
-          <div className="absolute right-3 top-3 flex flex-col gap-2">
+          <div className="absolute right-3 top-16 flex flex-col gap-2 group-data-[fullscreen=true]:top-3">
             {locateViewer && (
               <button
                 type="button"
@@ -327,7 +344,7 @@ export function MapEmbed({
             </button>
           </div>
         </APIProvider>
-      </div>
+      </FullscreenMap>
 
       {(legend || viewer.error) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

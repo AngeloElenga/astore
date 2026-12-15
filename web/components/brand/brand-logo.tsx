@@ -1,22 +1,25 @@
+import Image from 'next/image'
 import { cn } from '@/lib/utils'
 
-/**
- * Logo AStore : le sac de courses (le même que l'icône de l'application).
- * Il prend la couleur du thème choisi (rouge, bleu, vert…).
- */
-export function BrandLogo({ size = 36, className }: { size?: number; className?: string }) {
+type BrandLogoProps = {
+  /** Hauteur du logo en pixels. */
+  size?: number
+  className?: string
+  variant?: 'icon' | 'horizontal'
+}
+
+/** Logo officiel AStore, avec une version blanche en thème sombre. */
+export function BrandLogo({ size = 36, className, variant = 'icon' }: BrandLogoProps) {
+  const isHorizontal = variant === 'horizontal'
+  const width = Math.round(size * (isHorizontal ? 1364 / 587 : 886 / 1204))
+  const height = Math.round(size)
+  const redAsset = isHorizontal ? '/logo-horizontal.svg' : '/icon.svg'
+  const whiteAsset = isHorizontal ? '/logo-horizontal-white.svg' : '/icon-white.svg'
+
   return (
-    <span
-      className={cn('inline-flex shrink-0 items-center justify-center rounded-[28%] bg-primary text-primary-foreground shadow-sm', className)}
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 512 512" width={size * 0.72} height={size * 0.72}>
-        <path d="M196 206v-30a60 60 0 0 1 120 0v30" fill="none" stroke="currentColor" strokeWidth="30" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M146 196h220l-14 176a28 28 0 0 1-28 26H188a28 28 0 0 1-28-26z" fill="currentColor" />
-        <circle cx="206" cy="246" r="14" className="fill-primary" />
-        <circle cx="306" cy="246" r="14" className="fill-primary" />
-      </svg>
+    <span className={cn('relative inline-flex shrink-0', className)} style={{ width, height }} role="img" aria-label="AStore">
+      <Image src={redAsset} alt="" width={width} height={height} unoptimized className="block dark:hidden" />
+      <Image src={whiteAsset} alt="" width={width} height={height} unoptimized className="hidden dark:block" />
     </span>
   )
 }

@@ -1,5 +1,5 @@
 /* AStore — service worker : application installable, page hors connexion, notifications. */
-const VERSION = 'astore-v2'
+const VERSION = 'astore-v3'
 const STATIC = `${VERSION}-static`
 const PAGES = `${VERSION}-pages`
 const OFFLINE_URL = '/hors-ligne'
