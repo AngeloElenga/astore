@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/config.dart';
+
 /// Photo de produit, avec un repli quand la boutique n'en a pas mis.
 ///
 /// Deux chemins selon la plateforme :
@@ -51,8 +53,11 @@ class ProductImage extends StatelessWidget {
             _Placeholder(color: placeholderColor),
       );
     } else {
+      final imageAddress = Uri.parse(AppConfig.apiBaseUrl)
+          .resolve(address)
+          .toString();
       content = CachedNetworkImage(
-        imageUrl: address,
+        imageUrl: imageAddress,
         fit: fit,
         fadeInDuration: const Duration(milliseconds: 180),
         placeholder: (_, _) => _Placeholder(color: placeholderColor),

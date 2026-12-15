@@ -1,11 +1,11 @@
 {
-    "name": "astore_mobile",
-    "short_name": "astore_mobile",
+    "name": "AStore",
+    "short_name": "AStore",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "AStore, la place de marché de Kinshasa.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

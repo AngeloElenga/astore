@@ -1,0 +1,10 @@
+{
+  "name": "astore-mobile-brand-assets",
+  "private": true,
+  "scripts": {
+    "build:brand": "node scripts/build-brand-assets.mjs"
+  },
+  "devDependencies": {
+    "sharp": "0.34.5"
+  }
+}

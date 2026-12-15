@@ -154,7 +154,7 @@ class _DeliveryViewState extends ConsumerState<_DeliveryView> {
     required String title,
     required String message,
   }) async {
-    final controller = TextEditingController();
+    var enteredCode = '';
 
     final code = await showDialog<String>(
       context: context,
@@ -167,16 +167,21 @@ class _DeliveryViewState extends ConsumerState<_DeliveryView> {
             Text(message, style: const TextStyle(fontSize: 14, height: 1.4)),
             const SizedBox(height: 16),
             TextField(
-              controller: controller,
               keyboardType: TextInputType.number,
               autofocus: true,
               textAlign: TextAlign.center,
+              // Les codes de retrait et de livraison font quatre chiffres.
+              maxLength: 4,
               style: const TextStyle(
-                fontSize: 24,
+                fontSize: 26,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 6,
+                letterSpacing: 10,
               ),
-              decoration: const InputDecoration(hintText: '000000'),
+              decoration: const InputDecoration(
+                hintText: '0000',
+                counterText: '',
+              ),
+              onChanged: (value) => enteredCode = value,
               onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
             ),
           ],
@@ -187,7 +192,7 @@ class _DeliveryViewState extends ConsumerState<_DeliveryView> {
             child: const Text('Annuler'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+            onPressed: () => Navigator.of(context).pop(enteredCode.trim()),
             style: FilledButton.styleFrom(minimumSize: const Size(90, 42)),
             child: const Text('Valider'),
           ),
@@ -195,7 +200,6 @@ class _DeliveryViewState extends ConsumerState<_DeliveryView> {
       ),
     );
 
-    controller.dispose();
     return code == null || code.isEmpty ? null : code;
   }
 
